@@ -27,6 +27,7 @@ import { LLMGraphTransformer } from "@langchain/community/experimental/graph_tra
 import { BaseLanguageModel } from "@langchain/core/language_models/base";
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import { langChainService } from "./langchain-service";
+import { parseTripleResponse } from "./parse-triple-response";
 import { getShouldStopProcessing, resetStopProcessing } from "@/app/api/stop-processing/route";
 
 const tripleExtractionSchema = z.array(
@@ -270,7 +271,7 @@ export class TextProcessor {
       // Extract triples using the LLM
       const response = await this.llm!.invoke(prompt);
       const responseText = response.content as string;
-      const parsedTriples = await this.tripleParser!.parse(responseText);
+      const parsedTriples = await parseTripleResponse(responseText, this.tripleParser!);
       
       return parsedTriples;
     };
@@ -390,7 +391,7 @@ ${formatInstructions}`;
         const responseText = data.choices[0].message.content;
         
         // Parse the response
-        const parsedTriples = await this.tripleParser!.parse(responseText);
+        const parsedTriples = await parseTripleResponse(responseText, this.tripleParser!);
         allTriples.push(...parsedTriples);
         
       } catch (error) {
@@ -644,7 +645,7 @@ ${formatInstructions}`;
         // Extract triples using the LLM
         const response = await this.llm!.invoke(prompt);
         const responseText = response.content as string;
-        const parsedTriples = await this.tripleParser!.parse(responseText);
+        const parsedTriples = await parseTripleResponse(responseText, this.tripleParser!);
         
         allTriples.push(...parsedTriples);
       } catch (error) {
