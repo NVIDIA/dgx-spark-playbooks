@@ -392,11 +392,20 @@ For agentic workloads, see the **Agent-ready Models** tab for the recommended mo
 
 You can also use the **Open WebUI Remotely** tab so that you can reach the same setup from your laptop through NVIDIA Sync and monitor GPU and memory usage as you try different models.
 
-If Open WebUI reports an update is available, you can update the container image by running:
+To update the desktop installation, finish any active requests and back up your data. Pull the new image first:
 
 ```bash
 docker pull ghcr.io/open-webui/open-webui:ollama
 ```
+
+After the pull succeeds, stop and remove the old container:
+
+```bash
+docker stop open-webui
+docker rm open-webui
+```
+
+Run the `docker run` command from Step 3 again. It creates a container from the updated image and reattaches the `open-webui` and `open-webui-ollama` volumes. Open `http://localhost:8080` and verify that your chats and downloaded models are available.
 
 ## Step 8. Cleanup
 
