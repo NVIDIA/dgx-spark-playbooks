@@ -89,6 +89,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Set Up An AI Video Production Assistant](nvidia/playbook-video-producer/)
 - [Generate Images and Video with ComfyUI](nvidia/playbook-visual-gen-ai/)
 - [Serve LLMs with vLLM on One Device](nvidia/playbook-vllm/)
+- [Keeping vLLM Up](nvidia/playbook-vllm-as-a-service/)
 - [Serve LLMs with vLLM Across DGX Sparks](nvidia/playbook-vllm-cluster/)
 - [Fine-Tune Vision Language Models](nvidia/playbook-vlm-finetuning/)
 - [Set Up VS Code for Local and Remote Development](nvidia/playbook-vscode/)
