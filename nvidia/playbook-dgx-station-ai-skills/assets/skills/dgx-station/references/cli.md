@@ -9,6 +9,10 @@ scripts/dgx-assist playbook search "mixed coherency containers" --json
 scripts/dgx-assist playbook show RESULT_ID --json
 ```
 
+On native Windows, the launcher is a POSIX shell script and does not run from
+PowerShell or Command Prompt. Run the same commands from the project root as
+`python .dgx-station/bin/dgx-assist <arguments>`.
+
 Every JSON response has schema version, command, success state, data, warnings,
 and provenance. Preserve explicit rejection reasons and unknown evidence.
 

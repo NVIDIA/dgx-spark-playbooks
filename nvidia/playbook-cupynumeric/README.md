@@ -185,6 +185,7 @@ NFS shares a common directory so both nodes can use the same conda environment a
 
 > [!IMPORTANT]
 > Before configuring NFS, confirm your username and home directory:
+>
 > - Find your username: `echo $USER`
 > - Find your home directory: `echo $HOME`
 >
@@ -317,6 +318,7 @@ conda env list
 
 > [!NOTE]
 > If you accidentally installed cuPyNumeric under a different conda prefix:
+>
 > 1. Check all environments: `conda env list`.
 > 2. Remove the incorrect environment with `/path/to/wrong/conda/bin/conda env remove -n cupynumeric`.
 > 3. Recreate with the shared Miniforge at `~/shared/miniforge3`.
@@ -463,6 +465,7 @@ If you encounter any issues, see the **Troubleshooting** tab for common symptoms
 
 > [!NOTE]
 > Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. If you hit memory pressure even when within rated capacity, manually flush the buffer cache with:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

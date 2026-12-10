@@ -13,8 +13,8 @@
   - [macOS](#macos)
   - [llama.cpp example](#llamacpp-example)
   - [Choose a request style](#choose-a-request-style)
-  - [Windows PowerShell: llama.cpp example](#windows-powershell-llamacpp-example)
-  - [Linux or macOS: OpenAI-style request](#linux-or-macos-openai-style-request)
+  - [llama.cpp in Windows PowerShell](#llamacpp-in-windows-powershell)
+  - [llama.cpp on Linux or macOS](#llamacpp-on-linux-or-macos)
   - [Linux or macOS: Ollama-style request](#linux-or-macos-ollama-style-request)
   - [Port reference](#port-reference)
   - [Change ports or engine launch options](#change-ports-or-engine-launch-options)
@@ -43,8 +43,8 @@ current workload.
 Run PAIR on one computer for local inference, or run it on several computers
 to handle more requests.
 
-This playbook covers PAIR **1.0.0**, including managed **llama.cpp** support and
-the redesigned terminal interface. Ollama and LM Studio remain available.
+This playbook uses managed **llama.cpp** with PAIR **1.1.0** in the desktop
+and terminal interfaces.
 
 PAIR is useful for workloads such as multi-agent applications that make several
 requests at once. PAIR is designed to keep prompts and responses on your local
@@ -68,8 +68,8 @@ that have the requested model.
 **Required:**
 
 - One compatible system on which to install PAIR.
-- llama.cpp, Ollama, or LM Studio, plus a model, on at least one system that
-  will serve requests.
+- A compatible inference engine and model on at least one system that will
+  serve requests. The walkthrough uses llama.cpp.
 - A trusted local network when you pair systems. The six-digit PIN is a
   short-lived setup code, not a long-term credential.
 
@@ -115,11 +115,11 @@ below.
 | Architectures | x64 and ARM64 packages for Windows, Linux, and macOS. RTX Spark uses Windows ARM64; DGX Spark uses Linux ARM64. |
 | Installers | Windows `.exe`, Linux `.deb`, and macOS `.dmg`. Build from source for other Linux distributions. |
 | Mixing systems | Windows, Linux, and macOS systems can pair with each other. |
-| Inference engines | llama.cpp, Ollama, and LM Studio |
+| Inference engines | llama.cpp, Ollama, LM Studio, and vLLM on supported systems |
 
 Open the [NVIDIA PAIR download page](https://www.nvidia.com/en-us/ai-on-rtx/personal-ai-router/)
 and select your operating system and architecture. Check that the downloaded
-package is for **1.0.0**; use the
+package is for **1.1.0**. Use the
 [PAIR releases page](https://github.com/NVIDIA/Personal-AI-Router/releases) to
 check the version and release notes. The app setup tab lists the installer
 choices. These instructions use native Windows PowerShell on Windows, with no
@@ -149,8 +149,8 @@ to fit one larger model.
 
 **Software requirements**
 
-- The PAIR 1.0.0 package for each participating system's OS and architecture.
-- llama.cpp, Ollama, or LM Studio running on each system that will serve requests.
+- The PAIR 1.1.0 package for each participating system's OS and architecture.
+- A compatible inference engine running on each system that will serve requests.
 - A model downloaded on at least one system that will serve requests.
 - Internet access and free disk space for installer, engine, and model downloads.
 
@@ -162,20 +162,22 @@ expect a system to serve a model.
 ### Choose an engine and model
 
 For the RTX Spark example in this playbook, select **llama.cpp** in PAIR and
-let PAIR install it. The 1.0.0 release adds llama.cpp with CUDA support for
-RTX Spark's Windows ARM64 platform. Choose Ollama or LM Studio when you need
-their model format or client workflow and they support your system.
+let PAIR install it with CUDA support on Windows ARM64. Choose an alternative
+engine when you need its model format or client workflow.
 
 | Engine | Model selection | Request style |
 | --- | --- | --- |
-| llama.cpp | Compatible GGUF models from Hugging Face, such as `ggml-org/gemma-3-1b-it-GGUF:Q4_K_M` | OpenAI-compatible |
+| llama.cpp | Compatible GGUF models from Hugging Face (default) or ModelScope. The example uses `ggml-org/gemma-3-1b-it-GGUF:Q4_K_M` from Hugging Face. | OpenAI-compatible |
 | Ollama | Exact Ollama model names, such as `llama3.2` | OpenAI-compatible or Ollama-native |
 | LM Studio | A model available through LM Studio; copy its advertised ID | OpenAI-compatible |
+| vLLM | A compatible Hugging Face model that you select when you first enable vLLM | OpenAI-compatible |
+
+Managed vLLM requires Linux with an NVIDIA GPU and a CUDA 13-capable driver,
+or Apple silicon with macOS 15 or later.
 
 For llama.cpp, the example ID consists of a Hugging Face owner (`ggml-org`),
 repository (`gemma-3-1b-it-GGUF`), and quantization (`Q4_K_M`). Use the exact
-model ID shown by PAIR or returned by `<PAIR_BASE_URL>/v1/models` in requests;
-do not substitute a local GGUF filename or a display name.
+model ID shown by PAIR or returned by the `/v1/models` route in requests.
 
 ## Ancillary files
 
@@ -188,7 +190,7 @@ No extra files are required.
   enables communication between trusted local systems.
 - **Rollback:** Remove paired systems, uninstall PAIR, and remove engines or
   models you no longer need.
-- **Last updated:** 10/06/2026.
+- **Last updated:** 11/18/2026.
 
 For a graphical setup, open **Set Up the PAIR App**. For a headless or SSH
 setup, open **Set up PAIR with Terminal**.
@@ -197,23 +199,23 @@ setup, open **Set up PAIR with Terminal**.
 
 ## Step 1. Install and open PAIR
 
-These instructions target **PAIR 1.0.0**, including llama.cpp support. Install
-that version on each desktop system that will join the cluster.
+These instructions use llama.cpp with **PAIR 1.1.0**. Install that version on
+each system that will join the cluster.
 
 Open the [NVIDIA PAIR download page](https://www.nvidia.com/en-us/ai-on-rtx/personal-ai-router/),
 select **Download PAIR**, then choose the operating system and architecture.
-Check that the downloaded filename contains `1.0.0`. If the download page
-provides an older version, use the matching package from the
+Check that the installer is for PAIR 1.1.0. If the download page provides an
+older version, use the matching package from the
 [PAIR releases page](https://github.com/NVIDIA/Personal-AI-Router/releases).
 
-| System | Package filename |
+| System | Versioned package filename |
 | --- | --- |
-| RTX Spark or another Windows ARM64 system | `NVPAIR-Setup-1.0.0-arm64.exe` |
-| Windows on an Intel or AMD processor | `NVPAIR-Setup-1.0.0-x64.exe` |
-| DGX Spark or another Debian/Ubuntu ARM64 system | `NVPAIR-Setup-1.0.0-arm64.deb` |
-| Debian/Ubuntu on an Intel or AMD processor | `NVPAIR-Setup-1.0.0-amd64.deb` |
-| Mac with Apple silicon | `NVPAIR-Setup-1.0.0-arm64.dmg` |
-| Mac with an Intel processor | `NVPAIR-Setup-1.0.0-x64.dmg` |
+| RTX Spark or another Windows ARM64 system | `NVPAIR-Setup-1.1.0-arm64.exe` |
+| Windows on an Intel or AMD processor | `NVPAIR-Setup-1.1.0-x64.exe` |
+| DGX Spark or another Debian/Ubuntu ARM64 system | `NVPAIR-Setup-1.1.0-arm64.deb` |
+| Debian/Ubuntu on an Intel or AMD processor | `NVPAIR-Setup-1.1.0-amd64.deb` |
+| Mac with Apple silicon | `NVPAIR-Setup-1.1.0-arm64.dmg` |
+| Mac with an Intel processor | `NVPAIR-Setup-1.1.0-x64.dmg` |
 
 ### Windows
 
@@ -250,8 +252,8 @@ PAIR opens to its setup window or **Overview** when started.
 
 ## Step 2. Complete first-run setup
 
-When you first open PAIR, it shows the engines that it can install: Ollama,
-LM Studio, and llama.cpp. Available engines can already be selected.
+When you first open PAIR, it shows the engines available for your system.
+Ollama, LM Studio, and llama.cpp can already be selected.
 
 1. Review the available engines.
 2. For the RTX Spark example, select **llama.cpp** and clear the other selections
@@ -290,16 +292,21 @@ continue to step 4 without pairing.
 Repeat these steps on every system that should serve the model:
 
 1. Select the system in **Overview** to open its engine settings.
-2. Install **llama.cpp**, **Ollama**, or **LM Studio** if needed. Installation
-   starts the engine; if it is stopped, use its switch to start it.
+2. Install the engine if needed. For this walkthrough, use **llama.cpp**.
+   If the engine is stopped, use its switch to start it.
 3. Expand the engine and select **Add model**.
-4. Select a model, select **Download**, and wait for the download to finish.
+4. Select a model and select **Download**. Follow its progress in the download
+   row or select **Cancel download**. Downloads queue per engine.
 5. Load the model if the engine requires a separate load step.
 
 A system can serve a request when it is online, the engine is running, and the
 requested model is available there. To route requests across several systems,
 add the same model to the same engine on each system that should serve it.
-The downloaded model appears in that engine's model list.
+The model appears in that engine's model list when the download finishes.
+
+If you enable vLLM, use **Choose a model for vLLM** to select a downloaded
+model or choose **Add model**. PAIR waits for your selection before serving
+requests.
 
 ### llama.cpp example
 
@@ -307,9 +314,8 @@ On RTX Spark, use PAIR's managed **llama.cpp** installation. PAIR downloads the
 engine and CUDA runtime separately from the PAIR installer.
 
 1. Under **llama.cpp**, select **Add model**.
-2. Search for `ggml-org/gemma-3-1b-it-GGUF`. Typing filters the initial list;
-   press **Enter** or select the search button to search public Hugging Face
-   repositories if it is not listed.
+2. Keep **Hugging Face**, the default download source, and search for
+   `ggml-org/gemma-3-1b-it-GGUF`.
 3. Select the `Q4_K_M` entry and select **Download**.
 4. Wait until `ggml-org/gemma-3-1b-it-GGUF:Q4_K_M` appears in the engine's model
    list. Use **Load** to load it before testing, or allow the first request to
@@ -320,6 +326,12 @@ that fits the system's memory. PAIR's llama.cpp catalog offers verified
 `Q4_K_M` entries from public repositories. Model IDs include both the repository
 and quantization: `owner/repository:quantization`. Use the exact ID when sending
 a request; an Ollama tag such as `gemma3:1b` is a different identifier.
+
+To browse public, ungated GGUF models from ModelScope, expand llama.cpp's
+**Settings**, set **Model download source** to **ModelScope**, and select
+**Apply**. Confirm the restart if prompted, then reopen **Add model** to use
+the selected catalog. For a paired device, PAIR uses that device's source
+setting. Update the paired device to PAIR 1.1.0 to use its catalog remotely.
 
 Use **Eject** to release a loaded model's memory while keeping its download.
 Managed llama.cpp models also sleep after five minutes without inference work;
@@ -333,7 +345,8 @@ directly to an engine or to the system that will run the request.
 
 1. Select **Endpoints** in PAIR's top toolbar.
 2. In the **API endpoints** window, find the engine that you prepared.
-3. Copy its `http://127.0.0.1:<port>` URL.
+3. Copy its URL. OpenAI-compatible URLs include `/v1`. The llama.cpp default
+   is `http://127.0.0.1:8080/v1`.
 
 If the window says **No engines are running**, return to step 4 and start an
 engine. The endpoint appears when that engine is running on any system in the
@@ -347,7 +360,6 @@ cluster, including a remote system.
 ## Step 6. Send a test request
 
 Use the endpoint from step 5 and the exact downloaded model ID from step 4.
-The examples below use the OpenAI-compatible API to work with all three engines.
 
 ### Choose a request style
 
@@ -358,18 +370,19 @@ PAIR passes each request to the selected engine without rewriting it.
 | Ollama | Works | Works |
 | LM Studio | Works | Not available |
 | llama.cpp | Works | Not available |
+| vLLM | Works | Not available |
 
 If you are unsure, use the OpenAI-style request. It works with every supported
 engine.
 
-### Windows PowerShell: llama.cpp example
+### llama.cpp in Windows PowerShell
 
 Open PowerShell on the system running PAIR. Set `$pairBaseUrl` to the endpoint
 you copied. With llama.cpp's default proxy port, list the available model IDs:
 
 ```powershell
-$pairBaseUrl = "http://127.0.0.1:8080"
-(Invoke-RestMethod -Uri "$pairBaseUrl/v1/models").data | Select-Object id
+$pairBaseUrl = "http://127.0.0.1:8080/v1"
+(Invoke-RestMethod -Uri "$pairBaseUrl/models").data | Select-Object id
 ```
 
 Confirm that the output includes the model you downloaded. Set `$pairModel` to
@@ -385,31 +398,32 @@ $pairRequest = @{
     })
     stream = $false
 } | ConvertTo-Json -Depth 5
-$pairResponse = Invoke-RestMethod -Uri "$pairBaseUrl/v1/chat/completions" -Method Post -ContentType "application/json" -Body $pairRequest
+$pairResponse = Invoke-RestMethod -Uri "$pairBaseUrl/chat/completions" -Method Post -ContentType "application/json" -Body $pairRequest
 $pairResponse.choices[0].message.content
 ```
 
-The response prints the model's answer. To use Ollama or LM Studio in
-PowerShell, use that engine's endpoint and an exact model ID returned by its
-`/v1/models` endpoint.
+The response prints the model's answer. To use another engine in PowerShell,
+copy its OpenAI-compatible endpoint and use an exact model ID returned by its
+`/v1/models` route.
 
-### Linux or macOS: OpenAI-style request
+### llama.cpp on Linux or macOS
 
-In a terminal, replace `<PAIR_BASE_URL>` with the endpoint from step 5 and list
-its models:
+In a terminal, set `PAIR_BASE_URL` to the endpoint from step 5 and list its
+models. This example uses the default llama.cpp port.
 
 ```bash
-curl <PAIR_BASE_URL>/v1/models
+PAIR_BASE_URL=http://127.0.0.1:8080/v1
+curl "$PAIR_BASE_URL/models"
 ```
 
-Copy the exact `id` from the response. Replace `<MODEL_NAME>` with that ID and
-`<PAIR_BASE_URL>` with the same endpoint in the request below:
+Confirm the response includes the example model ID. If you chose a different
+model, replace the example ID with the exact `id` from the response.
 
 ```bash
-curl <PAIR_BASE_URL>/v1/chat/completions \
+curl "$PAIR_BASE_URL/chat/completions" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "<MODEL_NAME>",
+    "model": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
     "messages": [
       {
         "role": "user",
@@ -421,11 +435,13 @@ curl <PAIR_BASE_URL>/v1/chat/completions \
 
 ### Linux or macOS: Ollama-style request
 
-Use this request only with an Ollama endpoint. The `-N` option shows the
+For the native Ollama API, use the Ollama endpoint without `/v1`. Replace
+`<MODEL_NAME>` with the exact Ollama model name. The `-N` option shows the
 response as it streams.
 
 ```bash
-curl -N <PAIR_BASE_URL>/api/chat \
+PAIR_OLLAMA_URL=http://127.0.0.1:11434
+curl -N "$PAIR_OLLAMA_URL/api/chat" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "<MODEL_NAME>",
@@ -445,14 +461,11 @@ that have the same engine and exact model ID. One request runs on one system.
 
 ## Step 7. Connect an application
 
-Set the application's base URL to the endpoint from step 5. Select a model
-that you added in step 4.
-
-For an OpenAI-compatible SDK or application that appends the API path, include
-`/v1` in the base URL. For example, llama.cpp uses
-`http://127.0.0.1:8080/v1` with the default proxy port. A direct HTTP request uses
-the complete path, such as `http://127.0.0.1:8080/v1/chat/completions`. An
-Ollama-native client uses the host URL, such as `http://127.0.0.1:11434`.
+For an OpenAI-compatible SDK or application, paste the URL from step 5 as the
+base URL, including its existing `/v1`. Select a model that you added in step 4.
+A direct HTTP request uses the complete path, such as
+`http://127.0.0.1:8080/v1/chat/completions`. For an Ollama-native client, remove
+`/v1` if present, for example `http://127.0.0.1:11434`.
 
 PAIR accepts requests only from the system where it is running. The proxy uses
 plaintext HTTP on loopback. A network request to an address such as
@@ -515,7 +528,7 @@ member. If you change a proxy port, update the application's base URL.
 
 Keep managed llama.cpp in router mode. Do not add `-m` or `-hf` model-selection
 arguments; download and load models with PAIR's model controls instead. See
-[PAIR engine settings](https://github.com/NVIDIA/Personal-AI-Router/blob/feature/tui-llamacpp/docs/engine-settings.mdx)
+[PAIR engine settings](https://github.com/NVIDIA/Personal-AI-Router/blob/develop/docs/engine-settings.mdx)
 for supported argument notation and settings.
 
 For browser applications, configure only the required CORS origins on the system
@@ -579,8 +592,8 @@ instance. Run one PAIR interface per system: the desktop application and
 terminal interface each start services that use the same ports, engines, and
 settings.
 
-These instructions target **PAIR 1.0.0** and its five-tab terminal interface.
-Install the matching 1.0.0 platform package from the
+These instructions use the five-tab terminal interface in **PAIR 1.1.0**.
+Install the matching 1.1.0 platform package from the
 [NVIDIA PAIR download page](https://www.nvidia.com/en-us/ai-on-rtx/personal-ai-router/)
 or [PAIR releases page](https://github.com/NVIDIA/Personal-AI-Router/releases).
 The app setup tab lists installer choices by OS and architecture.
@@ -596,7 +609,7 @@ nvpair
 ```
 
 For a system where you will not launch the desktop application, download and
-extract the **1.0.0** services and terminal-interface archive for your platform
+extract the **1.1.0** services and terminal-interface archive for your platform
 and architecture instead.
 Keep all its binaries together. From the directory containing them, run:
 
@@ -614,7 +627,7 @@ Keep all its binaries together. From the directory containing them, run:
 ./nvpair-tui
 ```
 
-Confirm the downloaded package or archive belongs to PAIR `1.0.0`.
+Confirm the downloaded package or archive belongs to PAIR `1.1.0`.
 The `--version` command prints the terminal-interface component version,
 which can differ from the PAIR release version.
 The terminal interface starts its PAIR service tree; no other PAIR process
@@ -658,21 +671,25 @@ For a llama.cpp example:
 1. In **Engines**, select **llama.cpp** and press `i` to install it.
 2. Press `s` to start it. Wait for **RUNNING** and **HEALTHY** to read `yes`.
 3. Keep llama.cpp selected and move to **Models**.
-4. Press `n`, enter `ggml-org/gemma-3-1b-it-GGUF:Q4_K_M`, and press `enter`.
-5. Wait for the download to finish and the model to appear in the model list.
+4. With the default Hugging Face source, press `n`, enter
+   `ggml-org/gemma-3-1b-it-GGUF:Q4_K_M`, and press `enter`.
+5. Follow the download in the **Models** status line. Wait for the model to
+   appear in the model list.
 6. Select that model and press `enter` to load it. Confirm **LOADED** reads `yes`.
 
-Select the intended running engine before downloading: the download goes to
-the highlighted running engine. llama.cpp uses a Hugging Face GGUF repository
-and quantization as its model ID. Keep the exact ID, including `:Q4_K_M`, for
-model operations and inference requests.
+Downloads queue per engine. To cancel a download, highlight the engine and
+press `c` in **Models**. Check the download shown in the prompt, then confirm
+with `y`. Keep the exact model ID, including `:Q4_K_M` for the example model,
+for model operations and inference requests.
 
 You can browse instead of typing a name. In **Models**, press `p` to open the
 selected engine's download catalog. Select a model and press `enter` to
-download it. For llama.cpp, `/` opens a Hugging Face search; enter a query and
-press `enter`. Press `c` to return to the initial popular-model list, `o` to
-change the sort order, and `esc` to leave the catalog. Other engines use `/`
-to filter their catalog by name, family, or parameter size.
+download it. For llama.cpp, `/` searches the download source selected on that
+device: Hugging Face by default, or ModelScope for public, ungated GGUF
+models. Enter a query and press `enter`. In the catalog, press `c` to return
+to the initial popular-model list, `o` to change the sort order, and `esc`
+to leave. Other engines use `/` to filter by name, family, or parameter size.
+Update paired devices to PAIR 1.1.0 to browse their llama.cpp catalog remotely.
 
 | Pane | Key | Action |
 | --- | --- | --- |
@@ -703,8 +720,8 @@ answering. The error-reporting worker cannot report its own crash. Use
 
 Open **Jobs** (tab 2). Its top line shows each engine's current local proxy
 port. Use the port for the engine you prepared to form
-`http://127.0.0.1:<port>`. This is the client endpoint; the engine's own port
-is a separate value.
+`http://127.0.0.1:<port>`. For an OpenAI-compatible client, include `/v1`
+in the base URL. The engine's own port is a separate value.
 
 | Engine | Default client endpoint |
 | --- | --- |
@@ -720,22 +737,21 @@ replace the URL if **Jobs** shows another port.
 **Windows PowerShell:**
 
 ```powershell
-$pairBaseUrl = 'http://127.0.0.1:8080'
-Invoke-RestMethod -Uri "$pairBaseUrl/v1/models" | Select-Object -ExpandProperty data
+$pairBaseUrl = 'http://127.0.0.1:8080/v1'
+Invoke-RestMethod -Uri "$pairBaseUrl/models" | Select-Object -ExpandProperty data
 ```
 
 **Bash:**
 
 ```bash
-PAIR_BASE_URL=http://127.0.0.1:8080
-curl "$PAIR_BASE_URL/v1/models"
+PAIR_BASE_URL=http://127.0.0.1:8080/v1
+curl "$PAIR_BASE_URL/models"
 ```
 
 The response lists the cluster's available model IDs, including the model you
-prepared. Use an exact returned ID in your client. An OpenAI-compatible
-client normally uses `<PAIR_BASE_URL>/v1` as its base URL and appends API
-paths itself. All three engines accept OpenAI-style chat requests; Ollama's
-`/api/chat` is available only on the Ollama endpoint.
+prepared. Use an exact returned ID in your client. OpenAI-compatible clients
+append API paths to the base URL. For the native Ollama API, use the Ollama
+URL without `/v1` and send chat requests to `/api/chat`.
 
 The proxy endpoint accepts requests from its own system only. Run PAIR on
 the system hosting your client and pair it with the systems serving models.
@@ -864,21 +880,22 @@ for engine installation or startup output.
 | Symptom | Usual meaning | What to do |
 | --- | --- | --- |
 | PAIR remains on **Loading...** | A background service did not start correctly. | Wait one or two minutes, then inspect **Settings → Service** and restart the affected service. |
-| llama.cpp is missing, or the terminal shows the old ten-tab layout | The installed PAIR version predates this playbook's 1.0.0 workflow. | Check the PAIR version and install the matching 1.0.0 package for your OS and architecture. |
+| llama.cpp is missing, or the terminal shows the old ten-tab layout | The system is running an older version of PAIR. | Install the matching 1.1.0 package for your OS and architecture. |
 | An installer does not match the system | The architecture choice is incorrect. | Use Windows ARM64 for RTX Spark, Linux ARM64 for DGX Spark, and macOS ARM64 for Apple silicon. Intel/AMD systems use x64 packages, named `amd64` for Debian/Ubuntu. |
-| LM Studio remains after uninstalling PAIR 1.0.0 | LM Studio installations created by older PAIR versions are not removed by the newer PAIR uninstaller. | If you also want to remove LM Studio, uninstall that older installation manually from `~/.lmstudio` on Linux or macOS, or `%USERPROFILE%\.lmstudio` on Windows. |
+| LM Studio remains after uninstalling PAIR | LM Studio was installed by an older version of PAIR. | If you also want to remove LM Studio, uninstall that older installation manually from `~/.lmstudio` on Linux or macOS, or `%USERPROFILE%\.lmstudio` on Windows. |
 | A node is not discovered | mDNS is blocked or unavailable. | Confirm both nodes are on the same trusted local network, allow `5353/udp`, or add the node by IP address. |
 | Pairing stalls or fails | The invitation expired, the PIN is incorrect, or port `14321` is blocked. | Start a new invitation, enter the new PIN, and confirm cluster ports are reachable. |
 | Connection refused | Nothing is listening at that address. | Copy the current URL from **Endpoints** and confirm the PAIR service is running. |
 | `403` from another machine | PAIR endpoints accept loopback traffic only. | Run PAIR on the machine hosting the client and use its local endpoint. |
 | `502` with `no active node` | No node is eligible for the request. | Start a compatible engine and make the requested model available on at least one online node. |
-| A model is listed but the inference request fails | The request's model ID, API route, or engine does not match the prepared model. | Copy the exact ID from `<PAIR_BASE_URL>/v1/models`. For llama.cpp, preserve `owner/repository:quantization` and use `/v1/chat/completions`, not Ollama's `/api/chat`. |
+| A model is listed but the inference request fails | The request's model ID, API route, or engine does not match the prepared model. | Copy the exact ID returned by `/v1/models`. For llama.cpp, preserve `owner/repository:quantization` and use `/v1/chat/completions`. The copied OpenAI-compatible URL already ends in `/v1`. |
 | `400` or `422` | The request is malformed. | Correct its JSON, route, model name, or required fields; malformed requests are not retried. |
 | A response arrives but **Jobs** is empty | Another process owns the expected proxy port. | Check **Endpoints** and **Settings → Service**, then change the PAIR port or stop the conflicting process. |
 | Requests do not use every GPU | PAIR routes each request to one eligible node. | Send independent requests and verify **Ran on** for each job. PAIR does not split one request across GPUs. |
 | Desktop and terminal behavior conflicts | Both PAIR interfaces are running on one system. | Stop one interface and use only the desktop application or terminal interface. |
 | `nvpair` is not found in native Windows PowerShell | The packaged launcher has not been created or the shell has not picked up its PATH entry. | Open the installed PAIR app once, quit it, and open a new PowerShell window before running `nvpair`. |
 | A llama.cpp model download or load fails | The GGUF selection or available resources need checking. | Confirm the selected engine is llama.cpp, choose a compatible catalog entry, and inspect **Errors** and **Logs**. Check available disk space and memory, including context overhead. |
+| PAIR asks you to update a paired device when you open the llama.cpp catalog | The peer cannot report its selected model source. | Update the paired device to PAIR 1.1.0, then reopen its catalog. |
 | llama.cpp fails after custom launch arguments | A fixed-model argument can conflict with PAIR's managed router mode. | Remove custom `-m` or `-hf` arguments and use PAIR's model download and load controls. |
 | A loaded llama.cpp model becomes idle and the next request takes longer | Managed llama.cpp puts idle models to sleep after five minutes and wakes them for a new request. | Allow the model to wake; inspect **Jobs** to confirm that the request completes. |
-| A browser client reports a CORS error | PAIR 1.0.0 follows the selected engine's origin policy. | Configure the allowed browser origin on the system running that engine. For Ollama, set `OLLAMA_ORIGINS` in the engine's **Settings** launch arguments. |
+| A browser client reports a CORS error | PAIR follows the selected engine's origin policy. | Configure the allowed browser origin on the system running that engine. For Ollama, set `OLLAMA_ORIGINS` in the engine's **Settings** launch arguments. |

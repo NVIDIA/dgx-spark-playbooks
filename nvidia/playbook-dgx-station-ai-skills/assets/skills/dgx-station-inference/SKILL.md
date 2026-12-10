@@ -11,6 +11,8 @@ signature-verified.
 
 ## Workflow
 
+On native Windows, `scripts/dgx-assist` is a POSIX shell launcher and does not run from PowerShell or Command Prompt. Wherever this skill shows `scripts/dgx-assist <arguments>`, run `python .dgx-station/bin/dgx-assist <arguments>` from the project root instead.
+
 1. Require the user's exact model ID. If absent, run `scripts/dgx-assist recipe models --json`, show the alphabetical IDs and runnable states without ranking them, then ask which exact model to use.
 2. Run `scripts/dgx-assist system inspect --json`.
 3. Run `scripts/dgx-assist playbook search "<model backend Station inference concern>" --json`; cite relevant passages. Abstain from invented platform guidance if no passage overlaps.

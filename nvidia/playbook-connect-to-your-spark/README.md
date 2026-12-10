@@ -1,4 +1,4 @@
-# Use NVIDIA Sync to Connect Remotely to Your AI Compute
+# Connect Remotely to Your AI Compute
 
 > Reach your machine remotely via NVIDIA Sync
 
@@ -76,11 +76,13 @@ The instructions, except for the DGX Dashboard, generalize to any remote device 
   curl -fsSL  https://workbench.download.nvidia.com/stable/linux/gpgkey  |  sudo tee -a /etc/apt/trusted.gpg.d/ai-workbench-desktop-key.asc
   echo "deb https://workbench.download.nvidia.com/stable/linux/debian default proprietary" | sudo tee -a /etc/apt/sources.list
   ```
+
 * Then, update package lists:
 
   ```bash
   sudo apt update
   ```
+
 * Finally, install NVIDIA Sync:
 
   ```bash
@@ -95,10 +97,10 @@ The instructions, except for the DGX Dashboard, generalize to any remote device 
 2. Then, NVIDIA Sync will present locally installed IDEs eligible to launch on a remote device. Select those you want configured.
 3. Finally, select **Next** to proceed.
 
-**Success**: A modal will open searching for your DGX Spark on the network. 
+**Success**: A modal will open searching for your DGX Spark on the network.
 
 > [!NOTE]
-> DGX Spark devices broadcast over mDNS by default. 
+> DGX Spark devices broadcast over mDNS by default.
 > If the network allows mDNS, then you should see your device with an obvious name, e.g. `spark-abcd.local`.
 > If your network blocks mDNS, then you won't see the name and must have the IP address.
 
@@ -123,7 +125,7 @@ The instructions, except for the DGX Dashboard, generalize to any remote device 
 
 **Terminal** launches an SSH shell on the remote.
 
-**DGX Dashboard** launches a device management web application it on the remote and will open in a browser. 
+**DGX Dashboard** launches a device management web application on the remote and opens it in a browser.
 
 **Resource Monitor** launches an application window that shows CPU, sRAM and GPU utilization on the device.
 
@@ -202,7 +204,7 @@ Collect the required connection details for your hardware platform:
 In some network configurations, such as complex corporate environments, mDNS will not work as expected
 and you will have to use your device's IP address directly to connect. A name-resolution error looks like this:
 
-```
+```text
 ssh: Could not resolve hostname spark-abcd.local: Name or service not known
 ```
 
@@ -216,7 +218,7 @@ ping spark-abcd.local
 
 If mDNS is working and you can SSH using the hostname, you should see something like this:
 
-```
+```text
 $ ping -c 3 spark-abcd.local
 PING spark-abcd.local (10.9.1.9): 56 data bytes
 64 bytes from 10.9.1.9: icmp_seq=0 ttl=64 time=6.902 ms
@@ -226,7 +228,7 @@ PING spark-abcd.local (10.9.1.9): 56 data bytes
 
 If mDNS is **not** working, indicating you will have to use your IP directly, you will see something like this:
 
-```
+```text
 $ ping -c 3 spark-abcd.local
 ping: cannot resolve spark-abcd.local: Unknown host
 ```

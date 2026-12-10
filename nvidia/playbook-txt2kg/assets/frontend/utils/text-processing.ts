@@ -36,11 +36,11 @@ export function chunkTextPyG(text: string, chunkSize: number = 512, overlapSize:
   const chunks: string[] = [];
   const sentenceEndings = '.!?';
   let startIndex = 0;
-  
+
   while (startIndex < text.length) {
     // Calculate the end index for this chunk
     const endIndex = Math.min(startIndex + chunkSize, text.length);
-    
+
     // If this is the last chunk (remaining text fits in chunk size), add it and break
     if (endIndex >= text.length) {
       const finalChunk = text.slice(startIndex).trim();
@@ -353,4 +353,3 @@ export async function processTextWithChunking(
   // Merge results
   return mergeTriples(triplesArrays)
 }
-

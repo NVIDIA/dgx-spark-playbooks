@@ -133,15 +133,6 @@ You may also use other Hugging Face text-generation or chat checkpoints that you
 > [!NOTE]
 > These instructions target **Linux** (containerized SGLang). WSL and Windows Native are not applicable to the containerized SGLang workflow at this time.
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/sglang.md and complete this playbook on this machine: Serve LLMs with SGLang. Fetch that .md URL directly; the non-.md page is a JavaScript shell. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 ## Step 1. Set up Docker permissions
 
 To manage containers without `sudo`, add your user to the `docker` group. Open a terminal and test Docker access:
@@ -252,6 +243,7 @@ docker run -d \
 ```
 
 Settings used:
+
 - `--context-length` — maximum context length per request; larger values reserve more memory for the KV cache.
 - `--mem-fraction-static` — fraction of GPU memory reserved for weights and KV cache. Use `0.85` as a starting point; lower toward `0.7–0.75` on unified-memory hardware or when hitting OOM.
 - `--attention-backend flashinfer` — validated attention backend for Blackwell. Prefer this over auto-selected backends that fail CUDA-graph capture on GB300.
@@ -467,6 +459,7 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

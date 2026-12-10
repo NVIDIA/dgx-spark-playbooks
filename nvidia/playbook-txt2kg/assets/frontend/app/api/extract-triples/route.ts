@@ -29,14 +29,14 @@ export const maxDuration = 1800; // 30 minutes for large model processing
 export async function POST(req: NextRequest) {
   const startTime = Date.now();
   console.log(`[${new Date().toISOString()}] extract-triples: Request received`);
-  
+
   try {
     // Parse request body
     const body = await req.json();
     console.log(`[${new Date().toISOString()}] extract-triples: Body parsed, text length: ${body.text?.length || 0}`);
-    const { 
-      text, 
-      useLangChain = false, 
+    const {
+      text,
+      useLangChain = false,
       useGraphTransformer = false,
       systemPrompt,
       extractionPrompt,
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     if (llmProvider === 'ollama') {
       console.log(`[${new Date().toISOString()}] extract-triples: Processing with Ollama model: ${ollamaModel || 'llama3.1:8b'}`);
       const llmStartTime = Date.now();
-      
+
       try {
         const model = ollamaModel || 'llama3.1:8b';
         const messages = [
@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       extractionPrompt,
       graphTransformerPrompt
     };
-    
+
     const triples = await processDocument(text, useLangChain, useGraphTransformer, options);
 
     // Return the extracted triples
@@ -182,10 +182,10 @@ export async function POST(req: NextRequest) {
       triples,
       count: triples.length,
       success: true,
-      method: useGraphTransformer 
-        ? 'langchain_graphtransformer' 
-        : useLangChain 
-          ? 'langchain_default' 
+      method: useGraphTransformer
+        ? 'langchain_graphtransformer'
+        : useLangChain
+          ? 'langchain_default'
           : 'standard_pipeline',
       llmProvider: processor.getLLMProvider(),
       customPromptUsed: !!(systemPrompt || extractionPrompt || graphTransformerPrompt)
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
 function parseTriplesFallback(text: string): Array<{subject: string, predicate: string, object: string}> {
   const triples = [];
   const lines = text.split('\n');
-  
+
   for (const line of lines) {
     // Look for patterns like "Subject - Predicate - Object" or similar
     const tripleMatch = line.match(/^[\s\-\*\d\.]*(.+?)\s*[\-\|]\s*(.+?)\s*[\-\|]\s*(.+)$/);
@@ -215,7 +215,7 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
         object: tripleMatch[3].trim()
       });
     }
-    
+
     // Also look for JSON-like objects in the text
     const jsonObjectMatch = line.match(/\{\s*"subject"\s*:\s*"([^"]+)"\s*,\s*"predicate"\s*:\s*"([^"]+)"\s*,\s*"object"\s*:\s*"([^"]+)"\s*\}/);
     if (jsonObjectMatch) {
@@ -226,6 +226,6 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
       });
     }
   }
-  
+
   return triples;
 }

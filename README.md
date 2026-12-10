@@ -21,12 +21,13 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 
 ### NVIDIA
 
+- [Set Up RTX Spark as Your Always-On AI Hub](nvidia/playbook-ai-hub/)
 - [Register AI Compute with Brev](nvidia/playbook-brev/)
 - [Set Up CLI Coding Agents with Local Inference](nvidia/playbook-cli-coding-agent/)
 - [Generate Images and Videos with ComfyUI](nvidia/playbook-comfyui/)
 - [Connect Multiple DGX Sparks for Distributed Workloads](nvidia/playbook-connect-multiple-sparks/)
 - [Connect Three DGX Sparks in a Ring Topology](nvidia/playbook-connect-three-sparks/)
-- [Use NVIDIA Sync to Connect Remotely to Your AI Compute](nvidia/playbook-connect-to-your-spark/)
+- [Connect Remotely to Your AI Compute](nvidia/playbook-connect-to-your-spark/)
 - [Connect Two DGX Sparks for Distributed Workloads](nvidia/playbook-connect-two-sparks/)
 - [Connect Two Nodes for Distributed Workloads](nvidia/playbook-connect-two-stations/)
 - [Accelerate Data Science with CUDA-X Libraries](nvidia/playbook-cuda-x-data-science/)
@@ -39,6 +40,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Fine-Tune Isaac GR00T for Robot Skills](nvidia/playbook-gr00t/)
 - [Run Healthcare Agents with Local Inference](nvidia/playbook-healthcare-agent/)
 - [Run Hermes Agent with a Local LLM](nvidia/playbook-hermes-agent/)
+- [Set Up the DGX Spark HPC Devkit](nvidia/playbook-hpc-sdk/)
 - [Set Up Isaac Sim and Isaac Lab](nvidia/playbook-isaac/)
 - [Accelerate JAX Performance](nvidia/playbook-jax/)
 - [Speed Up Fine-Tuning with Triton Kernels](nvidia/playbook-kernel-dev-ft/)
@@ -84,6 +86,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Fine-Tune Faster with Unsloth](nvidia/playbook-unsloth/)
 - [Set Up Vibe Coding in VS Code](nvidia/playbook-vibe-coding/)
 - [Generate Controlled Video with ComfyUI](nvidia/playbook-video-gen-guide/)
+- [Set Up An AI Video Production Assistant](nvidia/playbook-video-producer/)
 - [Generate Images and Video with ComfyUI](nvidia/playbook-visual-gen-ai/)
 - [Serve LLMs with vLLM on One Device](nvidia/playbook-vllm/)
 - [Serve LLMs with vLLM Across DGX Sparks](nvidia/playbook-vllm-cluster/)

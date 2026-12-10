@@ -31,7 +31,7 @@ export function NemotronChat() {
   const [error, setError] = useState<string | null>(null)
   const [modelReady, setModelReady] = useState(false)
   const [model, setModel] = useState<ChatOpenAI | null>(null)
-  
+
   // Initialize the Nemotron model directly from environment variables
   useEffect(() => {
     const initializeModel = async () => {
@@ -49,10 +49,10 @@ export function NemotronChat() {
         setError(`Error initializing model: ${modelError instanceof Error ? modelError.message : String(modelError)}`)
       }
     }
-    
+
     // Initialize model on component mount
     initializeModel()
-    
+
     // Listen for model selection changes
     const handleModelSelection = (event: any) => {
       if (event.detail?.model?.id === 'nvidia-nemotron') {
@@ -60,46 +60,46 @@ export function NemotronChat() {
         initializeModel()
       }
     }
-    
+
     // Add event listener for model selection changes
     window.addEventListener('modelSelected', handleModelSelection)
-    
+
     // Cleanup event listener
     return () => {
       window.removeEventListener('modelSelected', handleModelSelection)
     }
   }, [])
-  
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!input.trim() || !model) return
-    
+
     setIsLoading(true)
     setError(null)
-    
+
     try {
       console.log("Starting generation with input:", input.substring(0, 50) + "...")
-      
+
       // Create messages
       const messages = [
         new SystemMessage("You are a helpful, concise assistant."),
         new HumanMessage(input)
       ]
-      
+
       console.log("Invoking model with messages")
-      
+
       // Generate response using the cached model
       const result = await model.invoke(messages)
-      
+
       console.log("Generation completed successfully")
-      
+
       // Update the response
       setResponse(result.content.toString())
-      
+
     } catch (err) {
       console.error("Error generating response:", err)
-      
+
       // More detailed error info
       if (err instanceof Error) {
         setError(`Error: ${err.message}\n${err.stack || ""}`)
@@ -110,17 +110,17 @@ export function NemotronChat() {
       setIsLoading(false)
     }
   }
-  
+
   return (
     <div className="p-6 bg-card rounded-lg border border-border">
       <h2 className="text-xl font-bold mb-4">Chat with NVIDIA Nemotron</h2>
-      
+
       {error && (
         <div className="bg-destructive/10 text-destructive rounded-md p-3 mb-4">
           {error}
         </div>
       )}
-      
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <Textarea
           value={input}
@@ -129,9 +129,9 @@ export function NemotronChat() {
           className="min-h-[100px]"
           disabled={isLoading || !modelReady}
         />
-        
-        <Button 
-          type="submit" 
+
+        <Button
+          type="submit"
           disabled={isLoading || !input.trim() || !modelReady}
           className="w-full"
         >
@@ -139,7 +139,7 @@ export function NemotronChat() {
           {isLoading ? "Generating..." : "Submit"}
         </Button>
       </form>
-      
+
       {response && (
         <div className="mt-6">
           <h3 className="font-medium mb-2">Response:</h3>
@@ -150,4 +150,4 @@ export function NemotronChat() {
       )}
     </div>
   )
-} 
+}

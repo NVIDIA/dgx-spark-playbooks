@@ -224,4 +224,3 @@ export async function processTextWithChunking(
   // Merge results
   return mergeTriples(triplesArrays)
 }
-

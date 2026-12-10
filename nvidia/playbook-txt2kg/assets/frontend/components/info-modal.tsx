@@ -45,8 +45,8 @@ export function InfoModal() {
             </DialogTitle>
           </div>
           <DialogDescription className="text-base text-muted-foreground leading-relaxed">
-            An AI-powered platform that transforms your documents into structured knowledge graphs. 
-            Extract meaningful relationships from text using state-of-the-art language models and visualize 
+            An AI-powered platform that transforms your documents into structured knowledge graphs.
+            Extract meaningful relationships from text using state-of-the-art language models and visualize
             your data in interactive, explorable formats.
           </DialogDescription>
         </DialogHeader>
@@ -147,4 +147,4 @@ export function InfoModal() {
       </DialogContent>
     </Dialog>
   )
-} 
+}

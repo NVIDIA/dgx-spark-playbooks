@@ -22,13 +22,13 @@ import argparse
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Client for GNN Model Service')
-    parser.add_argument('--url', type=str, default='http://localhost:5000', 
+    parser.add_argument('--url', type=str, default='http://localhost:5000',
                         help='URL of the GNN model service')
     parser.add_argument('--question', type=str, required=True,
                         help='Question to ask')
     parser.add_argument('--context', type=str, required=True,
                         help='Context information to provide')
-    
+
     return parser.parse_args()
 
 def query_gnn_model(url, question, context):
@@ -36,16 +36,16 @@ def query_gnn_model(url, question, context):
     Query the GNN model service with a question and context
     """
     endpoint = f"{url}/predict"
-    
+
     payload = {
         "question": question,
         "context": context
     }
-    
+
     headers = {
         "Content-Type": "application/json"
     }
-    
+
     try:
         response = requests.post(endpoint, json=payload, headers=headers)
         if response.status_code == 200:
@@ -83,17 +83,17 @@ def compare_approaches(gnn_result, rag_result):
 
 if __name__ == "__main__":
     args = parse_args()
-    
+
     print(f"Querying GNN model at {args.url}...")
     gnn_result = query_gnn_model(args.url, args.question, args.context)
-    
+
     if gnn_result:
         print("GNN Query successful!")
-        
+
         # Get RAG result for comparison
         rag_result = query_rag_model(args.question, args.context)
-        
+
         # Compare the approaches
         compare_approaches(gnn_result, rag_result)
     else:
-        print("Failed to get response from GNN model service.") 
+        print("Failed to get response from GNN model service.")

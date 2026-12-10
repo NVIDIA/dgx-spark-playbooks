@@ -54,13 +54,17 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 
 - NVIDIA drivers installed: `nvidia-smi`
 - Docker with NVIDIA Container Toolkit configured:
+
 ```bash
   docker run -it --gpus=all nvcr.io/nvidia/cuda:13.0.1-devel-ubuntu24.04 nvidia-smi
 ```
+
 - NGC account with an API key from [NGC API Key setup](https://ngc.nvidia.com/setup/api-key):
+
 ```bash
   echo $NGC_API_KEY | grep -E '^[a-zA-Z0-9]{86}=='
 ```
+
 - Network access to NGC (`nvcr.io`) to pull containers and download model assets
 - Port 8000 available for the NIM HTTP endpoint
 
@@ -75,7 +79,7 @@ Browse NIM containers for your hardware platform in the [NVIDIA NGC catalog](htt
 Use the **Instructions** tab for the base Docker workflow with the default Nemotron 3.5 Lightning 30B-A3B NIM.
 
 > [!NOTE]
-> **Nemotron 3.5 Lightning does not use a `-dgx-spark` container variant.** Unlike the Llama and Qwen3 recipes above, it ships as a single multi-platform container that lists `NVIDIA-GB10` among its verified GPUs and supports all published profiles there. See [Get Started with Nemotron 3.5 Lightning](https://docs.nvidia.com/nim/large-language-models/latest/get-started/advanced/get-started-nemotron-3.5-lightning.html) for profile selection and pinned variant tags.
+> **Nemotron 3.5 Lightning does not use a `-dgx-spark` container variant.** Unlike the Llama and Qwen3 recipes above, it ships as a single multi-platform container that lists `NVIDIA-GB10` among its verified GPUs and supports all published profiles there. See [Nemotron 3.5 Lightning support matrix](https://docs.nvidia.com/nim/large-language-models/latest/reference/support-matrix.html#nemotron-3-5-lightning) for supported profiles and hardware requirements.
 
 > [!NOTE]
 > **Memory and disk determine what you can run.** Larger NIMs need more unified memory and cache space. If a model is not listed for your hardware platform, check the container page and supported-models list before downloading.
@@ -139,6 +143,7 @@ chmod -R a+w "$LOCAL_NIM_CACHE"
 
 > [!NOTE]
 > `:latest` is a floating tag that tracks the newest published build. For reproducible deployments, pin an explicit version tag from the [Nemotron 3.5 Lightning container page](https://catalog.ngc.nvidia.com/orgs/nim/nvidia/containers/nemotron-3.5-lightning-30b-a3b) instead. To see which profiles your GPU can serve before pulling weights, run `list-model-profiles`:
+>
 > ```bash
 > docker run --rm --gpus=all -e NGC_API_KEY=$NGC_API_KEY $IMG_NAME list-model-profiles
 > ```
@@ -165,9 +170,11 @@ Nemotron 3.5 Lightning is a reasoning model, so `--reasoning-parser nemotron_v3`
 
 > [!WARNING]
 > **If you select the BF16 profile on DGX Spark, add a memory cap.** BF16 shares the GB10 unified memory pool with the host and will OOM at the default utilization. Append the flag to the passthrough args:
+>
 > ```bash
 > -e NIM_PASSTHROUGH_ARGS="--reasoning-parser nemotron_v3 --gpu-memory-utilization 0.75" \
 > ```
+>
 > The NVFP4 and W4A16 profiles do not need this cap and leave far more room for KV cache on a 128 GB system. NVFP4 requires Blackwell (SM 10.0+), which GB10 provides.
 
 The container downloads the model on first run and may take several minutes to start. Look for startup messages indicating the service is ready.
@@ -243,6 +250,7 @@ Test the integration with your preferred HTTP client or SDK to begin building ap
 
 > [!NOTE]
 > Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. If you hit memory pressure even when within rated capacity, manually flush the buffer cache with:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

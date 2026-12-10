@@ -52,32 +52,32 @@ export function DocumentSelection() {
       console.log("Document status changed, forcing UI refresh");
       setForceUpdate(prev => prev + 1); // Increment to force a re-render
     };
-    
+
     const handleProcessingComplete = () => {
       console.log("Processing complete event received, resetting UI state");
       setProcessingStatus(""); // Clear the processing status message
       setForceUpdate(prev => prev + 1); // Force a refresh
     };
-    
+
     window.addEventListener('document-status-changed', handleDocumentStatusChange);
     window.addEventListener('processing-complete', handleProcessingComplete);
-    
+
     return () => {
       window.removeEventListener('document-status-changed', handleDocumentStatusChange);
       window.removeEventListener('processing-complete', handleProcessingComplete);
     };
   }, []);
-  
+
   // Add automatic UI refresh every second during processing
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    
+
     if (isProcessing) {
       interval = setInterval(() => {
         setForceUpdate(prev => prev + 1); // Force UI refresh
       }, 1000);
     }
-    
+
     return () => {
       if (interval) clearInterval(interval);
     };
@@ -88,7 +88,7 @@ export function DocumentSelection() {
     const availableDocs = documents
       .filter(doc => doc.status === "New" || doc.status === "Processed" || doc.status === "Error")
       .map(doc => doc.id)
-    
+
     setSelectedDocs(availableDocs)
   }, [documents, setSelectedDocs])
 
@@ -110,23 +110,23 @@ export function DocumentSelection() {
 
     try {
       // Update the processing status display
-      const docNames = selectedDocs.map(id => 
+      const docNames = selectedDocs.map(id =>
         documents.find(d => d.id === id)?.name || 'Unknown'
       ).join(', ');
-      
+
       setProcessingStatus(`Processing ${selectedDocs.length} document(s): ${docNames}`);
-      
+
       // Call processDocuments with the selected document IDs
       await processDocuments(selectedDocs, {
         useLangChain: false,
         useGraphTransformer: false,
         promptConfigs: undefined
       })
-      
+
       // Ensure UI is updated after processing completes
       setForceUpdate(prev => prev + 1);
       setProcessingStatus("Processing complete! Navigating to edit view...");
-      
+
       // Short delay before navigation to allow status update to be seen
       setTimeout(() => {
         // Navigate to the edit tab after processing
@@ -166,7 +166,7 @@ export function DocumentSelection() {
     <div className="space-y-4">
       <h3 className="text-md font-medium">Document Selection</h3>
       <p className="text-sm text-muted-foreground mb-2">Select which documents to process for triple extraction</p>
-      
+
       {error && (
         <div className="bg-destructive/10 border border-destructive rounded-md p-4 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
@@ -180,7 +180,7 @@ export function DocumentSelection() {
             <input
               type="checkbox"
               className="rounded border-border text-primary focus:ring-primary mr-3 h-4 w-4"
-              checked={selectedDocs.length === documents.filter(doc => doc.status === "New" || doc.status === "Processed" || doc.status === "Error").length && 
+              checked={selectedDocs.length === documents.filter(doc => doc.status === "New" || doc.status === "Processed" || doc.status === "Error").length &&
                       documents.filter(doc => doc.status === "New" || doc.status === "Processed" || doc.status === "Error").length > 0}
               onChange={handleSelectAll}
               disabled={documents.filter(doc => doc.status === "New" || doc.status === "Processed" || doc.status === "Error").length === 0 || isProcessing}
@@ -193,7 +193,7 @@ export function DocumentSelection() {
               )}
             </span>
           </div>
-          
+
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -213,7 +213,7 @@ export function DocumentSelection() {
                 </>
               )}
             </Button>
-            
+
             {isProcessing && (
               <Button
                 size="sm"
@@ -232,8 +232,8 @@ export function DocumentSelection() {
           {documents.length === 0 ? (
             <div className="p-6 text-center">
               <p className="text-muted-foreground">No documents available for processing</p>
-              <Button 
-                variant="link" 
+              <Button
+                variant="link"
                 onClick={() => handleTabChange("upload")}
                 className="mt-2"
               >
@@ -254,7 +254,7 @@ export function DocumentSelection() {
                         disabled={(doc.status !== "New" && doc.status !== "Processed" && doc.status !== "Error") || isProcessing}
                       />
                     </td>
-                    <td className="px-3 py-3 font-medium text-foreground flex items-center gap-2 cursor-pointer" 
+                    <td className="px-3 py-3 font-medium text-foreground flex items-center gap-2 cursor-pointer"
                         onClick={(e) => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error") && !isProcessing && handleItemClick(doc, e)}>
                       <FileText className="h-4 w-4 text-muted-foreground" />
                       {doc.name}
@@ -298,4 +298,4 @@ export function DocumentSelection() {
       )}
     </div>
   )
-} 
+}

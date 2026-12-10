@@ -24,13 +24,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/use-toast'
-import { 
-  Zap, 
-  Activity, 
-  Cloud, 
-  Cpu, 
-  ExternalLink, 
-  RefreshCw, 
+import {
+  Zap,
+  Activity,
+  Cloud,
+  Cpu,
+  ExternalLink,
+  RefreshCw,
   Settings,
   Download,
   Play,
@@ -84,14 +84,14 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
   const [isProcessing, setIsProcessing] = useState(false)
   const [session, setSession] = useState<RemoteRenderingSession | null>(null)
   const [serviceHealth, setServiceHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown')
-  
+
   // Rendering configuration
   const [layoutAlgorithm, setLayoutAlgorithm] = useState('force_atlas2')
   const [clusteringAlgorithm, setClusteringAlgorithm] = useState('leiden')
   const [renderQuality, setRenderQuality] = useState('high')
   const [computeCentrality, setComputeCentrality] = useState(true)
   const [interactiveMode, setInteractiveMode] = useState(true)
-  
+
   // WebSocket connection for real-time updates
   const wsRef = useRef<WebSocket | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -107,7 +107,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     if (session?.session_id) {
       setupWebSocket(session.session_id)
     }
-    
+
     return () => {
       if (wsRef.current) {
         wsRef.current.close()
@@ -136,11 +136,11 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     try {
       const wsUrl = `${remoteServiceUrl.replace('http', 'ws')}/ws/${sessionId}`
       const ws = new WebSocket(wsUrl)
-      
+
       ws.onopen = () => {
         console.log('WebSocket connected to remote rendering service')
       }
-      
+
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data)
@@ -149,15 +149,15 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
           console.error('WebSocket message error:', error)
         }
       }
-      
+
       ws.onerror = (error) => {
         console.error('WebSocket error:', error)
       }
-      
+
       ws.onclose = () => {
         console.log('WebSocket connection closed')
       }
-      
+
       wsRef.current = ws
     } catch (error) {
       console.error('WebSocket setup failed:', error)
@@ -168,7 +168,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     if (message.type === 'parameter_update') {
       // Handle real-time parameter updates
       console.log('Parameter update received:', message.data)
-      
+
       toast({
         title: "Visualization Updated",
         description: "Real-time parameter changes applied.",
@@ -182,20 +182,20 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     const estimatedMemoryUsage = (nodeCount * 64) + (linkCount * 32); // bytes per element
     const maxWebGLNodes = typeof window !== 'undefined' && window.WebGL2RenderingContext ? 50000 : 10000;
     const maxWebGPUNodes = typeof window !== 'undefined' && 'gpu' in navigator ? 100000 : 25000;
-    
+
     // Check available rendering capabilities
     const hasWebGPU = typeof window !== 'undefined' && 'gpu' in navigator;
     const hasWebGL2 = typeof window !== 'undefined' && window.WebGL2RenderingContext;
-    
+
     // Memory considerations (Three.js geometry limits)
     const estimatedMemoryMB = estimatedMemoryUsage / (1024 * 1024);
     const maxClientMemory = hasWebGPU ? 512 : hasWebGL2 ? 256 : 128; // MB
-    
+
     return {
       recommended: nodeCount > (hasWebGPU ? maxWebGPUNodes : maxWebGLNodes) || estimatedMemoryMB > maxClientMemory,
-      reason: nodeCount > maxWebGLNodes 
+      reason: nodeCount > maxWebGLNodes
         ? `${nodeCount.toLocaleString()} nodes exceed client rendering capacity`
-        : estimatedMemoryMB > maxClientMemory 
+        : estimatedMemoryMB > maxClientMemory
         ? `Estimated ${estimatedMemoryMB.toFixed(1)}MB exceeds browser memory limits`
         : 'Client rendering suitable',
       capabilities: {
@@ -211,7 +211,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
   const optimizeConfigForLibraries = useCallback((nodeCount: number, config: any) => {
     // Optimize based on your 3d-force-graph and Three.js usage patterns
     const optimized = { ...config };
-    
+
     // Three.js renderer optimizations
     if (nodeCount > 25000) {
       optimized.render_quality = 'high'; // Use instanced rendering
@@ -222,14 +222,14 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
       optimized.enable_lod = false;
       optimized.max_texture_size = 1024;
     }
-    
-    // D3.js force simulation optimizations 
+
+    // D3.js force simulation optimizations
     if (nodeCount > 50000) {
       optimized.physics_iterations = 100; // Reduced for large graphs
       optimized.alpha_decay = 0.05; // Faster convergence
       optimized.velocity_decay = 0.6; // More damping
     }
-    
+
     // WebGL-specific optimizations
     optimized.webgl_features = {
       instance_rendering: nodeCount > 10000,
@@ -237,19 +237,19 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
       frustum_culling: nodeCount > 15000,
       occlusion_culling: nodeCount > 25000
     };
-    
+
     return optimized;
   }, []);
 
   const processGraphWithLibraryOptimization = useCallback(async () => {
     if (!graphData || serviceHealth !== 'healthy') return;
-    
+
     const nodeCount = graphData.nodes?.length || 0;
     const linkCount = graphData.links?.length || 0;
-    
+
     // Check if remote rendering is recommended
     const renderingAnalysis = shouldUseRemoteRendering(nodeCount, linkCount);
-    
+
     if (!renderingAnalysis.recommended && nodeCount < 10000) {
       // Use local Three.js + D3.js rendering
       toast({
@@ -258,14 +258,14 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
       });
       return;
     }
-    
+
     setIsProcessing(true);
-    
+
     toast({
       title: "Remote GPU Processing",
       description: renderingAnalysis.reason,
     });
-    
+
     try {
       // Optimize configuration for your library stack
       const optimizedConfig = optimizeConfigForLibraries(nodeCount, {
@@ -275,18 +275,18 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
         show_labels: nodeCount < 5000, // Labels only for smaller graphs
         animation_duration: Math.max(1000, Math.min(5000, nodeCount * 2)),
         background_color: '#000000', // Match your UI theme
-        
+
         // Frontend library compatibility settings
         d3_version: "7.9.0", // Match your package.json
         threejs_version: "0.176.0",
         force_graph_version: "1.77.0",
-        
+
         // Performance tuning based on your existing patterns
         webgl_optimization: true,
         gpu_memory_management: true,
         progressive_loading: nodeCount > 25000
       });
-      
+
       // Process with remote GPU service
       const response = await fetch(`${remoteServiceUrl}/api/render`, {
         method: 'POST',
@@ -296,29 +296,29 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
           config: optimizedConfig
         })
       });
-      
+
       if (!response.ok) {
         throw new Error(`Rendering failed: ${response.statusText}`);
       }
-      
+
       const result = await response.json();
       setSession(result);
-      
+
       toast({
         title: "Remote Processing Complete",
         description: `Graph with ${nodeCount.toLocaleString()} nodes processed successfully`,
       });
-      
+
     } catch (error) {
       console.error('Remote rendering failed:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      
+
       toast({
         title: "Remote Rendering Failed",
         description: `Falling back to local rendering: ${errorMessage}`,
         variant: "destructive"
       });
-      
+
       if (onError) {
         onError(error instanceof Error ? error : new Error(errorMessage));
       }
@@ -349,7 +349,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     }
 
     setIsProcessing(true)
-    
+
     try {
       const requestData = {
         graph_data: {
@@ -387,15 +387,15 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
     } catch (error) {
       console.error('Remote GPU processing error:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-      
+
       toast({
         title: "Remote Processing Failed",
         description: errorMessage,
         variant: "destructive"
       })
-      
+
       setIsProcessing(false)
-      
+
       if (onError) {
         onError(error instanceof Error ? error : new Error(errorMessage))
       }
@@ -433,7 +433,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
       if (response.ok) {
         const sessionStatus = await response.json()
         console.log('Session status:', sessionStatus)
-        
+
         toast({
           title: "Session Refreshed",
           description: `Session ${sessionStatus.session_id.substring(0, 8)}... is active`,
@@ -447,11 +447,11 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
   const ServiceStatus = () => (
     <div className="flex items-center gap-2 text-sm">
       <div className={`w-2 h-2 rounded-full ${
-        serviceHealth === 'healthy' ? 'bg-green-500' : 
+        serviceHealth === 'healthy' ? 'bg-green-500' :
         serviceHealth === 'error' ? 'bg-red-500' : 'bg-yellow-500'
       }`} />
       <span>
-        Remote GPU Service: {serviceHealth === 'healthy' ? 'Connected' : 
+        Remote GPU Service: {serviceHealth === 'healthy' ? 'Connected' :
                            serviceHealth === 'error' ? 'Disconnected' : 'Checking...'}
       </span>
       {session && (
@@ -503,7 +503,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
   const AutoRemoteCheck = () => {
     const nodeCount = graphData?.nodes?.length || 0
     const shouldAutoUseRemote = nodeCount > 10000
-    
+
     if (shouldAutoUseRemote) {
       return (
         <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
@@ -586,16 +586,16 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium">Compute Centrality</label>
-                  <Switch 
-                    checked={computeCentrality} 
+                  <Switch
+                    checked={computeCentrality}
                     onCheckedChange={setComputeCentrality}
                   />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium">Interactive Mode</label>
-                  <Switch 
-                    checked={interactiveMode} 
+                  <Switch
+                    checked={interactiveMode}
                     onCheckedChange={setInteractiveMode}
                   />
                 </div>
@@ -605,8 +605,8 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
 
           {/* Action Buttons */}
           <div className="flex gap-2">
-            <Button 
-              onClick={processWithRemoteGPU} 
+            <Button
+              onClick={processWithRemoteGPU}
               disabled={isProcessing || serviceHealth !== 'healthy'}
               className="flex-1"
               variant="outline"
@@ -623,9 +623,9 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
                 </>
               )}
             </Button>
-            
-            <Button 
-              onClick={processGraphWithLibraryOptimization} 
+
+            <Button
+              onClick={processGraphWithLibraryOptimization}
               disabled={isProcessing || serviceHealth !== 'healthy'}
               className="flex-1"
             >
@@ -641,7 +641,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
                 </>
               )}
             </Button>
-            
+
             {session && (
               <Button variant="outline" onClick={refreshSession}>
                 <RefreshCw className="w-4 h-4" />
@@ -661,8 +661,8 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
                 <Badge variant="outline">
                   Session: {session.session_id.substring(0, 8)}...
                 </Badge>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={openInNewTab}
                 >
@@ -675,7 +675,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
           <CardContent className="space-y-4">
             {/* Statistics */}
             <StatsDisplay stats={session.stats} />
-            
+
             {/* Configuration Display */}
             <div className="p-3 bg-muted rounded-lg">
               <h4 className="font-medium mb-2">Render Configuration</h4>
@@ -686,7 +686,7 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
                 <div>Clustering: {session.render_config.clustering_algorithm}</div>
               </div>
             </div>
-            
+
             {/* Iframe Visualization */}
             <div className="w-full h-96 border rounded-lg overflow-hidden">
               <div className="p-3 bg-green-50 border-b flex items-center justify-between">
@@ -699,8 +699,8 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    variant="outline"
                     size="sm"
                     onClick={() => updateRenderingParameters({ layout_algorithm: 'spectral' })}
                     disabled={!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN}
@@ -723,4 +723,4 @@ export function RemoteGPUViewer({ graphData, onError, remoteServiceUrl = 'http:/
       )}
     </div>
   )
-} 
+}

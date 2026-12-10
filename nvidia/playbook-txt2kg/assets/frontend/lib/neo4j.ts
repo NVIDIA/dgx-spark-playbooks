@@ -81,14 +81,14 @@ export class Neo4jService {
           }
         }
       };
-      
+
       // Validate the URI scheme - Neo4j only supports bolt://, neo4j://, and neo4j+s:// schemes
-      if (connectionUri && !connectionUri.startsWith('bolt://') && 
-          !connectionUri.startsWith('neo4j://') && 
+      if (connectionUri && !connectionUri.startsWith('bolt://') &&
+          !connectionUri.startsWith('neo4j://') &&
           !connectionUri.startsWith('neo4j+s://')) {
         throw new Error(`Invalid Neo4j URI scheme: ${connectionUri}. Must use bolt://, neo4j://, or neo4j+s:// protocol.`);
       }
-      
+
       // If authentication is provided, use it; otherwise connect without auth
       if (username && password) {
         this.driver = neo4j.driver(connectionUri, neo4j.auth.basic(username, password), config);
@@ -221,55 +221,55 @@ export class Neo4jService {
     try {
       // Use transactions for better performance and atomicity
       txc = dataSession.beginTransaction();
-      
+
       for (const triple of triples) {
         // Normalize triple values to avoid case-sensitivity duplicates
         const normalizedSubject = triple.subject.trim();
         const normalizedPredicate = triple.predicate.trim();
         const normalizedObject = triple.object.trim();
-        
+
         // Skip empty or invalid triples
         if (!normalizedSubject || !normalizedPredicate || !normalizedObject) {
           console.warn('Skipping invalid triple:', triple);
           continue;
         }
-        
+
         // Create or merge subject and object nodes
         await txc.run(
           'MERGE (s:Entity {name: $subject}) MERGE (o:Entity {name: $object})',
           { subject: normalizedSubject, object: normalizedObject }
         );
-        
+
         // Check if relationship already exists to prevent duplicates
         const checkQuery = `
           MATCH (s:Entity {name: $subject})-[r]->(o:Entity {name: $object})
           WHERE type(r) = 'RELATIONSHIP' AND r.type = $relType
           RETURN count(r) > 0 AS exists
         `;
-        
+
         const checkResult = await txc.run(checkQuery, {
           subject: normalizedSubject,
           object: normalizedObject,
           relType: normalizedPredicate
         });
-        
+
         const relationshipExists = checkResult.records[0]?.get('exists') || false;
-        
+
         // Only create relationship if it doesn't already exist
         if (!relationshipExists) {
           // Use a generic relationship type and store the actual predicate as a property
           await txc.run(
             'MATCH (s:Entity {name: $subject}), (o:Entity {name: $object}) ' +
             'CREATE (s)-[r:RELATIONSHIP {type: $predicate}]->(o)',
-            { 
-              subject: normalizedSubject, 
+            {
+              subject: normalizedSubject,
               object: normalizedObject,
               predicate: normalizedPredicate
             }
           );
         }
       }
-      
+
       await txc.commit();
       console.log(`Successfully imported ${triples.length} triples into Neo4j`);
     } catch (error) {
@@ -288,19 +288,19 @@ export class Neo4jService {
    * Get all nodes and relationships from the database
    * @returns Promise resolving to nodes and relationships
    */
-  public async getGraphData(): Promise<{ 
-    nodes: Array<{ 
-      id: string; 
-      labels: string[]; 
-      [key: string]: any 
-    }>; 
-    relationships: Array<{ 
-      id: string; 
-      source: string; 
-      target: string; 
-      type: string; 
-      [key: string]: any 
-    }>; 
+  public async getGraphData(): Promise<{
+    nodes: Array<{
+      id: string;
+      labels: string[];
+      [key: string]: any
+    }>;
+    relationships: Array<{
+      id: string;
+      source: string;
+      target: string;
+      type: string;
+      [key: string]: any
+    }>;
   }> {
     if (!this.driver) {
       throw new Error('Neo4j driver not initialized. Call initialize() first.');
@@ -445,7 +445,7 @@ export class Neo4jService {
    * @param metrics Performance metrics for the query
    */
   public async logQuery(
-    query: string, 
+    query: string,
     queryMode: 'traditional' | 'vector-search' | 'pure-rag',
     metrics: {
       executionTimeMs: number;
@@ -472,13 +472,13 @@ export class Neo4jService {
       // Create a QueryLog node with timestamp and metrics
       const cypher = `
         MERGE (q:QueryLog {query: $query})
-        ON CREATE SET 
+        ON CREATE SET
           q.firstQueried = datetime(),
           q.count = 1
-        ON MATCH SET 
+        ON MATCH SET
           q.lastQueried = datetime(),
           q.count = q.count + 1
-        
+
         CREATE (e:QueryExecution {
           timestamp: datetime(),
           queryMode: $queryMode,
@@ -488,14 +488,14 @@ export class Neo4jService {
           recall: $recall,
           resultCount: $resultCount
         })
-        
+
         CREATE (q)-[:HAS_EXECUTION]->(e)
-        
+
         RETURN q, e
       `;
 
       console.log(`[Neo4j] Executing Cypher query for logQuery`);
-      
+
       const result = await session.run(cypher, {
         query,
         queryMode,
@@ -505,7 +505,7 @@ export class Neo4jService {
         recall: metrics.recall || null,
         resultCount: metrics.resultCount
       });
-      
+
       console.log(`[Neo4j] Query logged successfully. Summary: created ${result.summary.counters.updates().nodesCreated} nodes, ${result.summary.counters.updates().relationshipsCreated} relationships`);
     } catch (error) {
       console.error('[Neo4j] Error logging query:', error);
@@ -538,8 +538,8 @@ export class Neo4jService {
       const cypher = `
         MATCH (q:QueryLog)-[:HAS_EXECUTION]->(e:QueryExecution)
         WITH q, collect(e) as executions
-        RETURN 
-          q.query as query, 
+        RETURN
+          q.query as query,
           q.count as count,
           q.firstQueried as firstQueried,
           q.lastQueried as lastQueried,
@@ -554,31 +554,31 @@ export class Neo4jService {
       `;
 
       console.log(`[Neo4j] Executing Cypher query for getQueryLogs`);
-      
+
       const result = await session.run(cypher, { limit: neo4j.int(Math.max(1, Math.floor(limit))) });
-      
+
       console.log(`[Neo4j] Retrieved ${result.records.length} query logs`);
 
       if (result.records.length === 0) {
         console.log('[Neo4j] No query logs found. Checking if QueryLog nodes exist...');
-        
+
         // Check if QueryLog nodes exist at all
         const checkNodesQuery = `MATCH (q:QueryLog) RETURN count(q) as count`;
         const checkNodesResult = await session.run(checkNodesQuery);
         const nodeCount = this.toNumber(checkNodesResult.records[0].get('count'));
-        
+
         console.log(`[Neo4j] Found ${nodeCount} QueryLog nodes`);
-        
+
         if (nodeCount > 0) {
           console.log('[Neo4j] Checking if relationships exist...');
           const checkRelsQuery = `MATCH (q:QueryLog)-[r:HAS_EXECUTION]->() RETURN count(r) as count`;
           const checkRelsResult = await session.run(checkRelsQuery);
           const relCount = this.toNumber(checkRelsResult.records[0].get('count'));
-          
+
           console.log(`[Neo4j] Found ${relCount} HAS_EXECUTION relationships`);
         }
       }
-      
+
       return result.records.map(record => {
         const mappedRecord = {
           query: record.get('query'),
@@ -594,7 +594,7 @@ export class Neo4jService {
           },
           executionCount: this.toNumber(record.get('executionCount'))
         };
-        
+
         return mappedRecord;
       });
     } catch (error) {
@@ -611,12 +611,12 @@ export class Neo4jService {
    */
   public getDriverInfo(): Record<string, any> {
     if (!this.driver) {
-      return { 
+      return {
         connected: false,
         message: 'Driver not initialized'
       };
     }
-    
+
     try {
       // Get connection URI to return (strip password if present)
       const connectionInfo = (this.driver as any)._connectionProvider?._connectionPool?._address || 'Unknown';

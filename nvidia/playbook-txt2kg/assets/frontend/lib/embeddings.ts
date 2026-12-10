@@ -33,15 +33,15 @@ export class EmbeddingsService {
   private constructor() {
     this.apiUrl = process.env.EMBEDDINGS_API_URL || 'http://localhost:8000';
     this.modelId = process.env.EMBEDDINGS_MODEL_ID || 'all-MiniLM-L6-v2';
-    
+
     // Always get NVIDIA API key from environment variables
     this.nvidiaApiKey = process.env.NVIDIA_API_KEY || '';
-    
+
     // Try to get settings from localStorage if we're in the browser
     if (typeof window !== 'undefined') {
       const embeddingsProvider = localStorage.getItem('embeddings_provider') || '';
       this.useNvidiaApi = this.nvidiaApiKey !== '' && embeddingsProvider === 'nvidia';
-      
+
       // Get NVIDIA model from localStorage if available
       const storedNvidiaModel = localStorage.getItem('nvidia_embeddings_model');
       if (storedNvidiaModel) {
@@ -51,18 +51,18 @@ export class EmbeddingsService {
       // Server-side code (API routes)
       const embeddingsProvider = process.env.EMBEDDINGS_PROVIDER || '';
       this.useNvidiaApi = this.nvidiaApiKey !== '' && embeddingsProvider === 'nvidia';
-      
+
       // Get NVIDIA model if specified
       if (process.env.NVIDIA_EMBEDDINGS_MODEL) {
         this.nvidiaModel = process.env.NVIDIA_EMBEDDINGS_MODEL;
       }
     }
-    
+
     // Override dimension if using NVIDIA model (llama-3.2-nv-embedqa-1b-v2 has 4096 dimensions)
     if (this.useNvidiaApi) {
       this.dimension = 4096;
     }
-    
+
     console.log('EmbeddingsService initialized with useNvidiaApi:', this.useNvidiaApi, 'model:', this.useNvidiaApi ? this.nvidiaModel : this.modelId);
   }
 
@@ -75,7 +75,7 @@ export class EmbeddingsService {
     }
     return EmbeddingsService.instance;
   }
-  
+
   /**
    * Reset the singleton instance to force reinitialization with new settings
    */
@@ -99,7 +99,7 @@ export class EmbeddingsService {
         console.log(`Embeddings service initialized successfully using NVIDIA model: ${this.nvidiaModel}`);
         return;
       }
-      
+
       // Check if the API is available
       const response = await fetch(`${this.apiUrl}/health`, {
         method: 'GET',
@@ -139,7 +139,7 @@ export class EmbeddingsService {
 
     // Process in batches to avoid overwhelming the API
     const results: number[][] = [];
-    
+
     for (let i = 0; i < texts.length; i += batchSize) {
       // Check if embeddings generation should be stopped
       if (getShouldStopEmbeddings()) {
@@ -147,10 +147,10 @@ export class EmbeddingsService {
         resetStopEmbeddings(); // Reset the flag for next time
         throw new Error('Embeddings generation stopped by user');
       }
-      
+
       const batch = texts.slice(i, i + batchSize);
       console.log(`Encoding batch ${Math.floor(i/batchSize) + 1}/${Math.ceil(texts.length/batchSize)}`);
-      
+
       try {
         let batchResults;
         if (this.useNvidiaApi) {
@@ -167,7 +167,7 @@ export class EmbeddingsService {
         }
       }
     }
-    
+
     return results;
   }
 
@@ -247,17 +247,17 @@ export class EmbeddingsService {
     let dotProduct = 0;
     let normA = 0;
     let normB = 0;
-    
+
     for (let i = 0; i < a.length; i++) {
       dotProduct += a[i] * b[i];
       normA += a[i] * a[i];
       normB += b[i] * b[i];
     }
-    
+
     if (normA === 0 || normB === 0) {
       return 0; // Handle zero vectors
     }
-    
+
     return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
   }
 
@@ -280,12 +280,12 @@ export class EmbeddingsService {
     // Generate embeddings
     const queryEmbedding = (await this.encode([query]))[0];
     const candidateEmbeddings = await this.encode(candidates);
-    
+
     // Calculate similarities
     const similarities: [number, number][] = candidateEmbeddings.map(
       (embedding, index) => [index, this.cosineSimilarity(queryEmbedding, embedding)]
     );
-    
+
     // Sort by similarity (descending) and return top k
     return similarities
       .sort((a, b) => b[1] - a[1])
@@ -293,4 +293,4 @@ export class EmbeddingsService {
   }
 }
 
-export default EmbeddingsService.getInstance(); 
+export default EmbeddingsService.getInstance();

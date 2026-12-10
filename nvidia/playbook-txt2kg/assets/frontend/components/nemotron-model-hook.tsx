@@ -25,7 +25,7 @@ export function useNemotronModel() {
   const [model, setModel] = useState<ChatOpenAI | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
+
   useEffect(() => {
     const initializeModel = async () => {
       try {
@@ -39,12 +39,12 @@ export function useNemotronModel() {
         setIsLoading(false)
       }
     }
-    
+
     initializeModel()
   }, [])
-  
+
   const generateResponse = async (
-    userInput: string, 
+    userInput: string,
     systemPrompt: string = "You are a helpful, concise assistant.",
     options?: {
       temperature?: number;
@@ -54,12 +54,12 @@ export function useNemotronModel() {
     if (!model) {
       throw new Error("Model not initialized")
     }
-    
+
     const messages = [
       new SystemMessage(systemPrompt),
       new HumanMessage(userInput)
     ]
-    
+
     // Option to override model settings
     if (options) {
       try {
@@ -67,21 +67,21 @@ export function useNemotronModel() {
           temperature: options.temperature,
           maxTokens: options.maxTokens
         })
-        
+
         return await customModel.invoke(messages)
       } catch (error) {
         console.error("Error with custom model:", error)
         throw error
       }
     }
-    
+
     return await model.invoke(messages)
   }
-  
+
   return {
     model,
     isLoading,
     error,
     generateResponse
   }
-} 
+}

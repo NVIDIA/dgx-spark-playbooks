@@ -31,10 +31,10 @@ export function VisualizeTab() {
           Explore connections between entities and visualize your knowledge graph
         </p>
       </div>
-      
+
       <div className="p-6">
         <KnowledgeGraphViewer />
       </div>
     </div>
   )
-} 
+}

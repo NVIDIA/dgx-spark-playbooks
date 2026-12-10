@@ -92,7 +92,7 @@ if [ "$USE_VECTOR_SEARCH" = true ]; then
 fi
 
 echo "Stopping txt2kg services..."
-cd $(dirname "$0")
+cd "$(dirname "$0")" || exit 1
 eval "$CMD $PROFILES down"
 
 echo ""

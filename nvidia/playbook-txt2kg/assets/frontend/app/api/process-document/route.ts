@@ -30,11 +30,11 @@ export async function POST(req: NextRequest) {
   try {
     // Parse request body
     const body = await req.json();
-    const { 
-      text, 
-      filename, 
-      triples, 
-      useLangChain, 
+    const {
+      text,
+      filename,
+      triples,
+      useLangChain,
       useGraphTransformer,
       systemPrompt,
       extractionPrompt,
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (useLangChain) {
       console.log(`Using LLMGraphTransformer: ${useGraphTransformer ? 'Yes' : 'No'}`);
     }
-    
+
     // Log if custom prompts are being used
     if (systemPrompt || extractionPrompt || graphTransformerPrompt) {
       console.log('Using custom prompts for extraction');
@@ -83,38 +83,38 @@ export async function POST(req: NextRequest) {
 
     // If useLangChain flag is set, we'll extract triples using the LangChain route
     let triplesForProcessing = validTriples;
-    
+
     if (useLangChain && !filename?.toLowerCase().endsWith('.csv')) {
       try {
         console.log('Using LangChain for native triple extraction...');
         // Use absolute URL with origin from request to fix URL parsing error
         const baseUrl = new URL(req.url).origin;
         console.log(`Using base URL: ${baseUrl} for LangChain API call`);
-        
+
         // Call the extract-triples endpoint with useLangChain flag and custom prompts
-        const requestBody: any = { 
-          text, 
+        const requestBody: any = {
+          text,
           useLangChain: true,
           useGraphTransformer
         };
-        
+
         // Add custom prompts if available
         if (systemPrompt) requestBody.systemPrompt = systemPrompt;
         if (extractionPrompt) requestBody.extractionPrompt = extractionPrompt;
         if (graphTransformerPrompt) requestBody.graphTransformerPrompt = graphTransformerPrompt;
-        
+
         const langchainResponse = await fetch(`${baseUrl}/api/extract-triples`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(requestBody)
         });
-        
+
         if (!langchainResponse.ok) {
           const errorText = await langchainResponse.text();
           console.error(`LangChain API error: ${langchainResponse.status} ${langchainResponse.statusText}`, errorText);
           throw new Error(`LangChain extraction failed: ${langchainResponse.statusText} (${langchainResponse.status})`);
         }
-        
+
         const langchainResult = await langchainResponse.json();
         if (langchainResult.triples && Array.isArray(langchainResult.triples) && langchainResult.triples.length > 0) {
           console.log(`Successfully extracted ${langchainResult.triples.length} triples using LangChain${useGraphTransformer ? ' with GraphTransformer' : ''}`);
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
     // Check if this is a CSV file - if so, skip processing
     const isCSVFile = filename && filename.toLowerCase().endsWith('.csv');
     const isJSONFile = filename && filename.toLowerCase().endsWith('.json');
-    
+
     if (isCSVFile) {
       console.log('CSV file detected, skipping text processor');
       // NOTE: Neo4j storage is no longer done automatically
@@ -167,4 +167,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

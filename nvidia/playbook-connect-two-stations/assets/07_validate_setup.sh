@@ -69,7 +69,9 @@ validate_one() {
 }
 
 overall_rc=0
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 validate_one "${CX8_A_NAME}" "${remote_a}" "${CX8_A_ROLE}" || overall_rc=$?
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 validate_one "${CX8_B_NAME}" "${remote_b}" "${CX8_B_ROLE}" || overall_rc=$?
 
 echo

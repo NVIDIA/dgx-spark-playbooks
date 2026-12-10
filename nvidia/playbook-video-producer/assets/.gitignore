@@ -1,0 +1,52 @@
+# Weights & big binaries — pulled via models.manifest, never committed
+models/
+*.gguf
+*.safetensors
+*.bin
+*.onnx
+
+# Runtime data
+data/
+*.mp4
+*.mov
+*.wav
+*.log
+
+# Environments (non-portable by design — rebuilt by deploy/)
+.venv/
+.venv-backup-*/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Secrets & local config
+.env
+*.local.toml
+
+# Local-only private folder — NEVER uploaded (secrets + personal/strategic notes)
+_private/
+
+# Local editor state and generated packages
+.obsidian/
+dist/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Native binaries and models installed by deploy/setup-hermes.ps1
+vendor/
+
+# Saved DaVinci Resolve projects (.dra/.drp exports). Small today (~100 KB) but they grow fast once a
+# project carries render caches / stills, and they are per-machine working state, not source. The
+# Tutorial project is REBUILDABLE from the footage archive by running the tour's ingest step, so there
+# is nothing here worth carrying in git.
+projects/
+
+# Legacy per-machine skill junction; setup migrates this to plugin registration.
+.agents/
+
+# Local test and diagnostic output
+.pytest_cache/
+check.json

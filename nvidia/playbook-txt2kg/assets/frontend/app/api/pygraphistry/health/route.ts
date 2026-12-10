@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
       const errorText = await response.text()
       console.error('PyGraphistry service health check failed:', errorText)
       return NextResponse.json(
-        { 
+        {
           status: 'error',
-          error: 'PyGraphistry service unhealthy', 
-          details: errorText 
+          error: 'PyGraphistry service unhealthy',
+          details: errorText
         },
         { status: response.status }
       )
@@ -43,11 +43,11 @@ export async function GET(request: NextRequest) {
 
     const data = await response.json()
     return NextResponse.json(data)
-    
+
   } catch (error) {
     console.error('Error connecting to PyGraphistry service:', error)
     return NextResponse.json(
-      { 
+      {
         status: 'error',
         error: 'Failed to connect to PyGraphistry service',
         details: error instanceof Error ? error.message : 'Unknown error'
@@ -55,4 +55,4 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-} 
+}

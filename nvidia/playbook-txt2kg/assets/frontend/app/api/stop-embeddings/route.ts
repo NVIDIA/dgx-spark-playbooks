@@ -37,13 +37,13 @@ export function setStopEmbeddings(): void {
 export async function POST(request: NextRequest) {
   try {
     console.log('Stop embeddings generation request received')
-    
+
     // Set the global flag to stop embeddings generation
     shouldStopEmbeddings = true
-    
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Embeddings generation stop signal sent' 
+
+    return NextResponse.json({
+      success: true,
+      message: 'Embeddings generation stop signal sent'
     })
   } catch (error) {
     console.error('Error stopping embeddings generation:', error)
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   // Allow checking the current stop status
-  return NextResponse.json({ 
-    shouldStop: shouldStopEmbeddings 
+  return NextResponse.json({
+    shouldStop: shouldStopEmbeddings
   })
 }

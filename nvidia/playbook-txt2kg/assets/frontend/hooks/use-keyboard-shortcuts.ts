@@ -58,7 +58,7 @@ export function useKeyboardShortcuts(shortcuts: KeyboardShortcut[], enabled: boo
     }
 
     document.addEventListener('keydown', handleKeyDown)
-    
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }

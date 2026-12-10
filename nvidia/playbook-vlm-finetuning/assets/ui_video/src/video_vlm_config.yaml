@@ -16,7 +16,7 @@
 #
 
 inference:
-  model_id: OpenGVLab/InternVL3-8B
+  model_id: OpenGVLab/InternVL3_5-8B
   finetuned_model_id: saved_model
   num_frames: 12
   sampling_mode: default

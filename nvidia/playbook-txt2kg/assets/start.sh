@@ -78,7 +78,7 @@ fi
 
 if [ "$DEV_FRONTEND" = true ]; then
   echo "Starting frontend in development mode..."
-  cd frontend
+  cd frontend || exit 1
   if ! command -v pnpm &> /dev/null; then
     echo "Error: pnpm is not installed. Install it with: npm install -g pnpm"
     exit 1
@@ -89,16 +89,26 @@ fi
 
 # Check for GPU support
 echo "Checking for GPU support..."
+GPU_AVAILABLE=false
 if command -v nvidia-smi &> /dev/null; then
   if nvidia-smi &> /dev/null; then
+    GPU_AVAILABLE=true
     echo "✓ NVIDIA GPU detected"
     GPU_INFO=$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -n1)
     echo "  GPU: $GPU_INFO"
   else
-    echo "⚠ NVIDIA GPU not accessible. Services will run in CPU mode (slower)."
+    echo "⚠ NVIDIA GPU not accessible."
   fi
 else
-  echo "⚠ nvidia-smi not found. Services will run in CPU mode (slower)."
+  echo "⚠ nvidia-smi not found."
+fi
+
+if [ "$GPU_AVAILABLE" != true ]; then
+  if [ "$USE_VLLM" = true ]; then
+    echo "WARNING: vLLM requires NVIDIA GPU access in Docker; this stack has no CPU fallback." >&2
+  else
+    echo "Ollama may run in CPU mode (slower)."
+  fi
 fi
 
 # Check which Docker Compose version is available
@@ -141,6 +151,45 @@ if ! docker info &> /dev/null; then
 fi
 echo "✓ Docker permissions OK"
 
+# Query the Docker daemon rather than local CDI files, so remote contexts work.
+# Older engines without device discovery retain the standard NVIDIA GPU request.
+if [ "$USE_VLLM" = true ]; then
+  GPU_DRIVER="${TXT2KG_GPU_DRIVER:-auto}"
+  case "$GPU_DRIVER" in
+    auto)
+      GPU_DRIVER=nvidia
+      CDI_DEVICES=$(docker info --format '{{range .DiscoveredDevices}}{{if eq .Source "cdi"}}{{println .ID}}{{end}}{{end}}' 2>/dev/null) || CDI_DEVICES=""
+      while IFS= read -r DEVICE; do
+        case "$DEVICE" in
+          nvidia.com/gpu=all) ;;
+          nvidia.com/gpu=*)
+            GPU_DRIVER=cdi
+            GPU_DEVICE="$DEVICE"
+            break
+            ;;
+        esac
+      done <<< "$CDI_DEVICES"
+      ;;
+    nvidia|cdi) ;;
+    *)
+      echo "ERROR: TXT2KG_GPU_DRIVER must be auto, nvidia, or cdi." >&2
+      exit 1
+      ;;
+  esac
+  if [ "$GPU_DRIVER" = cdi ]; then
+    TXT2KG_GPU_DEVICE="${TXT2KG_GPU_DEVICE:-${GPU_DEVICE:-nvidia.com/gpu=0}}"
+    case "$TXT2KG_GPU_DEVICE" in
+      ''|*[!0-9]*) ;;
+      *) TXT2KG_GPU_DEVICE="nvidia.com/gpu=$TXT2KG_GPU_DEVICE" ;;
+    esac
+    export TXT2KG_GPU_DEVICE
+  else
+    export TXT2KG_GPU_DEVICE="${TXT2KG_GPU_DEVICE:-0}"
+  fi
+  export TXT2KG_GPU_DRIVER="$GPU_DRIVER"
+  echo "Using GPU device request: $TXT2KG_GPU_DRIVER ($TXT2KG_GPU_DEVICE)"
+fi
+
 # Select compose file and build command
 COMPOSE_DIR="$(pwd)/deploy/compose"
 PROFILES=""
@@ -171,7 +220,7 @@ fi
 echo ""
 echo "Starting services..."
 echo "Running: $CMD $PROFILES up -d --build"
-cd $(dirname "$0")
+cd "$(dirname "$0")" || exit 1
 if ! eval "$CMD $PROFILES up -d --build"; then
   echo "" >&2
   echo "ERROR: txt2kg services failed to start (image build or compose error above)." >&2

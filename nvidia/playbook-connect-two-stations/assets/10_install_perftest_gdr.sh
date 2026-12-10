@@ -27,6 +27,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --ref)
       [[ -n "${2:-}" ]] || die "--ref requires a git ref"
+      # shellcheck disable=SC2034 # read by remote_runtime_env() in lib_pair.sh
       CX8_PERFTEST_REF="$2"
       extra_args+=("--ref" "$2")
       shift
@@ -109,7 +110,9 @@ install_one() {
 }
 
 overall_rc=0
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 install_one "${CX8_A_NAME}" "${remote_a}" || overall_rc=$?
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 install_one "${CX8_B_NAME}" "${remote_b}" || overall_rc=$?
 
 echo

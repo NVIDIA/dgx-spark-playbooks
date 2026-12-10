@@ -5,12 +5,14 @@ This project demonstrates fine-tuning FLUX.2 Klein using concept LoRA (Low-Rank 
 ## Overview
 
 The project includes:
+
 - **FLUX.2 Klein Fine-tuning**: LoRA-based fine-tuning with AI Toolkit
 - **Custom Concept Training**: Train on "tjtoy" toy and "sparkgpu" GPU
 - **ComfyUI Integration**: Intuitive workflows for inference with custom models
 - **Docker Support**: Complete containerized environment
 
 ## Contents
+
 1. [Model Download](#1-model-download)
 2. [Base Model Inference](#2-base-model-inference)
 3. [Dataset Preparation](#3-dataset-preparation)
@@ -39,13 +41,14 @@ sh download.sh
 ```
 
 The script detects physical memory and downloads the required FLUX.2 Klein model, Qwen text encoder, and VAE for inference.
+
 - **64 GB system**: FLUX.2 Klein 4B and Qwen3-4B
 - **128 GB system**: FLUX.2 Klein 9B and Qwen3-8B
 - `flux2-vae.safetensors`
 
 Verify that your `models/` directory follows this structure after downloading the checkpoints.
 
-```
+```text
 models/
 ├── diffusion_models/
 │   └── flux-2-klein-base.safetensors
@@ -75,6 +78,7 @@ docker build -f Dockerfile.inference -t flux2-comfyui .
 # Launch the ComfyUI container (ensure you are inside flux-finetuning/assets)
 sh launch_comfyui.sh
 ```
+
 Access ComfyUI at `http://localhost:8188` to generate images with the base model. Do not select any pre-existing template.
 
 ### 2.2 Load the base workflow
@@ -93,10 +97,12 @@ For the provided prompt and random seed, the base Flux model generated the follo
 </figure>
 
 After playing around with the base model, you have 2 possible next steps.
+
 * If you already have fine-tuned LoRAs placed inside `models/loras/`, please skip to [Load the finetuned workflow](#52-load-the-finetuned-workflow) section.
 * If you wish to train a LoRA for your custom concepts, first make sure that the ComfyUI inference container is brought down before proceeding to train. You can bring it by interrupting the terminal with `Ctrl+C` keystroke.
 
 > **Note**: To clear out any extra occupied memory from your system, execute the following command outside the container after interrupting the ComfyUI server.
+
 ```bash
 sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 ```
@@ -110,11 +116,13 @@ Let's prepare our dataset to perform concept LoRA fine-tuning on FLUX.2 Klein. H
 You will need to prepare a dataset of all the concepts you would like to generate, and about 5-10 images for each concept. For this example, we would like to generate images with 2 concepts.
 
 #### TJToy Concept
+
 - **Trigger phrase**: `tjtoy toy`
 - **Training images**: 6 high-quality images of custom toy figures
 - **Use case**: Generate images featuring the specific toy character in various scenes
 
 #### SparkGPU Concept
+
 - **Trigger phrase**: `sparkgpu gpu`
 - **Training images**: 7 images of custom GPU hardware
 - **Use case**: Generate images featuring the specific GPU design in different contexts
@@ -123,7 +131,7 @@ You will need to prepare a dataset of all the concepts you would like to generat
 
 Create a folder for each concept with it's corresponding name, and place it inside the `flux_data` directory. In our case, we have used `sparkgpu` and `tjtoy` as our concepts, and placed a few images inside each of them. After preparing the dataset, the structure inside `flux_data` should mimic the following.
 
-```
+```text
 flux_data/
 ├── concept_1/
 │   ├── 1.png
@@ -158,11 +166,12 @@ sh launch_train.sh
 
 The launcher selects Klein 4B on 64 GB systems and Klein 9B on 128 GB systems. Both profiles run 1,000 optimizer steps and create the following stable LoRA path for the supplied workflow.
 
-```
+```text
 models/loras/flux2_klein_tjtoy_sparkgpu.safetensors
 ```
 
 Feel free to play around with the other hyperparameters in the selected file under `config/` to find the best settings for your dataset. Some notable parameters to tune include:
+
 - **Network Type**: LoRA with dimension and alpha 256
 - **Learning Rate**: 0.0001 with AdamW 8-bit
 - **Steps**: 1,000
@@ -184,6 +193,7 @@ docker build -f Dockerfile.inference -t flux2-comfyui .
 # Launch the ComfyUI container (ensure you are inside flux-finetuning/assets)
 sh launch_comfyui.sh
 ```
+
 Access ComfyUI at `http://localhost:8188` to generate images with the finetuned model. Do not select any pre-existing template.
 
 ### 5.2 Load the finetuned workflow
@@ -214,5 +224,6 @@ ComfyUI exposes several fields to tune and change the look and feel of the gener
 ## Credits
 
 This project uses the following open-source repositories:
+
 - [AI Toolkit](https://github.com/ostris/ai-toolkit) repository by `ostris` for FLUX.2 Klein fine-tuning.
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI.git) repository by `comfyanonymous` for FLUX.2 Klein inference.

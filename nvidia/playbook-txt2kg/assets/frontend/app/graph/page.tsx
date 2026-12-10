@@ -42,7 +42,7 @@ export default function GraphPage() {
         const params = new URLSearchParams(window.location.search)
         const graphId = params.get("id")
         const source = params.get("source")
-        
+
         console.log("Loading graph with params:", { graphId, source, url: window.location.href })
 
         // First try to load from Neo4j if available
@@ -50,7 +50,7 @@ export default function GraphPage() {
           try {
             console.log("Attempting to load graph data from Neo4j")
             const neo4jResponse = await fetch('/api/neo4j')
-            
+
             if (neo4jResponse.ok) {
               const neo4jData = await neo4jResponse.json()
               if (neo4jData.triples && Array.isArray(neo4jData.triples) && neo4jData.triples.length > 0) {
@@ -98,7 +98,7 @@ export default function GraphPage() {
               try {
                 errorData = await response.json();
                 console.log("Error response data:", errorData);
-                
+
                 if (errorData.useLocalStorage) {
                   console.log("Server indicated to use localStorage fallback")
                   loadFromLocalStorage();
@@ -109,7 +109,7 @@ export default function GraphPage() {
                 const errorText = await response.text();
                 console.error(`Failed to load graph data from API (${response.status}):`, errorText)
               }
-              
+
               // Always try localStorage as a fallback
               console.log("Attempting to fall back to localStorage")
               try {
@@ -152,21 +152,21 @@ export default function GraphPage() {
         if (typeof window === 'undefined' || !window.localStorage) {
           throw new Error("LocalStorage is not available in this browser")
         }
-        
+
         // Check URL parameters
         const params = new URLSearchParams(window.location.search)
         const timestamp = params.get("ts")
-        
+
         // Try timestamped version first if timestamp is provided
         let storedTriples = null
         let storedDocName = null
-        
+
         if (timestamp) {
           console.log(`Looking for timestamped data with ts=${timestamp}`)
           storedTriples = localStorage.getItem(`graphTriples_${timestamp}`)
           storedDocName = localStorage.getItem(`graphDocumentName_${timestamp}`)
         }
-        
+
         // Fall back to non-timestamped version if timestamped version not found
         if (!storedTriples) {
           console.log("Timestamped data not found or no timestamp provided, falling back to default keys")
@@ -183,12 +183,12 @@ export default function GraphPage() {
 
         try {
           const parsedTriples = JSON.parse(storedTriples)
-          
+
           if (!Array.isArray(parsedTriples)) {
             setTriples([])
             throw new Error("Invalid graph data format in localStorage")
           }
-          
+
           console.log(`Successfully parsed triples from localStorage: ${parsedTriples.length} items`)
           setTriples(parsedTriples)
           setDataSource("local")
@@ -206,8 +206,8 @@ export default function GraphPage() {
       } catch (localStorageError) {
         console.error("Error loading from localStorage:", localStorageError)
         setTriples([])
-        throw localStorageError instanceof Error 
-          ? localStorageError 
+        throw localStorageError instanceof Error
+          ? localStorageError
           : new Error("Failed to load graph data from localStorage")
       }
     }
@@ -331,7 +331,7 @@ export default function GraphPage() {
           </h1>
 
           <div className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">
-            {dataSource === "neo4j" ? "Data from Neo4j" : 
+            {dataSource === "neo4j" ? "Data from Neo4j" :
              dataSource === "api" ? "Data from API" : "Data from Local Storage"}
           </div>
         </div>
@@ -343,4 +343,3 @@ export default function GraphPage() {
     </div>
   )
 }
-

@@ -18,7 +18,7 @@
  * Retrieval Augmented Generation (RAG) implementation using Qdrant and LangChain
  * This module provides a RetrievalQA chain using Qdrant as the vector store
  * Uses NVIDIA API for LLM inference
- * 
+ *
  * Architecture:
  * - Uses 'document-embeddings' collection for Pure RAG (stores full text chunks)
  * - Separate from 'entity-embeddings' collection used for knowledge graph entities

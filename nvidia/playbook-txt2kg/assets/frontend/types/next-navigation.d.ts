@@ -23,4 +23,4 @@ declare module 'next/navigation' {
     refresh: () => void;
     prefetch: (url: string) => void;
   };
-} 
+}

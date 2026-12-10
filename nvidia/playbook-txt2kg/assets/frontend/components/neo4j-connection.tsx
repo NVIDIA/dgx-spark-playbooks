@@ -34,29 +34,29 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
   const checkConnection = async () => {
     setConnectionStatus("checking")
     setError(null)
-    
+
     try {
       // Get credentials from localStorage
       const dbUrl = localStorage.getItem("NEO4J_URL")
       const dbUsername = localStorage.getItem("NEO4J_USERNAME")
       const dbPassword = localStorage.getItem("NEO4J_PASSWORD")
-      
+
       // Add query parameters if credentials exist
       const queryParams = new URLSearchParams()
       if (dbUrl) queryParams.append("url", dbUrl)
       if (dbUsername) queryParams.append("username", dbUsername)
       if (dbPassword) queryParams.append("password", dbPassword)
-      
+
       const queryString = queryParams.toString()
       const endpoint = queryString ? `/api/neo4j?${queryString}` : '/api/neo4j'
-      
+
       const response = await fetch(endpoint)
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         throw new Error(errorData.error || 'Failed to connect to Neo4j')
       }
-      
+
       const data = await response.json()
       setNodeCount(data.nodes?.length || 0)
       setRelationshipCount(data.links?.length || 0)
@@ -80,12 +80,12 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
       const response = await fetch('/api/neo4j/disconnect', {
         method: 'POST',
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         throw new Error(errorData.error || 'Failed to disconnect from Neo4j')
       }
-      
+
       setConnectionStatus("disconnected")
       setNodeCount(null)
       setRelationshipCount(null)
@@ -108,7 +108,7 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
           Graph DB
         </h2>
       </div>
-      
+
       <div className="p-5 space-y-4">
         {connectionStatus === "checking" && (
           <div className="flex items-center gap-2 text-sm">
@@ -116,7 +116,7 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
             <span>Checking connection...</span>
           </div>
         )}
-        
+
         {connectionStatus === "connected" && (
           <>
             <div className="flex items-center gap-2 text-sm">
@@ -125,7 +125,7 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
                 {connectionUrl}
               </span>
             </div>
-            
+
             {(nodeCount !== null || relationshipCount !== null) && (
               <div className="text-sm text-muted-foreground">
                 <div className="flex items-center gap-2">
@@ -136,7 +136,7 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
             )}
           </>
         )}
-        
+
         {connectionStatus === "disconnected" && (
           <>
             <div className="flex items-center gap-2 text-sm">
@@ -148,18 +148,18 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
           </>
         )}
       </div>
-      
+
       <div className="flex p-4 gap-2 border-t border-border/50 bg-card">
-        <button 
+        <button
           className="btn-outline flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm"
           onClick={checkConnection}
         >
           <RefreshCw className="h-4 w-4" />
           <span>Refresh</span>
         </button>
-        
+
         {connectionStatus === "connected" ? (
-          <button 
+          <button
             className="btn-outline flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm text-destructive border-destructive hover:bg-destructive/10"
             onClick={disconnect}
           >
@@ -167,7 +167,7 @@ export function Neo4jConnection({ className }: Neo4jConnectionProps) {
             <span>Disconnect</span>
           </button>
         ) : (
-          <button 
+          <button
             className="btn-outline flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm text-primary border-primary hover:bg-primary/10"
             onClick={checkConnection}
           >

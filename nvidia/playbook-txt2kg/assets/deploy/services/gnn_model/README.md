@@ -66,7 +66,7 @@ docker run -p 5000:5000 -v $(pwd)/models:/app/models gnn-model-service
 
 ### Health Check
 
-```
+```text
 GET /health
 ```
 
@@ -74,11 +74,12 @@ Returns the health status of the service.
 
 ### Prediction
 
-```
+```text
 POST /predict
 ```
 
 Request body:
+
 ```json
 {
   "question": "Your question here",
@@ -87,6 +88,7 @@ Request body:
 ```
 
 Response:
+
 ```json
 {
   "question": "Your question here",
@@ -107,6 +109,7 @@ This script also includes a placeholder for comparing the GNN-based approach wit
 ## Architecture
 
 The GNN model service uses:
+
 - A Graph Attention Network (GAT) to process graph structured data
 - A Language Model (LLM) to generate answers
 - A combined architecture (GRetriever) that leverages both components
@@ -123,6 +126,7 @@ To integrate this service with the main txt2kg application:
 ## Current Status
 
 This is an experimental feature. The service code exists but requires:
+
 - A trained GNN model
 - Integration with the frontend query pipeline
 - Graph construction from txt2kg knowledge graphs
@@ -133,4 +137,4 @@ This is an experimental feature. The service code exists but requires:
 - Docker Compose integration for easier deployment
 - Automatic model training from txt2kg graphs
 - Real-time model updates as graphs grow
-- Comparison UI in the frontend 
+- Comparison UI in the frontend

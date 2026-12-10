@@ -30,9 +30,9 @@ export function Spinner({ size = "md", className, ...props }: SpinnerProps) {
   }
 
   return (
-    <Loader2 
-      className={cn(`animate-spin ${sizeClasses[size]}`, className)} 
-      {...props} 
+    <Loader2
+      className={cn(`animate-spin ${sizeClasses[size]}`, className)}
+      {...props}
     />
   )
-} 
+}

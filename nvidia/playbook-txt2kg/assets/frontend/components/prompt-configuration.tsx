@@ -66,9 +66,9 @@ interface PromptConfigurationProps {
   useLangChain?: boolean;
 }
 
-export function PromptConfiguration({ 
-  onChange, 
-  initialConfigs, 
+export function PromptConfiguration({
+  onChange,
+  initialConfigs,
   langChainMethod = 'default',
   useLangChain = true
 }: PromptConfigurationProps) {
@@ -88,7 +88,7 @@ export function PromptConfiguration({
       setExtractionPrompt(initialConfigs.defaultExtractionPrompt || DEFAULT_EXTRACTION_PROMPT);
       setSystemPrompt(initialConfigs.systemPrompt || DEFAULT_SYSTEM_PROMPT);
       setGraphTransformerPrompt(initialConfigs.graphTransformerPrompt || DEFAULT_GRAPH_TRANSFORMER_PROMPT);
-      
+
       // Set the proper template selection based on the loaded system prompt
       if (initialConfigs.systemPrompt === ALTERNATIVE_SYSTEM_PROMPT) {
         setSystemPromptTemplate('alternative');
@@ -118,7 +118,7 @@ export function PromptConfiguration({
     const hasChanged = extractionPrompt !== originalConfigs.defaultExtractionPrompt ||
                        systemPrompt !== originalConfigs.systemPrompt ||
                        graphTransformerPrompt !== originalConfigs.graphTransformerPrompt;
-                       
+
     setHasChanges(hasChanged);
   }, [extractionPrompt, systemPrompt, graphTransformerPrompt, initialConfigs]);
 
@@ -133,12 +133,12 @@ export function PromptConfiguration({
 
       // Save to local storage
       localStorage.setItem("promptConfigurations", JSON.stringify(configs));
-      
+
       // Trigger onChange callback if provided
       if (onChange) {
         onChange(configs);
       }
-      
+
       setError(null);
       setHasChanges(false);
     } catch (err) {
@@ -158,7 +158,7 @@ export function PromptConfiguration({
   const handleSystemPromptTemplateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const template = e.target.value as 'default' | 'alternative';
     setSystemPromptTemplate(template);
-    
+
     // Set the corresponding prompt text
     if (template === 'default') {
       setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
@@ -172,9 +172,9 @@ export function PromptConfiguration({
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-sm font-medium">Prompt Configurations</h3>
         <div className="flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleReset}
             disabled={!hasChanges}
             className="h-8 px-2 text-xs"
@@ -182,8 +182,8 @@ export function PromptConfiguration({
             <Undo className="h-3.5 w-3.5 mr-1" />
             Reset to Defaults
           </Button>
-          <Button 
-            size="sm" 
+          <Button
+            size="sm"
             onClick={handleSave}
             disabled={!hasChanges}
             className="h-8 px-2 text-xs"
@@ -202,10 +202,10 @@ export function PromptConfiguration({
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full" style={{ 
-          gridTemplateColumns: 
-            useLangChain 
-              ? (langChainMethod === 'default' ? '1fr 1fr' : '1fr 1fr') 
+        <TabsList className="grid w-full" style={{
+          gridTemplateColumns:
+            useLangChain
+              ? (langChainMethod === 'default' ? '1fr 1fr' : '1fr 1fr')
               : '1fr'
         }}>
           {useLangChain && langChainMethod === 'default' && (
@@ -216,7 +216,7 @@ export function PromptConfiguration({
             <TabsTrigger value="graph">Graph Transformer</TabsTrigger>
           )}
         </TabsList>
-        
+
         {useLangChain && langChainMethod === 'default' && (
           <TabsContent value="default" className="space-y-2 pt-2">
             <div className="text-xs text-muted-foreground mb-2">
@@ -233,7 +233,7 @@ export function PromptConfiguration({
             />
           </TabsContent>
         )}
-        
+
         <TabsContent value="system" className="space-y-2 pt-2">
           <div className="mb-4">
             <Label htmlFor="system-prompt-template" className="text-xs font-medium mb-1 block">Prompt Template</Label>
@@ -248,7 +248,7 @@ export function PromptConfiguration({
             </select>
             <p className="text-xs text-muted-foreground mt-1">Select a template or customize the prompt below</p>
           </div>
-          
+
           <Textarea
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
@@ -256,7 +256,7 @@ export function PromptConfiguration({
             placeholder="Enter system prompt..."
           />
         </TabsContent>
-        
+
         {useLangChain && langChainMethod === 'graphtransformer' && (
           <TabsContent value="graph" className="space-y-2 pt-2">
             <div className="text-xs text-muted-foreground mb-2">
@@ -273,4 +273,4 @@ export function PromptConfiguration({
       </Tabs>
     </div>
   );
-} 
+}

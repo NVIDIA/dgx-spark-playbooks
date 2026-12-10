@@ -42,26 +42,26 @@ interface GraphToolbarProps {
   onToggle3D: () => void
   isFullscreen: boolean
   onToggleFullscreen: () => void
-  
+
   // Layout controls
   layoutType: "force" | "hierarchical" | "radial"
   onLayoutChange: (layout: "force" | "hierarchical" | "radial") => void
-  
+
   // Data controls
   includeStoredTriples: boolean
   onToggleStoredTriples: (enabled: boolean) => void
   storedTriplesCount: number
   loadingStoredTriples: boolean
-  
+
   // Export
   onExport: (format: "json" | "csv" | "png") => void
-  
+
   // Search
   searchTerm: string
   onSearchChange: (term: string) => void
   onSearch: () => void
   searchInputRef?: React.RefObject<HTMLInputElement | null>
-  
+
   // Stats
   nodeCount: number
   edgeCount: number
@@ -90,13 +90,13 @@ export function GraphToolbar({
     <TooltipProvider>
       <div className="bg-background/95 backdrop-blur-xs border border-border/50 rounded-lg p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 md:gap-4">
-          
+
           {/* Primary Actions Group */}
           <div className="flex items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   variant={use3D ? "default" : "outline"}
                   onClick={onToggle3D}
                   className={`${use3D ? 'bg-nvidia-green hover:bg-nvidia-green/90 text-white border-nvidia-green' : 'border-border hover:bg-muted/50 text-foreground'} px-3 py-2 gap-2`}
@@ -109,12 +109,12 @@ export function GraphToolbar({
                 Switch to {use3D ? '2D' : '3D'} view
               </TooltipContent>
             </Tooltip>
-            
+
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button 
-                  size="sm" 
-                  variant="outline" 
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={onToggleFullscreen}
                   className="px-3 py-2 gap-2"
                 >
@@ -145,8 +145,8 @@ export function GraphToolbar({
                       size="sm"
                       variant={layoutType === layout.key ? "default" : "ghost"}
                       className={`h-8 px-2 text-xs ${
-                        layoutType === layout.key 
-                          ? "bg-nvidia-green hover:bg-nvidia-green/90 text-white" 
+                        layoutType === layout.key
+                          ? "bg-nvidia-green hover:bg-nvidia-green/90 text-white"
                           : "hover:bg-muted"
                       }`}
                       onClick={() => onLayoutChange(layout.key as "force" | "hierarchical" | "radial")}
@@ -175,8 +175,8 @@ export function GraphToolbar({
                     onCheckedChange={onToggleStoredTriples}
                     size="sm"
                   />
-                  <Label 
-                    htmlFor="stored-triples" 
+                  <Label
+                    htmlFor="stored-triples"
                     className="text-xs font-medium cursor-pointer flex items-center gap-1"
                   >
                     <Database className="h-3 w-3 text-nvidia-green" />
@@ -227,8 +227,8 @@ export function GraphToolbar({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
-                    <Button 
-                      size="sm" 
+                    <Button
+                      size="sm"
                       variant="outline"
                       className="px-3 py-2 gap-2"
                     >
@@ -259,8 +259,8 @@ export function GraphToolbar({
             {/* Help/Shortcuts */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   variant="ghost"
                   className="px-2 py-2 h-8"
                 >

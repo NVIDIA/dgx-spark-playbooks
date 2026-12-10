@@ -19,8 +19,8 @@
 # Use latest stable vLLM release for better compute capability 12.1 support
 # Clone the vLLM GitHub repo and use latest stable release.
 git clone https://github.com/vllm-project/vllm.git /tmp/vllm-tutorial
-cd /tmp/vllm-tutorial
-git checkout $(git describe --tags --abbrev=0)
+cd /tmp/vllm-tutorial || exit 1
+git checkout "$(git describe --tags --abbrev=0)"
 
 # Build the docker image using official vLLM Dockerfile.
 DOCKER_BUILDKIT=1 docker build . \

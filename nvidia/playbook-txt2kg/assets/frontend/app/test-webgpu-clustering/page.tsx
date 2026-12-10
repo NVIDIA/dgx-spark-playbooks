@@ -80,17 +80,17 @@ export default function TestWebGPUClusteringPage() {
     setIsGenerating(true)
     setError(null)
     setDebugInfo("Generating large test graph...")
-    
+
     const startTime = performance.now()
-    
+
     try {
       const nodes = []
       const links = []
-      
+
       // Generate nodes based on graph type
       for (let i = 0; i < testConfig.nodeCount; i++) {
         let x, y, z
-        
+
         switch (testConfig.graphType) {
           case 'hierarchical':
             // Hierarchical layout with levels
@@ -102,7 +102,7 @@ export default function TestWebGPUClusteringPage() {
             y = Math.sin(angle) * radius + (Math.random() - 0.5) * 20
             z = level * 30 + (Math.random() - 0.5) * 10
             break
-            
+
           case 'small-world':
             // Small world with tight clusters - optimized for clustering algorithms
             const clusterSize = 200 // Smaller, tighter clusters
@@ -115,24 +115,24 @@ export default function TestWebGPUClusteringPage() {
             y = clusterY + (Math.random() - 0.5) * 80
             z = (Math.random() - 0.5) * 40
             break
-            
+
           case 'clustered':
             // Highly clustered graph optimized for clustering algorithms
             const totalClusters = 8 // Fixed number of clusters
             const nodesPerCluster = Math.ceil(testConfig.nodeCount / totalClusters)
             const clusterIdx = Math.floor(i / nodesPerCluster)
-            
+
             // Position clusters in a grid
             const clustersInRow = Math.ceil(Math.sqrt(totalClusters))
             const clusterXPos = (clusterIdx % clustersInRow) * 400
             const clusterYPos = Math.floor(clusterIdx / clustersInRow) * 400
-            
+
             // Very tight clustering with minimal spread
             x = clusterXPos + (Math.random() - 0.5) * 60
             y = clusterYPos + (Math.random() - 0.5) * 60
             z = (Math.random() - 0.5) * 30
             break
-            
+
           case 'scale-free':
             // Scale-free network with power-law distribution
             const r = Math.pow(Math.random(), 0.5) * 300
@@ -142,13 +142,13 @@ export default function TestWebGPUClusteringPage() {
             y = r * Math.sin(phi) * Math.sin(theta)
             z = r * Math.cos(phi)
             break
-            
+
           default: // random
             x = (Math.random() - 0.5) * 1000
             y = (Math.random() - 0.5) * 1000
             z = (Math.random() - 0.5) * 1000
         }
-        
+
         nodes.push({
           id: i.toString(),
           name: `Node ${i}`,
@@ -160,14 +160,14 @@ export default function TestWebGPUClusteringPage() {
           group: Math.floor(i / 1000).toString()
         })
       }
-      
+
       // Generate links based on graph type and density
       const targetLinkCount = Math.floor(testConfig.nodeCount * testConfig.linkDensity)
       const linkSet = new Set<string>() // Prevent duplicate links
-      
+
       for (let i = 0; i < targetLinkCount && linkSet.size < targetLinkCount; i++) {
         let sourceId, targetId
-        
+
         switch (testConfig.graphType) {
           case 'hierarchical':
             // Connect nodes in hierarchical structure
@@ -178,7 +178,7 @@ export default function TestWebGPUClusteringPage() {
             const levelEnd = Math.min(Math.pow(2, level + 1) - 1, testConfig.nodeCount - 1)
             targetId = levelStart + Math.floor(Math.random() * (levelEnd - levelStart + 1))
             break
-            
+
           case 'small-world':
             // Connect within clusters and few random long-distance connections
             sourceId = Math.floor(Math.random() * testConfig.nodeCount)
@@ -194,7 +194,7 @@ export default function TestWebGPUClusteringPage() {
               targetId = Math.floor(Math.random() * testConfig.nodeCount)
             }
             break
-            
+
           case 'clustered':
             // Highly clustered connections - 95% within cluster, 5% between clusters
             sourceId = Math.floor(Math.random() * testConfig.nodeCount)
@@ -211,19 +211,19 @@ export default function TestWebGPUClusteringPage() {
               targetId = Math.floor(Math.random() * testConfig.nodeCount)
             }
             break
-            
+
           case 'scale-free':
             // Preferential attachment for scale-free network
             sourceId = Math.floor(Math.random() * testConfig.nodeCount)
             // Use power-law distribution for target selection
             targetId = Math.floor(Math.pow(Math.random(), 2) * testConfig.nodeCount)
             break
-            
+
           default: // random
             sourceId = Math.floor(Math.random() * testConfig.nodeCount)
             targetId = Math.floor(Math.random() * testConfig.nodeCount)
         }
-        
+
         // Ensure no self-loops and no duplicates
         if (sourceId !== targetId) {
           const linkKey = sourceId < targetId ? `${sourceId}-${targetId}` : `${targetId}-${sourceId}`
@@ -238,27 +238,27 @@ export default function TestWebGPUClusteringPage() {
           }
         }
       }
-      
+
       const generationTime = performance.now() - startTime
-      
+
       const newGraphData = { nodes, links }
       setGraphData(newGraphData)
-      
+
       const metrics: PerformanceMetrics = {
         generationTime,
         renderingTime: 0,
         totalNodes: nodes.length,
         totalLinks: links.length
       }
-      
+
       setPerformanceMetrics(metrics)
       setDebugInfo(`Generated ${nodes.length} nodes and ${links.length} links in ${generationTime.toFixed(2)}ms`)
-      
+
       toast({
         title: "Test Graph Generated",
         description: `Created ${nodes.length.toLocaleString()} nodes and ${links.length.toLocaleString()} links`,
       })
-      
+
     } catch (error) {
       console.error('Graph generation failed:', error)
       setError(`Graph generation failed: ${error}`)
@@ -286,14 +286,14 @@ export default function TestWebGPUClusteringPage() {
   return (
     <div className="min-h-screen bg-gray-50 p-4">
       <div className="max-w-7xl mx-auto space-y-6">
-        
+
         {/* Configuration Panel */}
         <Card>
           <CardHeader>
             <CardTitle>Configuration</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            
+
             {/* Node Count Slider */}
             <div className="space-y-2">
               <div className="flex justify-between items-center">
@@ -369,7 +369,7 @@ export default function TestWebGPUClusteringPage() {
                   />
                   <label htmlFor="use3d" className="text-sm font-medium">3D Visualization</label>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   <Switch
                     id="clustering"

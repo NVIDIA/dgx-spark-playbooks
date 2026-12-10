@@ -287,7 +287,7 @@ export class QdrantService {
    */
   public async upsertVectors(points: QdrantPoint[], collectionName?: string): Promise<boolean> {
     const targetCollection = collectionName || this.collectionName;
-    
+
     if (!this.initialized) {
       await this.initialize();
     }
@@ -676,7 +676,7 @@ export class QdrantService {
     metadata?: Record<string, any>[]
   ): Promise<void> {
     const documentCollection = 'document-embeddings';
-    
+
     try {
       console.log(`Storing ${documents.length} document chunks in collection: ${documentCollection}`);
 

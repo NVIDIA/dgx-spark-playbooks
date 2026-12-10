@@ -1,0 +1,10 @@
+name: video_producer
+version: "1.0.0"
+description: >
+  Local AI video-editing agent for DaVinci Resolve (find/reframe/cut/export footage by what's
+  seen/said/heard). Tools and skills are NOT hand-duplicated here - they're discovered live from
+  this project's own surfaces/mcp_server.py at register() time, so this plugin can never drift
+  from the real tool catalog (see agent_core.TOOLS/DISPATCH - the single source of truth).
+provides_hooks: []
+capabilities: []
+requires_env: []

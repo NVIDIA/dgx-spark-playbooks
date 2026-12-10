@@ -16,6 +16,7 @@ All HTTP calls must use `subprocess.run(["curl", "-sf", "--max-time", "30", url]
 ## Blood Pressure -- CRITICAL
 
 BP in FHIR is a component Observation. Always:
+
 1. Query `code=85354-9` (BP panel) first
 2. Extract systolic from `component[]` where `code.coding[0].code == '8480-6'`
 3. Extract diastolic from `component[]` where `code.coding[0].code == '8462-4'`
@@ -24,6 +25,7 @@ BP in FHIR is a component Observation. Always:
 ## Parsing
 
 Extract values -- handle all three formats:
+
 ```python
 if 'valueQuantity' in obs:
     value = obs['valueQuantity']['value']
@@ -46,7 +48,7 @@ date = obs.get('effectiveDateTime', 'Not recorded')
 
 ## Output Format
 
-```
+```text
 LABS FOR PATIENT {id}:
   {display} | {value} {unit} | Date: {date} | LOINC: {loinc} | {FLAG if abnormal}
   ...

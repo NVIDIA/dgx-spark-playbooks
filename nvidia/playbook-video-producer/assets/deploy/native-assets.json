@@ -1,0 +1,27 @@
+{
+  "whisper": {
+    "size": 289031131,
+    "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5130/whisper-bin-win-cuda-13.4-arm64.zip",
+    "sha256": "e154b82fe0b6e44f581bfc8fec250dd1dfdc402a43c283e7eb5260fbf57afd4b",
+    "destination": "vendor/whisper-cpp",
+    "entrypoint": "whisper-cli.exe"
+  },
+  "ffmpeg": {
+    "size": 115077537,
+    "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-08-31-13-27/ffmpeg-n9.0.1-11-ge47273f4d9-winarm64-gpl-9.0.zip",
+    "sha256": "7e6142ae4d04b35123eba48d91bb2c559ef43b49a6b3857f7324bbcf7266d18b",
+    "destination": "vendor/ffmpeg",
+    "entrypoint": "ffmpeg.exe"
+  },
+  "node": {
+    "url": "https://nodejs.org/dist/v22.22.0/node-v22.22.0-win-arm64.zip",
+    "sha256": "5b44fd410df7b4cd0a1891a05a7b606f8fb7d8786a94997b996a372e82478d7a",
+    "destination": "vendor/node",
+    "entrypoint": "node.exe"
+  },
+  "whisper-model": {
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+    "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+    "destination": "vendor/whisper-cpp/models/ggml-base.en.bin"
+  }
+}

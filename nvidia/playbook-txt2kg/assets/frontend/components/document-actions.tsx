@@ -29,26 +29,26 @@ export const DocumentActions: FC<DocumentActionsProps> = ({ documentId }) => {
   const { generateEmbeddings, isGeneratingEmbeddings, documents } = useDocuments()
   const [processingEmbeddingsId, setProcessingEmbeddingsId] = useState<string | null>(null)
   const [embeddingsProvider, setEmbeddingsProvider] = useState<string>("local")
-  
+
   // Get the document status to determine if we can generate embeddings
   const document = documents.find(doc => doc.id === documentId)
   const isProcessed = document?.status === 'Processed'
-  
+
   // Load embeddings provider setting from localStorage when component mounts
   useEffect(() => {
     const storedProvider = localStorage.getItem("embeddings_provider") || "local"
     setEmbeddingsProvider(storedProvider)
-    
+
     // Create a custom event listener for embeddings settings changes
     const handleEmbeddingsSettingsChanged = () => {
       const updatedProvider = localStorage.getItem("embeddings_provider") || "local"
       setEmbeddingsProvider(updatedProvider)
       console.log("Document actions detected embeddings settings change:", updatedProvider)
     }
-    
+
     // Listen for a custom event that will be dispatched when settings are saved
     window.addEventListener('embeddings-settings-changed', handleEmbeddingsSettingsChanged)
-    
+
     return () => {
       window.removeEventListener('embeddings-settings-changed', handleEmbeddingsSettingsChanged)
     }
@@ -63,11 +63,11 @@ export const DocumentActions: FC<DocumentActionsProps> = ({ documentId }) => {
       setProcessingEmbeddingsId(null)
     }
   }
-  
+
   const getProviderLabel = () => {
     return embeddingsProvider === "nvidia" ? "NVIDIA API" : "Local Transformer"
   }
-  
+
   return (
     <div className="flex gap-2">
       {isProcessed && (
@@ -86,8 +86,8 @@ export const DocumentActions: FC<DocumentActionsProps> = ({ documentId }) => {
                   <Zap className="h-4 w-4" />
                 )}
                 <span>
-                  {isGeneratingEmbeddings || processingEmbeddingsId === documentId ? 
-                    'Generating...' : 
+                  {isGeneratingEmbeddings || processingEmbeddingsId === documentId ?
+                    'Generating...' :
                     'Generate Embeddings'}
                 </span>
               </button>
@@ -100,4 +100,4 @@ export const DocumentActions: FC<DocumentActionsProps> = ({ documentId }) => {
       )}
     </div>
   )
-} 
+}

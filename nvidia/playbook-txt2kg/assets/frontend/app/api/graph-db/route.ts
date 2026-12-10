@@ -27,7 +27,7 @@ async function ensureConnection(request?: NextRequest): Promise<GraphDBType> {
   try {
     // Get the preferred database type from settings or request
     let graphDbType: GraphDBType;
-    
+
     if (request?.nextUrl.searchParams.has('type')) {
       // Explicitly specified in the request
       graphDbType = request.nextUrl.searchParams.get('type') as GraphDBType;
@@ -35,12 +35,12 @@ async function ensureConnection(request?: NextRequest): Promise<GraphDBType> {
       // Get from settings, with a safe fallback
       graphDbType = getGraphDbType();
     }
-    
+
     console.log(`Using graph database: ${graphDbType}`);
-    
+
     // Get the appropriate service
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     if (graphDbType === 'neo4j') {
       // Neo4j connection params
       let uri = process.env.NEO4J_URI;
@@ -76,7 +76,7 @@ async function ensureConnection(request?: NextRequest): Promise<GraphDBType> {
       // Connect to ArangoDB instance
       await (graphDbService as any).initialize(url, dbName, username, password);
     }
-    
+
     return graphDbType;
   } catch (error) {
     console.error(`Failed to initialize graph database connection:`, error);
@@ -95,12 +95,12 @@ export async function GET(request: NextRequest) {
     const graphDbType = await ensureConnection(request);
     console.log(`[graph-db GET] Using database type: ${graphDbType}`);
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     // Get graph data from the database
     console.log('[graph-db GET] Fetching graph data...');
     const graphData = await graphDbService.getGraphData();
     console.log(`[graph-db GET] Got ${graphData.nodes.length} nodes, ${graphData.relationships.length} relationships`);
-    
+
     // Transform to format expected by the frontend
     const nodes = graphData.nodes.map(node => ({
       ...node,
@@ -109,22 +109,22 @@ export async function GET(request: NextRequest) {
       val: 1, // Default size
       color: node.labels?.includes('Entity') ? '#ff6b6b' : '#4ecdc4'
     }));
-    
+
     const links = graphData.relationships.map(rel => ({
       ...rel,
       label: rel.type || 'RELATED_TO'
     }));
-    
+
     // Get the connection URL from request params or env
     const params = request.nextUrl.searchParams;
-    const connectionUrl = params.get('url') || 
-      (graphDbType === 'neo4j' ? process.env.NEO4J_URI : process.env.ARANGODB_URL) || 
+    const connectionUrl = params.get('url') ||
+      (graphDbType === 'neo4j' ? process.env.NEO4J_URI : process.env.ARANGODB_URL) ||
       'Not specified';
-    
+
     // Convert to the format expected by the application
-    return NextResponse.json({ 
-      nodes, 
-      links, 
+    return NextResponse.json({
+      nodes,
+      links,
       connectionUrl,
       databaseType: graphDbType
     });
@@ -145,10 +145,10 @@ export async function POST(request: NextRequest) {
     // Initialize with connection parameters
     const graphDbType = await ensureConnection(request);
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     // Parse request body
     const body = await request.json();
-    
+
     // Validate request body
     if (!body.triples || !Array.isArray(body.triples)) {
       return NextResponse.json(
@@ -156,10 +156,10 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    
+
     // Import triples into the graph database
     await graphDbService.importTriples(body.triples);
-    
+
     // Return success response
     return NextResponse.json({
       success: true,
@@ -173,4 +173,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

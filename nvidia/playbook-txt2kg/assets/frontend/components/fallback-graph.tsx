@@ -159,19 +159,19 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
   // Add a CPU-based clustering implementation as fallback for GPU clustering
   const applyCpuClustering = (nodes: Node[]) => {
     if (!cpuClustering || !nodes.length) return;
-    
+
     console.log("Applying CPU-based clustering fallback");
-    
+
     // Create a grid for spatial partitioning (2D for fallback graph)
     const cellSize = 100; // Size of each grid cell
     const newGridCells = new Map<string, GridCell>();
-    
+
     // Assign nodes to grid cells
     nodes.forEach((node, index) => {
       const cellX = Math.floor(node.x / cellSize);
       const cellY = Math.floor(node.y / cellSize);
       const cellKey = `${cellX},${cellY}`;
-      
+
       if (!newGridCells.has(cellKey)) {
         newGridCells.set(cellKey, {
           x: cellX,
@@ -179,10 +179,10 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
           nodeIndices: []
         });
       }
-      
+
       newGridCells.get(cellKey)!.nodeIndices.push(index);
     });
-    
+
     setGridCells(newGridCells);
     console.log(`CPU clustering: Created ${newGridCells.size} grid cells for ${nodes.length} nodes`);
   };
@@ -258,7 +258,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
       isRunning: !simulationPaused, // Use the simulationPaused state to determine initial running state
       iteration: 0,
     })
-    
+
     // Apply CPU clustering after setting up the simulation
     applyCpuClustering(nodes);
   }, [triples, nodeLimit, simulationPaused, highlightedNodes])
@@ -305,35 +305,35 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
         for (const node of nodes) {
           const cellX = Math.floor(node.x / cellSize);
           const cellY = Math.floor(node.y / cellSize);
-          
+
           // Check current cell and adjacent cells
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
               const neighborCellKey = `${cellX + dx},${cellY + dy}`;
               const cell = gridCells.get(neighborCellKey);
-              
+
               if (!cell) continue;
-              
+
               // Only calculate forces between nodes in this cell
               for (const otherNodeIndex of cell.nodeIndices) {
                 const otherNode = nodes[otherNodeIndex];
                 if (node.id === otherNode.id) continue;
-                
+
                 // Calculate repulsive force (same as before)
                 const dx = otherNode.x - node.x;
                 const dy = otherNode.y - node.y;
                 const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-                
+
                 // Skip if too far
                 if (distance > cellSize * 1.5) continue;
-                
+
                 const force = strength / (distance * distance);
                 const maxForce = 5;
                 const limitedForce = Math.max(-maxForce, Math.min(maxForce, force));
-                
+
                 const fx = (limitedForce * dx) / distance;
                 const fy = (limitedForce * dy) / distance;
-                
+
                 node.vx -= fx;
                 node.vy -= fy;
               }
@@ -343,7 +343,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
       } else {
         // Original grid-based approach (existing code)
         const grid = new Map<string, Node[]>();
-        
+
         // Place nodes in grid cells
         for (const node of nodes) {
           const cellX = Math.floor(node.x / cellSize);
@@ -356,7 +356,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
 
           grid.get(cellKey)!.push(node);
         }
-        
+
         // Apply repulsive forces between nodes in same or adjacent cells (existing code)
         // ... existing cell-based force calculation code ...
       }
@@ -420,51 +420,51 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
       if (!ctx) return
 
       const { width, height } = canvas
-      
+
       // Clear the canvas
       ctx.clearRect(0, 0, width, height)
-      
+
       // Calculate center offset for panning
       const centerX = width / 2 + offset.x * zoom
       const centerY = height / 2 + offset.y * zoom
-      
+
       // Draw connections first (so nodes appear on top)
       ctx.lineWidth = 1 / zoom
       simulation.links.forEach((link) => {
         const source = simulation.nodes.find((n) => n.id === link.source)
         const target = simulation.nodes.find((n) => n.id === link.target)
-        
+
         if (!source || !target) return
-        
+
         const sourceIsHighlighted = highlightedNodes?.includes(source.id) || false
         const targetIsHighlighted = highlightedNodes?.includes(target.id) || false
         const isHighlightedLink = sourceIsHighlighted && targetIsHighlighted
-        
+
         // Calculate positions with zoom and pan
         const x1 = centerX + source.x * zoom
         const y1 = centerY + source.y * zoom
         const x2 = centerX + target.x * zoom
         const y2 = centerY + target.y * zoom
-        
+
         // Draw link line
         ctx.beginPath()
         ctx.moveTo(x1, y1)
         ctx.lineTo(x2, y2)
         ctx.strokeStyle = isHighlightedLink ? 'rgba(255, 153, 0, 0.8)' : "rgba(150, 150, 150, 0.3)"
         ctx.stroke()
-        
+
         // Draw directional arrow
         const angle = Math.atan2(y2 - y1, x2 - x1)
         const arrowLength = 10 / zoom
         const arrowWidth = 3 / zoom
-        
+
         // Calculate position for the arrow near the target
         const radius = target.radius
         const distance = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
         const ratio = (distance - radius) / distance
         const arrowX = x1 + (x2 - x1) * ratio
         const arrowY = y1 + (y2 - y1) * ratio
-        
+
         ctx.beginPath()
         ctx.moveTo(arrowX, arrowY)
         ctx.lineTo(
@@ -480,28 +480,28 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
           arrowY - arrowLength * Math.sin(angle + Math.PI / 6)
         )
         ctx.closePath()
-        
+
         ctx.fillStyle = isHighlightedLink ? 'rgba(255, 153, 0, 0.8)' : "rgba(150, 150, 150, 0.5)"
         ctx.fill()
-        
+
         // Draw link label if hovered/selected or zoom is high enough
         if (
-          (hoveredNode === source.id || 
-           hoveredNode === target.id || 
-           selectedNode === source.id || 
-           selectedNode === target.id || 
-           zoom > 2) && 
+          (hoveredNode === source.id ||
+           hoveredNode === target.id ||
+           selectedNode === source.id ||
+           selectedNode === target.id ||
+           zoom > 2) &&
           link.label
         ) {
           // Calculate label position (middle of the link)
           const labelX = (x1 + x2) / 2
           const labelY = (y1 + y2) / 2 - 5 / zoom
-          
+
           // Draw label background
           const labelText = String(link.label)
           const textWidth = (ctx.measureText(labelText).width + 8) / zoom
           const textHeight = 16 / zoom
-          
+
           ctx.fillStyle = isHighlightedLink ? "rgba(255, 153, 0, 0.2)" : "rgba(0, 0, 0, 0.6)"
           ctx.beginPath()
           ctx.roundRect(
@@ -512,7 +512,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
             5 / zoom
           )
           ctx.fill()
-          
+
           // Draw label text
           ctx.fillStyle = isHighlightedLink ? "#FFF" : "rgba(255, 255, 255, 0.9)"
           ctx.font = `${12 / zoom}px sans-serif`
@@ -521,43 +521,43 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
           ctx.fillText(labelText, labelX, labelY - textHeight / 2)
         }
       })
-      
+
       // Draw nodes
       simulation.nodes.forEach((node) => {
         const isHighlighted = highlightedNodes?.includes(node.id) || false
         const isHovered = hoveredNode === node.id
         const isSelected = selectedNode === node.id
-        
+
         // Calculate position with zoom and pan
         const x = centerX + node.x * zoom
         const y = centerY + node.y * zoom
         const radius = node.radius * zoom
-        
+
         // Draw glow for highlighted, hovered or selected nodes
         if (isHighlighted || isHovered || isSelected) {
           ctx.beginPath()
           ctx.arc(x, y, radius * 1.5, 0, Math.PI * 2)
-          ctx.fillStyle = isHighlighted 
-            ? "rgba(255, 153, 0, 0.3)" 
+          ctx.fillStyle = isHighlighted
+            ? "rgba(255, 153, 0, 0.3)"
             : (isSelected ? "rgba(0, 128, 255, 0.3)" : "rgba(255, 255, 255, 0.3)")
           ctx.fill()
         }
-        
+
         // Draw node circle
         ctx.beginPath()
         ctx.arc(x, y, radius, 0, Math.PI * 2)
-        ctx.fillStyle = isHighlighted 
-          ? "#FF9900" 
+        ctx.fillStyle = isHighlighted
+          ? "#FF9900"
           : (isSelected ? "#0088FF" : (isHovered ? "#7CD22D" : node.color))
         ctx.fill()
-        
+
         // Draw node stroke
         ctx.lineWidth = 1.5 / zoom
-        ctx.strokeStyle = isHighlighted 
-          ? "rgba(255, 153, 0, 0.8)" 
+        ctx.strokeStyle = isHighlighted
+          ? "rgba(255, 153, 0, 0.8)"
           : (isSelected ? "rgba(0, 128, 255, 0.8)" : "rgba(50, 50, 50, 0.5)")
         ctx.stroke()
-        
+
         // Draw node label if hovered, selected, or zoom is high enough
         if (isHovered || isSelected || zoom > 1.2 || isHighlighted) {
           const labelText = String(node.label)
@@ -565,13 +565,13 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
           ctx.font = `${fontSize}px sans-serif`
           ctx.textAlign = "center"
           ctx.textBaseline = "middle"
-          
+
           // Draw text background for better readability
           const textWidth = (ctx.measureText(labelText).width + 10) / zoom
           const textHeight = 20 / zoom
-          
-          ctx.fillStyle = isHighlighted 
-            ? "rgba(255, 153, 0, 0.8)" 
+
+          ctx.fillStyle = isHighlighted
+            ? "rgba(255, 153, 0, 0.8)"
             : (isSelected ? "rgba(0, 128, 255, 0.8)" : "rgba(0, 0, 0, 0.7)")
           ctx.beginPath()
           ctx.roundRect(
@@ -582,7 +582,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
             5 / zoom
           )
           ctx.fill()
-          
+
           // Draw text
           ctx.fillStyle = "rgba(255, 255, 255, 0.95)"
           ctx.fillText(labelText, x, y + radius + 4 / zoom + textHeight / 2)
@@ -910,7 +910,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
         setCpuClustering(true);
       }
     };
-    
+
     checkGpuSupport();
   }, []);
 
@@ -923,30 +923,30 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
       if (ctx) {
         const centerX = canvas.width / 2;
         const centerY = canvas.height / 2;
-        
+
         // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
+
         // Create a node map for faster lookup
         const nodeMap = new Map();
         simulation.nodes.forEach(node => {
           nodeMap.set(node.id, node);
         });
-        
+
         // Draw the graph
         const drawFullGraph = () => {
           // Draw links
           for (const link of simulation.links) {
             const sourceNode = nodeMap.get(link.source);
             const targetNode = nodeMap.get(link.target);
-            
+
             if (sourceNode && targetNode) {
               // Transform coordinates based on zoom and offset
               const sx = centerX + (sourceNode.x + offset.x) * zoom;
               const sy = centerY + (sourceNode.y + offset.y) * zoom;
               const tx = centerX + (targetNode.x + offset.x) * zoom;
               const ty = centerY + (targetNode.y + offset.y) * zoom;
-              
+
               // Highlight links connected to selected node
               if (
                 hoveredNode === sourceNode.id ||
@@ -960,16 +960,16 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
                 ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
                 ctx.lineWidth = 1;
               }
-              
+
               ctx.beginPath();
               ctx.moveTo(sx, sy);
               ctx.lineTo(tx, ty);
               ctx.stroke();
-              
+
               // Draw arrow
               const angle = Math.atan2(ty - sy, tx - sx);
               const arrowLength = 8;
-              
+
               ctx.beginPath();
               ctx.moveTo(tx, ty);
               ctx.lineTo(
@@ -985,26 +985,26 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
               ctx.fill();
             }
           }
-          
+
           // Draw nodes
           for (const node of simulation.nodes) {
             // Transform coordinates based on zoom and offset
             const x = centerX + (node.x + offset.x) * zoom;
             const y = centerY + (node.y + offset.y) * zoom;
             const radius = node.radius * zoom;
-            
+
             // Node circle
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
-            
+
             // Highlight the selected node or nodes connected to the selected node
             const isSelected = node.id === selectedNode;
-            const isConnectedToSelected = selectedNode && 
+            const isConnectedToSelected = selectedNode &&
               simulation.links.some(
-                link => (link.source === selectedNode && link.target === node.id) || 
+                link => (link.source === selectedNode && link.target === node.id) ||
                       (link.target === selectedNode && link.source === node.id)
               );
-            
+
             if (isSelected) {
               ctx.fillStyle = "#76B900"; // Bright green for selected
             } else if (isConnectedToSelected) {
@@ -1014,9 +1014,9 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
             } else {
               ctx.fillStyle = "rgba(118, 185, 0, 0.8)"; // Default
             }
-            
+
             ctx.fill();
-            
+
             // Draw node border
             if (isSelected) {
               ctx.strokeStyle = "white";
@@ -1027,18 +1027,18 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
               ctx.lineWidth = 1.5;
               ctx.stroke();
             }
-            
+
             // Draw node label
             const isImportantNode = node.connections > 2 || isSelected || isConnectedToSelected;
             const isHighlightedNode = node.id === hoveredNode || isSelected;
-            
+
             if (isImportantNode || isHighlightedNode) {
               ctx.font = isSelected ? "bold 12px Inter, sans-serif" : "11px Inter, sans-serif";
-              
+
               // Background for label
               const labelWidth = ctx.measureText(node.label).width + 8;
               const labelHeight = 20;
-              
+
               // Add background
               if (isSelected) {
                 ctx.fillStyle = "rgba(0, 128, 0, 0.9)";
@@ -1047,9 +1047,9 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
               } else {
                 ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
               }
-              
+
               ctx.fillRect(x - labelWidth / 2, y + radius + 4, labelWidth, labelHeight);
-              
+
               // Text color
               ctx.fillStyle = "white";
               ctx.textAlign = "center";
@@ -1058,7 +1058,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
             }
           }
         };
-        
+
         drawFullGraph();
       }
     }
@@ -1189,7 +1189,7 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
                     </div>
                   )) || <div className="text-gray-500 italic">None</div>}
               </div>
-              
+
               <div>
                 <div className="text-gray-400 text-xs uppercase mb-1">Incoming</div>
                 {simulation?.links
@@ -1203,8 +1203,8 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
                     </div>
                   )) || <div className="text-gray-500 italic">None</div>}
               </div>
-              
-              <button 
+
+              <button
                 onClick={() => setSelectedNode(null)}
                 className="mt-4 bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded text-xs"
               >
@@ -1238,4 +1238,3 @@ export function FallbackGraph({ triples, fullscreen = false, highlightedNodes }:
     </div>
   )
 }
-

@@ -29,13 +29,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PyGraphistryViewer } from "@/components/pygraphistry-viewer"
 import { ForceGraphWrapper } from "@/components/force-graph-wrapper"
 import { useToast } from "@/hooks/use-toast"
-import { 
-  Play, 
-  Square, 
-  Zap, 
-  Database, 
-  Activity, 
-  BarChart3, 
+import {
+  Play,
+  Square,
+  Zap,
+  Database,
+  Activity,
+  BarChart3,
   Settings,
   AlertTriangle,
   CheckCircle,
@@ -112,7 +112,7 @@ export default function TestMillionNodesPage() {
   const [generationStats, setGenerationStats] = useState<GenerationStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [currentTask, setCurrentTask] = useState<string | null>(null)
-  
+
   // Generation parameters
   const [numNodes, setNumNodes] = useState(100000)
   const [graphPattern, setGraphPattern] = useState<GraphPattern>(GRAPH_PATTERNS.SCALE_FREE)
@@ -121,15 +121,15 @@ export default function TestMillionNodesPage() {
   const [smallWorldK, setSmallWorldK] = useState(6)
   const [smallWorldP, setSmallWorldP] = useState(0.1)
   const [seed, setSeed] = useState<number | null>(null)
-  
+
   // Visualization mode
   const [visualizationMode, setVisualizationMode] = useState<'pygraphistry' | 'force-graph'>('pygraphistry')
-  
+
   const { toast } = useToast()
-  
+
   // Poll for task status
   // Removed polling useEffect since we're using direct API calls now
-  
+
   const generateGraphData = useCallback(async () => {
     if (numNodes > 1000000) {
       toast({
@@ -143,7 +143,7 @@ export default function TestMillionNodesPage() {
     setIsGenerating(true)
     setError(null)
     setGenerationProgress(0)
-    
+
     try {
       const requestBody = {
         num_nodes: numNodes,
@@ -154,7 +154,7 @@ export default function TestMillionNodesPage() {
         small_world_p: graphPattern === GRAPH_PATTERNS.SMALL_WORLD ? smallWorldP : undefined,
         seed: seed || undefined
       }
-      
+
       toast({
         title: "Generation Started",
         description: `Starting generation of ${numNodes.toLocaleString()} nodes using ${graphPattern} pattern...`,
@@ -168,17 +168,17 @@ export default function TestMillionNodesPage() {
         },
         body: JSON.stringify(requestBody)
       })
-      
+
       if (!generateResponse.ok) {
         const errorData = await generateResponse.json()
         throw new Error(errorData.error || 'Failed to start graph generation')
       }
 
       const generateResult = await generateResponse.json()
-      
+
       // Update progress
       setGenerationProgress(0.5)
-      
+
       // If we have graph data directly, process it with the unified service
       if (generateResult.graph_data) {
         const visualizeRequest = {
@@ -217,13 +217,13 @@ export default function TestMillionNodesPage() {
         setIsGenerating(false)
 
         toast({
-          title: "Graph Generated Successfully", 
+          title: "Graph Generated Successfully",
           description: `Generated ${generateResult.graph_data.nodes.length.toLocaleString()} nodes and ${generateResult.graph_data.links.length.toLocaleString()} edges`,
         })
       } else {
         throw new Error('No graph data returned from generation service')
       }
-      
+
     } catch (err: any) {
       console.error("Error generating graph:", err)
       setError(`Failed to generate graph: ${err.message}`)
@@ -235,7 +235,7 @@ export default function TestMillionNodesPage() {
       })
     }
   }, [numNodes, graphPattern, avgDegree, numClusters, smallWorldK, smallWorldP, seed, toast])
-  
+
   const clearGraph = useCallback(() => {
     setGraphData(null)
     setGenerationStats(null)
@@ -246,14 +246,14 @@ export default function TestMillionNodesPage() {
       setIsGenerating(false)
     }
   }, [isGenerating])
-  
+
   const exportGraphData = useCallback(() => {
     if (!graphData) return
-    
+
     const dataStr = JSON.stringify(graphData, null, 2)
     const dataBlob = new Blob([dataStr], { type: 'application/json' })
     const url = URL.createObjectURL(dataBlob)
-    
+
     const link = document.createElement('a')
     link.href = url
     link.download = `graph_${numNodes}_nodes_${Date.now()}.json`
@@ -262,7 +262,7 @@ export default function TestMillionNodesPage() {
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
   }, [graphData, numNodes])
-  
+
   const presetConfigs = [
     { name: "Small Test", nodes: 1000, pattern: GRAPH_PATTERNS.RANDOM, degree: 5 },
     { name: "Medium Test", nodes: 10000, pattern: GRAPH_PATTERNS.SCALE_FREE, degree: 3 },
@@ -270,14 +270,14 @@ export default function TestMillionNodesPage() {
     { name: "Huge Test", nodes: 500000, pattern: GRAPH_PATTERNS.CLUSTERED, degree: 4 },
     { name: "Million Nodes", nodes: 1000000, pattern: GRAPH_PATTERNS.CLUSTERED, degree: 2 },
   ]
-  
+
   const memoryEstimate = useMemo(() => {
     // Rough estimate: each node ~100 bytes, each link ~150 bytes
     const nodeMemory = numNodes * 100 / 1024 / 1024 // MB
     const linkMemory = (numNodes * avgDegree / 2) * 150 / 1024 / 1024 // MB
     return nodeMemory + linkMemory
   }, [numNodes, avgDegree])
-  
+
   return (
     <div className="container mx-auto p-4 max-w-7xl">
       <div className="flex flex-col gap-6">
@@ -306,7 +306,7 @@ export default function TestMillionNodesPage() {
             )}
           </div>
         </div>
-        
+
         {/* Control Panel */}
         <Card>
           <CardHeader>
@@ -322,7 +322,7 @@ export default function TestMillionNodesPage() {
                 <TabsTrigger value="presets">Presets</TabsTrigger>
                 <TabsTrigger value="advanced">Advanced</TabsTrigger>
               </TabsList>
-              
+
               <TabsContent value="parameters" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="space-y-2">
@@ -339,11 +339,11 @@ export default function TestMillionNodesPage() {
                     />
                     <p className="text-xs text-muted-foreground">Max: 1,000,000</p>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="graph-pattern">Graph Pattern</Label>
-                    <Select 
-                      value={graphPattern} 
+                    <Select
+                      value={graphPattern}
                       onValueChange={(value: GraphPattern) => setGraphPattern(value)}
                       disabled={isGenerating}
                     >
@@ -360,7 +360,7 @@ export default function TestMillionNodesPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="avg-degree">Average Degree</Label>
                     <Input
@@ -374,7 +374,7 @@ export default function TestMillionNodesPage() {
                     />
                     <p className="text-xs text-muted-foreground">Connections per node</p>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="seed">Random Seed (Optional)</Label>
                     <Input
@@ -388,7 +388,7 @@ export default function TestMillionNodesPage() {
                     <p className="text-xs text-muted-foreground">For reproducible graphs</p>
                   </div>
                 </div>
-                
+
                 {/* Pattern-specific parameters */}
                 {graphPattern === GRAPH_PATTERNS.CLUSTERED && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
@@ -406,7 +406,7 @@ export default function TestMillionNodesPage() {
                     </div>
                   </div>
                 )}
-                
+
                 {graphPattern === GRAPH_PATTERNS.SMALL_WORLD && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
                     <div className="space-y-2">
@@ -436,7 +436,7 @@ export default function TestMillionNodesPage() {
                     </div>
                   </div>
                 )}
-                
+
                 <div className="flex items-center justify-between pt-4">
                   <div className="flex items-center gap-4">
                     <Button
@@ -456,7 +456,7 @@ export default function TestMillionNodesPage() {
                         </>
                       )}
                     </Button>
-                    
+
                     <Button
                       onClick={clearGraph}
                       variant="outline"
@@ -464,7 +464,7 @@ export default function TestMillionNodesPage() {
                     >
                       {isGenerating ? 'Cancel' : 'Clear'}
                     </Button>
-                    
+
                     <Button
                       onClick={exportGraphData}
                       variant="outline"
@@ -475,13 +475,13 @@ export default function TestMillionNodesPage() {
                       Export
                     </Button>
                   </div>
-                  
+
                   <div className="text-sm text-muted-foreground">
                     Estimated Memory: {memoryEstimate.toFixed(1)}MB
                   </div>
                 </div>
               </TabsContent>
-              
+
               <TabsContent value="presets" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {presetConfigs.map((preset, index) => (
@@ -512,7 +512,7 @@ export default function TestMillionNodesPage() {
                   ))}
                 </div>
               </TabsContent>
-              
+
               <TabsContent value="advanced" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-4">
@@ -532,7 +532,7 @@ export default function TestMillionNodesPage() {
                       </p>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-4">
                     <div className="p-4 bg-muted rounded-lg">
                       <h4 className="font-medium mb-2">Backend Processing</h4>
@@ -546,7 +546,7 @@ export default function TestMillionNodesPage() {
             </Tabs>
           </CardContent>
         </Card>
-        
+
         {/* Progress and Stats */}
         {(isGenerating || generationStats) && (
           <Card>
@@ -568,14 +568,14 @@ export default function TestMillionNodesPage() {
                   </p>
                 </div>
               )}
-              
+
               {generationStats && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-green-500" />
                     <span className="font-medium">Generation Complete</span>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 text-sm">
                     <div className="flex items-center gap-2">
                       <Activity className="w-4 h-4" />
@@ -605,7 +605,7 @@ export default function TestMillionNodesPage() {
             </CardContent>
           </Card>
         )}
-        
+
         {/* Error Display */}
         {error && (
           <Card className="border-red-200 bg-red-50">
@@ -618,7 +618,7 @@ export default function TestMillionNodesPage() {
             </CardContent>
           </Card>
         )}
-        
+
         {/* Visualization */}
         {graphData && !isGenerating && (
           <Card className="min-h-[600px]">
@@ -665,4 +665,4 @@ export default function TestMillionNodesPage() {
       </div>
     </div>
   )
-} 
+}

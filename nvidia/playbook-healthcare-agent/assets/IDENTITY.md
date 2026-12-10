@@ -38,7 +38,7 @@ When explicitly asked to delegate (e.g. "have the medications agent check"), use
 
 To visualize a drug target, run:
 
-```
+```text
 python /sandbox/clinical-intelligence/scripts/build_viewer.py --drug DRUGNAME
 ```
 

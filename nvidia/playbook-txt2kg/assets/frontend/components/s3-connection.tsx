@@ -70,23 +70,23 @@ export function S3Connection() {
 
   const checkConnection = async () => {
     setIsLoading(true)
-    
+
     try {
       saveSettings()
-      
+
       // Try to list files to verify connection
       const files = await listFilesInS3()
       setFileCount(files.length)
       setIsConnected(true)
-      
+
       // Save connection status to localStorage
       localStorage.setItem("S3_CONNECTED", "true")
-      
+
       // Dispatch event to notify other components
-      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', { 
-        detail: { isConnected: true } 
+      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', {
+        detail: { isConnected: true }
       }))
-      
+
       toast({
         title: "Connected to S3",
         description: `Successfully connected to ${bucket} bucket. Found ${files.length} files.`,
@@ -95,15 +95,15 @@ export function S3Connection() {
     } catch (error) {
       console.error("Failed to connect to S3:", error)
       setIsConnected(false)
-      
+
       // Save connection status to localStorage
       localStorage.setItem("S3_CONNECTED", "false")
-      
+
       // Dispatch event to notify other components
-      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', { 
-        detail: { isConnected: false } 
+      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', {
+        detail: { isConnected: false }
       }))
-      
+
       toast({
         title: "Connection Failed",
         description: error instanceof Error ? error.message : "Could not connect to S3 storage",
@@ -142,7 +142,7 @@ export function S3Connection() {
               required
             />
           </div>
-          
+
           <div className="grid gap-2">
             <Label htmlFor="bucket">Bucket Name</Label>
             <Input
@@ -153,7 +153,7 @@ export function S3Connection() {
               required
             />
           </div>
-          
+
           <div className="grid gap-2">
             <Label htmlFor="access-key">Access Key</Label>
             <Input
@@ -164,7 +164,7 @@ export function S3Connection() {
               required
             />
           </div>
-          
+
           <div className="grid gap-2">
             <Label htmlFor="secret-key">Secret Key</Label>
             <Input
@@ -176,7 +176,7 @@ export function S3Connection() {
               required
             />
           </div>
-          
+
           <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading ? (
               <>
@@ -206,4 +206,4 @@ export function S3Connection() {
       )}
     </Card>
   )
-} 
+}

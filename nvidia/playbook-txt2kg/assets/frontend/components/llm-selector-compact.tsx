@@ -59,8 +59,8 @@ export function LLMSelectorCompact() {
 
     // Check vLLM first (port 8001)
     try {
-      const vllmResponse = await fetch('/api/vllm/models', { 
-        signal: AbortSignal.timeout(3000) 
+      const vllmResponse = await fetch('/api/vllm/models', {
+        signal: AbortSignal.timeout(3000)
       })
       if (vllmResponse.ok) {
         const data = await vllmResponse.json()
@@ -84,8 +84,8 @@ export function LLMSelectorCompact() {
 
     // Check Ollama (port 11434)
     try {
-      const ollamaResponse = await fetch('/api/ollama/tags', { 
-        signal: AbortSignal.timeout(3000) 
+      const ollamaResponse = await fetch('/api/ollama/tags', {
+        signal: AbortSignal.timeout(3000)
       })
       if (ollamaResponse.ok) {
         const data = await ollamaResponse.json()
@@ -111,7 +111,7 @@ export function LLMSelectorCompact() {
     availableModels.push(...NVIDIA_MODELS)
 
     setModels(availableModels)
-    
+
     // Set default selected model
     if (availableModels.length > 0) {
       // Try to restore saved selection
@@ -129,12 +129,12 @@ export function LLMSelectorCompact() {
       } catch (e) {
         // Ignore
       }
-      
+
       // Default to first available local model (vLLM or Ollama), not NVIDIA API
       const localModel = availableModels.find(m => m.provider === "vllm" || m.provider === "ollama")
       setSelectedModel(localModel || availableModels[0])
     }
-    
+
     setIsLoading(false)
   }
 
@@ -148,7 +148,7 @@ export function LLMSelectorCompact() {
     setSelectedModel(model)
     setIsOpen(false)
     localStorage.setItem("selectedModelForRAG", JSON.stringify(model))
-    
+
     // Dispatch event for other components
     window.dispatchEvent(new CustomEvent('ragModelSelected', {
       detail: { model }
@@ -222,9 +222,9 @@ export function LLMSelectorCompact() {
             className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
-          
+
           {/* Dropdown */}
-          <div 
+          <div
             className="absolute top-full left-0 mt-2 w-72 border border-border/40 rounded-lg bg-popover shadow-lg z-50 overflow-hidden"
             role="listbox"
             aria-label="Available LLM models"

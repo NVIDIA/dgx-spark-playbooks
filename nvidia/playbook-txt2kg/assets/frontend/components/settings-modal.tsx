@@ -17,10 +17,10 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
-import { 
-  Settings, 
-  Database, 
-  Save, 
+import {
+  Settings,
+  Database,
+  Save,
   Eye,
   EyeOff,
   Search as SearchIcon,
@@ -65,7 +65,7 @@ export function SettingsModal() {
   const [vectorDbHost, setVectorDbHost] = useState("")
   const [vectorDbPort, setVectorDbPort] = useState("")
   const [showPassword, setShowPassword] = useState(false)
-  
+
   // Graph DB settings
   const [graphDbType, setGraphDbType] = useState<GraphDBType>("arangodb")
   const [neo4jUrl, setNeo4jUrl] = useState("")
@@ -75,10 +75,10 @@ export function SettingsModal() {
   const [arangoDb, setArangoDb] = useState("txt2kg")
   const [arangoUser, setArangoUser] = useState("")
   const [arangoPassword, setArangoPassword] = useState("")
-  
+
   // Vector DB settings - Qdrant
   const [qdrantUrl, setQdrantUrl] = useState("")
-  
+
   // S3 Storage settings
   const [s3Endpoint, setS3Endpoint] = useState("")
   const [s3Bucket, setS3Bucket] = useState("")
@@ -88,18 +88,18 @@ export function SettingsModal() {
   const [isS3Connected, setIsS3Connected] = useState(false)
   const [s3FileCount, setS3FileCount] = useState(0)
   const [s3Error, setS3Error] = useState<string | null>(null)
-  
+
   // Embeddings model settings
   const [embeddingsProvider, setEmbeddingsProvider] = useState("local")
   const [nvidiaEmbeddingsModel, setNvidiaEmbeddingsModel] = useState("nvidia/llama-3.2-nv-embedqa-1b-v2")
-  
+
   // Ollama model configuration
   const [availableOllamaModels, setAvailableOllamaModels] = useState<string[]>([])
   const [selectedOllamaModels, setSelectedOllamaModels] = useState<string[]>([])
   const [isLoadingOllamaModels, setIsLoadingOllamaModels] = useState(false)
   const [ollamaConnectionStatus, setOllamaConnectionStatus] = useState<'idle' | 'connected' | 'error'>('idle')
   const [ollamaError, setOllamaError] = useState<string | null>(null)
-  
+
   // Listen for open-settings event
   useEffect(() => {
     const handleOpenSettings = (event: CustomEvent) => {
@@ -109,21 +109,21 @@ export function SettingsModal() {
         setActiveTab(tab)
       }
     }
-    
+
     window.addEventListener('open-settings', handleOpenSettings as EventListener)
-    
+
     return () => {
       window.removeEventListener('open-settings', handleOpenSettings as EventListener)
     }
   }, [])
-  
+
   // Automatically fetch Ollama models when modal opens and models tab is active
   useEffect(() => {
     if (isOpen && activeTab === "models" && ollamaConnectionStatus === 'idle') {
       fetchOllamaModels()
     }
   }, [isOpen, activeTab])
-  
+
   // Load saved settings when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -132,19 +132,19 @@ export function SettingsModal() {
       const storedDbPassword = localStorage.getItem("NEO4J_PASSWORD") || ""
       const storedVectorDbHost = localStorage.getItem("VECTOR_DB_HOST") || ""
       const storedVectorDbPort = localStorage.getItem("VECTOR_DB_PORT") || ""
-      
+
       setDbUrl(storedDbUrl)
       setDbUsername(storedDbUsername)
       setDbPassword(storedDbPassword)
       setVectorDbHost(storedVectorDbHost)
       setVectorDbPort(storedVectorDbPort)
-      
+
       // Load embeddings settings
       const storedEmbeddingsProvider = localStorage.getItem("embeddings_provider") || "local"
       const storedNvidiaModel = localStorage.getItem("nvidia_embeddings_model") || "nvidia/llama-3.2-nv-embedqa-1b-v2"
       setEmbeddingsProvider(storedEmbeddingsProvider)
       setNvidiaEmbeddingsModel(storedNvidiaModel)
-      
+
       // Load Ollama model configuration
       const storedSelectedModels = localStorage.getItem("selected_ollama_models")
       if (storedSelectedModels) {
@@ -154,21 +154,21 @@ export function SettingsModal() {
           console.error("Error parsing stored Ollama models:", e)
         }
       }
-      
+
       // Load S3 settings
       const savedS3Endpoint = localStorage.getItem("S3_ENDPOINT") || ""
       const savedS3Bucket = localStorage.getItem("S3_BUCKET") || ""
       const savedS3AccessKey = localStorage.getItem("S3_ACCESS_KEY") || ""
       const savedS3SecretKey = localStorage.getItem("S3_SECRET_KEY") || ""
       const s3Connected = localStorage.getItem("S3_CONNECTED") === "true"
-      
+
       setS3Endpoint(savedS3Endpoint)
       setS3Bucket(savedS3Bucket)
       setS3AccessKey(savedS3AccessKey)
       setS3SecretKey(savedS3SecretKey)
       setIsS3Connected(s3Connected)
     }
-    
+
     // Load graph DB type - fetch from server if not in localStorage
     const storedGraphDbType = localStorage.getItem("graph_db_type")
     if (storedGraphDbType) {
@@ -183,39 +183,39 @@ export function SettingsModal() {
         })
         .catch(() => setGraphDbType('neo4j'))
     }
-    
+
     // Load Neo4j settings
     setNeo4jUrl(localStorage.getItem("neo4j_url") || "")
     setNeo4jUser(localStorage.getItem("neo4j_user") || "")
     setNeo4jPassword(localStorage.getItem("neo4j_password") || "")
-    
+
     // Load ArangoDB settings
     setArangoUrl(localStorage.getItem("arango_url") || "http://localhost:8529")
     setArangoDb(localStorage.getItem("arango_db") || "txt2kg")
     setArangoUser(localStorage.getItem("arango_user") || "")
     setArangoPassword(localStorage.getItem("arango_password") || "")
-    
+
     setQdrantUrl(localStorage.getItem("qdrant_url") || "http://localhost:6333")
   }, [isOpen])
-  
+
   // Save database settings
   const saveDbSettings = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Save graph DB type
     localStorage.setItem("graph_db_type", graphDbType)
-    
+
     // Save Neo4j settings
     localStorage.setItem("neo4j_url", neo4jUrl)
     localStorage.setItem("neo4j_user", neo4jUser)
     localStorage.setItem("neo4j_password", neo4jPassword)
-    
+
     // Save ArangoDB settings
     localStorage.setItem("arango_url", arangoUrl)
     localStorage.setItem("arango_db", arangoDb)
     localStorage.setItem("arango_user", arangoUser)
     localStorage.setItem("arango_password", arangoPassword)
-    
+
     // Sync settings with server
     try {
       await fetch('/api/settings', {
@@ -244,20 +244,20 @@ export function SettingsModal() {
         description: "Failed to sync settings with server"
       });
     }
-    
+
     toast({
       title: "Success",
       description: "Graph database settings saved"
     });
     setIsOpen(false)
   }
-  
+
   // Save vector database settings
   const saveVectorDbSettings = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     localStorage.setItem("qdrant_url", qdrantUrl)
-    
+
     // Sync settings with server
     try {
       await fetch('/api/settings', {
@@ -279,20 +279,20 @@ export function SettingsModal() {
         description: "Failed to sync settings with server"
       });
     }
-    
+
     toast({
       title: "Success",
       description: "Vector database settings saved"
     })
   }
-  
+
   // Save S3 settings and check connection
   const saveS3Settings = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     setIsConnecting(true)
     setS3Error(null)
-    
+
     try {
       // Save S3 settings to localStorage
       localStorage.setItem("S3_ENDPOINT", s3Endpoint)
@@ -307,20 +307,20 @@ export function SettingsModal() {
       window.process.env.S3_BUCKET = s3Bucket
       window.process.env.S3_ACCESS_KEY = s3AccessKey
       window.process.env.S3_SECRET_KEY = s3SecretKey
-      
+
       // Try to list files to verify connection
       const files = await listFilesInS3()
       setS3FileCount(files.length)
       setIsS3Connected(true)
-      
+
       // Save connection status to localStorage
       localStorage.setItem("S3_CONNECTED", "true")
-      
+
       // Dispatch event to notify other components
-      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', { 
-        detail: { isConnected: true } 
+      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', {
+        detail: { isConnected: true }
       }))
-      
+
       toast({
         title: "Success",
         description: `Connected to S3 bucket. Found ${files.length} files.`
@@ -328,15 +328,15 @@ export function SettingsModal() {
     } catch (error) {
       console.error("Failed to connect to S3:", error)
       setIsS3Connected(false)
-      
+
       // Save connection status to localStorage
       localStorage.setItem("S3_CONNECTED", "false")
-      
+
       // Dispatch event to notify other components
-      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', { 
-        detail: { isConnected: false } 
+      window.dispatchEvent(new CustomEvent('s3ConnectionChanged', {
+        detail: { isConnected: false }
       }))
-      
+
       setS3Error(error instanceof Error ? error.message : "Could not connect to S3 storage")
       toast({
         variant: "destructive",
@@ -347,20 +347,20 @@ export function SettingsModal() {
       setIsConnecting(false)
     }
   }
-  
+
   // Fetch available Ollama models
   const fetchOllamaModels = async () => {
     setIsLoadingOllamaModels(true)
     setOllamaError(null)
-    
+
     try {
       const response = await fetch('/api/ollama?action=test-connection')
       const data = await response.json()
-      
+
       if (data.connected && data.models) {
         setAvailableOllamaModels(data.models)
         setOllamaConnectionStatus('connected')
-        
+
         // If no models are selected yet, select all by default
         if (selectedOllamaModels.length === 0) {
           setSelectedOllamaModels(data.models)
@@ -383,17 +383,17 @@ export function SettingsModal() {
   // Save Ollama model settings
   const saveOllamaSettings = (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Save selected models to localStorage
     localStorage.setItem("selected_ollama_models", JSON.stringify(selectedOllamaModels))
-    
+
     // Dispatch event to notify model selector to refresh
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('ollama-models-updated', {
         detail: { selectedModels: selectedOllamaModels }
       }))
     }
-    
+
     toast({
       title: "Success",
       description: "Ollama model settings saved"
@@ -414,29 +414,29 @@ export function SettingsModal() {
   // Save embeddings settings
   const saveEmbeddingsSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Save embeddings provider to localStorage
     localStorage.setItem("embeddings_provider", embeddingsProvider);
-    
+
     // If using NVIDIA API, also save the model
     if (embeddingsProvider === "nvidia") {
       localStorage.setItem("nvidia_embeddings_model", nvidiaEmbeddingsModel);
     }
-    
+
     // Save to environment variables (this works in development; in production needs server-side implementation)
     process.env.EMBEDDINGS_PROVIDER = embeddingsProvider;
-    
+
     if (embeddingsProvider === "nvidia") {
       process.env.NVIDIA_EMBEDDINGS_MODEL = nvidiaEmbeddingsModel;
     }
-    
+
     // Reset the EmbeddingsService instance to pick up new settings
     try {
       // Import dynamically to avoid issues with circular dependencies
       import("@/lib/embeddings").then(({ EmbeddingsService }) => {
         EmbeddingsService.reset();
         console.log("EmbeddingsService reset successfully");
-        
+
         // Dispatch a custom event to notify components that embeddings settings have changed
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('embeddings-settings-changed'));
@@ -445,18 +445,18 @@ export function SettingsModal() {
     } catch (error) {
       console.error("Error resetting EmbeddingsService:", error);
     }
-    
+
     toast({
       title: "Success",
       description: "Embeddings settings saved"
     })
   }
-  
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <button 
-          className="flex items-center justify-center gap-2 p-2 hover:bg-primary/10 rounded-full transition-colors" 
+        <button
+          className="flex items-center justify-center gap-2 p-2 hover:bg-primary/10 rounded-full transition-colors"
           aria-label="Open settings"
           title="Settings"
         >
@@ -477,7 +477,7 @@ export function SettingsModal() {
             Configure your API keys and DB connections
           </DialogDescription>
         </DialogHeader>
-        
+
         <div className="mt-4">
           <div className="mb-4">
             <Select value={activeTab} onValueChange={setActiveTab}>
@@ -518,7 +518,7 @@ export function SettingsModal() {
               </SelectContent>
             </Select>
           </div>
-          
+
 
           {activeTab === "graph" && (
             <div className="bg-muted/30 border border-border/40 rounded-xl p-4">
@@ -537,7 +537,7 @@ export function SettingsModal() {
                     <option value="arangodb">ArangoDB</option>
                   </select>
                 </div>
-              
+
                 {graphDbType === "neo4j" && (
                   <div className="bg-background/50 rounded-lg p-3 space-y-3">
                     <h4 className="text-sm font-medium text-foreground mb-2">Neo4j Configuration</h4>
@@ -590,7 +590,7 @@ export function SettingsModal() {
                     </div>
                   </div>
                 )}
-              
+
                 {graphDbType === "arangodb" && (
                   <div className="bg-background/50 rounded-lg p-3 space-y-3">
                     <h4 className="text-sm font-medium text-foreground mb-2">ArangoDB Configuration</h4>
@@ -655,10 +655,10 @@ export function SettingsModal() {
                     </div>
                   </div>
                 )}
-              
+
                 <div className="flex justify-end pt-3 border-t border-border/30">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     className="flex items-center gap-2 px-4 py-2 rounded-md bg-nvidia-green hover:bg-nvidia-green/90 text-white transition-colors text-sm font-medium shadow-xs"
                   >
                     <Save className="h-4 w-4" />
@@ -668,7 +668,7 @@ export function SettingsModal() {
               </form>
             </div>
           )}
-          
+
           {activeTab === "vectordb" && (
             <div className="bg-muted/30 border border-border/40 rounded-xl p-4">
               <form onSubmit={saveVectorDbSettings} className="space-y-4">
@@ -678,7 +678,7 @@ export function SettingsModal() {
                     Qdrant Configuration
                   </label>
                 </div>
-                
+
                 <div className="bg-background/50 rounded-lg p-3 space-y-3">
                   <div className="grid grid-cols-1 gap-3">
                     <div>
@@ -693,10 +693,10 @@ export function SettingsModal() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="flex justify-end pt-3 border-t border-border/30">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     className="flex items-center gap-2 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors text-sm font-medium shadow-xs"
                   >
                     <Save className="h-4 w-4" />
@@ -706,7 +706,7 @@ export function SettingsModal() {
               </form>
             </div>
           )}
-          
+
           {activeTab === "s3" && (
             <div className="bg-muted/30 border border-border/40 rounded-xl p-4">
               <form onSubmit={saveS3Settings} className="space-y-4">
@@ -716,7 +716,7 @@ export function SettingsModal() {
                     S3 Storage Configuration
                   </label>
                 </div>
-                
+
                 <div className="bg-background/50 rounded-lg p-3 space-y-3">
                   <div className="grid grid-cols-1 gap-3">
                     <div className="grid grid-cols-2 gap-3">
@@ -766,13 +766,13 @@ export function SettingsModal() {
                     </div>
                   </div>
                 </div>
-                
+
                 {s3Error && (
                   <div className="text-xs text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/30">
                     {s3Error}
                   </div>
                 )}
-                
+
                 {isS3Connected && (
                   <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800/50 rounded-lg p-3">
                     <div className="flex items-center gap-2 text-green-800 dark:text-green-300 text-sm">
@@ -784,11 +784,11 @@ export function SettingsModal() {
                     </div>
                   </div>
                 )}
-                
+
                 <div className="flex justify-end pt-3 border-t border-border/30">
-                  <Button 
-                    type="submit" 
-                    disabled={isConnecting} 
+                  <Button
+                    type="submit"
+                    disabled={isConnecting}
                     className="flex items-center gap-2 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors text-sm font-medium shadow-xs"
                   >
                     {isConnecting ? (
@@ -812,7 +812,7 @@ export function SettingsModal() {
               </form>
             </div>
           )}
-          
+
           {activeTab === "embeddings" && (
             <div className="bg-muted/30 border border-border/40 rounded-xl p-4">
               <form onSubmit={saveEmbeddingsSettings} className="space-y-4">
@@ -822,7 +822,7 @@ export function SettingsModal() {
                     Embeddings Provider
                   </label>
                 </div>
-                
+
                 <div className="bg-background/50 rounded-lg p-3 space-y-3">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Provider Type</label>
@@ -835,7 +835,7 @@ export function SettingsModal() {
                       <option value="nvidia">NVIDIA API</option>
                     </select>
                   </div>
-                  
+
                   {embeddingsProvider === "nvidia" && (
                     <div className="space-y-3 pt-3 border-t border-border/30">
                       <div>
@@ -848,7 +848,7 @@ export function SettingsModal() {
                           className="w-full bg-background border border-border/60 rounded-md p-2 text-sm text-foreground focus:ring-1 focus:ring-primary/50 focus:border-primary transition-colors"
                         />
                       </div>
-                      
+
                       <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-md p-2">
                         <p className="text-xs text-amber-800 dark:text-amber-300/90 flex items-start gap-2">
                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400">
@@ -860,10 +860,10 @@ export function SettingsModal() {
                     </div>
                   )}
                 </div>
-                
+
                 <div className="flex justify-end pt-3 border-t border-border/30">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     className="flex items-center gap-2 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors text-sm font-medium shadow-xs"
                   >
                     <Save className="h-4 w-4" />
@@ -873,7 +873,7 @@ export function SettingsModal() {
               </form>
             </div>
           )}
-          
+
           {activeTab === "models" && (
             <div className="bg-muted/30 border border-border/40 rounded-xl p-4">
               <div className="space-y-4">
@@ -967,8 +967,8 @@ export function SettingsModal() {
                             None
                           </button>
                         </div>
-                        <button 
-                          type="submit" 
+                        <button
+                          type="submit"
                           className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors text-xs font-medium shadow-xs"
                         >
                           <Save className="h-3 w-3" />
@@ -994,4 +994,4 @@ export function SettingsModal() {
       </DialogContent>
     </Dialog>
   )
-} 
+}

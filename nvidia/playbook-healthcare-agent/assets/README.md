@@ -71,20 +71,20 @@ See **[SETUP-GUIDE.md](SETUP-GUIDE.md)** for the complete walkthrough.
 
 ## Demo Prompts
 
-```
+```text
 Find all diabetic patients, get their latest A1c and medications.
 Identify gap patients with A1c above 9% not on insulin or GLP-1.
 Show the A1c distribution as a histogram.
 ```
 
-```
+```text
 Show me the 3D protein structure of atorvastatin bound to its target
 ```
 
 
 ## What's Inside
 
-```
+```text
 IDENTITY.md                     # Coordinator persona + rules
 agents/                         # Specialist agent definitions
   patient-data-agent.md
@@ -133,3 +133,5 @@ Everything else is blocked. Patient data never leaves the sandbox.
 ---
 
 Not a regulated medical device. Test data is synthetic (Synthea). All clinical decisions must be made by qualified clinicians.
+
+The public FHIR server exposes its [capability statement](https://r4.smarthealthit.org/metadata) at `/metadata`; its bare API root is not a browser landing page.

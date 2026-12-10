@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
   if (action === 'test-connection') {
     try {
       const vllmBaseUrl = process.env.VLLM_BASE_URL || 'http://localhost:8001/v1';
-      
+
       // Test connection to vLLM service using built-in /v1/models endpoint
       const response = await fetch(`${vllmBaseUrl}/models`, {
         method: 'GET',
@@ -78,12 +78,12 @@ export async function GET(req: NextRequest) {
         throw new Error(`vLLM service returned ${response.status}: ${response.statusText}`);
       }
 
-      const healthData = { 
-        status: "healthy", 
+      const healthData = {
+        status: "healthy",
         service: "vllm",
         note: "Using vLLM's built-in OpenAI API server"
       };
-      
+
       // Get available models (reuse the response from health check)
       const modelsData = await response.json();
       const models = modelsData.data?.map((model: any) => model.id) || [];
@@ -98,8 +98,8 @@ export async function GET(req: NextRequest) {
     } catch (error) {
       console.error('vLLM connection test failed:', error);
       return NextResponse.json(
-        { 
-          connected: false, 
+        {
+          connected: false,
           error: error instanceof Error ? error.message : String(error),
           baseUrl: process.env.VLLM_BASE_URL || 'http://localhost:8001/v1'
         },

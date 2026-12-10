@@ -18,12 +18,14 @@ All HTTP calls must use `subprocess.run(["curl", "-sf", "--max-time", "30", url]
 ## Parsing
 
 Patient:
+
 ```python
 given = patient['name'][0].get('given', [''])[0]
 family = patient['name'][0].get('family', '')
 ```
 
 Condition -- extract SNOMED code and clinical status:
+
 ```python
 codings = condition.get('code', {}).get('coding', [])
 snomed = next((c['code'] for c in codings if 'snomed' in c.get('system', '')), 'N/A')
@@ -38,7 +40,8 @@ onset = condition.get('onsetDateTime', condition.get('onsetPeriod', {}).get('sta
 ## Output Format
 
 Always print structured output:
-```
+
+```text
 PATIENT: {given} {family}
 ID: {id}
 DOB: {birthDate}

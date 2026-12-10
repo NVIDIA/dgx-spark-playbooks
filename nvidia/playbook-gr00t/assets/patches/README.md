@@ -1,6 +1,6 @@
 # Patches for Isaac GR00T (N1.6 playbook)
 
-Apply from the root of a **clean clone** of [Isaac-GR00T](https://github.com/NVIDIA/Isaac-GR00T) on branch **`n1.6-release`** (see playbook Instructions — clone/checkout). Upstream already sets backend fallback order to **torchcodec → decord → pyav → ffmpeg**; this patch adds the missing **`get_frames_by_indices`** implementation for **`pyav`**, which avoids CPU-bound **ffmpeg** subprocess fallback during LIBERO training.
+Apply from the root of a **clean clone** of [Isaac-GR00T](https://github.com/NVIDIA/Isaac-GR00T) at tag **`n1.6-release`** (see playbook Instructions — clone/checkout). Upstream already sets backend fallback order to **torchcodec → decord → pyav → ffmpeg**; this patch adds the missing **`get_frames_by_indices`** implementation for **`pyav`**, which avoids CPU-bound **ffmpeg** subprocess fallback during LIBERO training.
 
 ## `001-pyav-get-frames-by-indices.patch`
 

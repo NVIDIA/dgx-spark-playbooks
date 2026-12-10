@@ -22,12 +22,12 @@ import { SystemMessage } from "@langchain/core/messages";
  */
 export class LangChainService {
   private static instance: LangChainService;
-  
+
   // Cache for created models to avoid recreating them
   private modelCache: Record<string, ChatOpenAI> = {};
-  
+
   private constructor() {}
-  
+
   /**
    * Get the singleton instance of LangChainService
    */
@@ -37,7 +37,7 @@ export class LangChainService {
     }
     return LangChainService.instance;
   }
-  
+
   /**
    * Get or create a ChatOpenAI model instance for the NVIDIA Nemotron model
    */
@@ -47,17 +47,17 @@ export class LangChainService {
   }): Promise<ChatOpenAI> {
     const modelId = "nvidia/llama-3.3-nemotron-super-49b-v1.5";
     const cacheKey = `nemotron-${options?.temperature || 0.7}-${options?.maxTokens || 8192}`;
-    
+
     console.log(`Requesting Nemotron model (cacheKey: ${cacheKey})`);
-    
+
     if (this.modelCache[cacheKey]) {
       console.log(`Using cached model for: ${cacheKey}`);
       return this.modelCache[cacheKey];
     }
-    
+
     // Try to get API key from server endpoint if in browser
     let apiKey: string | undefined;
-    
+
     if (typeof window !== 'undefined') {
       try {
         console.log("Fetching API key from server endpoint");
@@ -76,13 +76,13 @@ export class LangChainService {
       apiKey = process.env.NVIDIA_API_KEY;
       console.log(`Retrieved API key from environment: ${apiKey ? "Yes" : "No"}`);
     }
-    
+
     // If no API key is found, throw an error
     if (!apiKey) {
       console.error('No API key found for Nemotron model');
       throw new Error('No API key found for Nemotron model. Please add NVIDIA_API_KEY to your environment variables.');
     }
-    
+
     console.log(`Creating new ChatOpenAI instance for: ${modelId}`);
 
     try {
@@ -102,18 +102,18 @@ export class LangChainService {
           presence_penalty: 0
         }
       });
-      
+
       console.log(`Created ChatOpenAI instance for model: ${modelId}`);
-      
+
       // Test the model with a simple request before caching
       console.log("Testing model with a simple message...");
       try {
         const testResult = await model.invoke([new SystemMessage("Hello")]);
         console.log("Model test successful, response:", testResult.content.toString().substring(0, 50) + "...");
-        
+
         // Cache the model
         this.modelCache[cacheKey] = model;
-        
+
         return model;
       } catch (testError) {
         console.error("Model test failed with error:", testError);
@@ -124,26 +124,26 @@ export class LangChainService {
       throw new Error(`Failed to initialize Nemotron model: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  
+
   /**
    * Get or create a ChatOpenAI model instance for any NVIDIA model
    */
   public async getNvidiaModel(
-    modelId: string, 
+    modelId: string,
     options?: {
       temperature?: number;
       maxTokens?: number;
     }
   ): Promise<ChatOpenAI> {
     const cacheKey = `nvidia-${modelId}-${options?.temperature || 0.7}-${options?.maxTokens || 8192}`;
-    
+
     if (this.modelCache[cacheKey]) {
       return this.modelCache[cacheKey];
     }
-    
+
     // Try to get API key from server endpoint if in browser
     let apiKey: string | undefined;
-    
+
     if (typeof window !== 'undefined') {
       try {
         console.log("Fetching API key from server endpoint");
@@ -152,7 +152,7 @@ export class LangChainService {
           throw new Error(`Failed to fetch API key: ${response.statusText}`);
         }
         const config = await response.json();
-        
+
         // Get the appropriate API key based on the model
         apiKey = config.nvidiaApiKey;
       } catch (error) {
@@ -162,12 +162,12 @@ export class LangChainService {
       // Server-side, use environment variables directly
       apiKey = process.env.NVIDIA_API_KEY;
     }
-    
+
     // If no API key is found, throw an error
     if (!apiKey) {
       throw new Error(`No API key found for NVIDIA model: ${modelId}`);
     }
-    
+
     // Create a new ChatOpenAI instance
     const model = new ChatOpenAI({
       modelName: modelId,
@@ -183,9 +183,9 @@ export class LangChainService {
         "response_format": { "type": "text" }
       }
     });
-    
+
     console.log(`Created ChatOpenAI instance for model: ${modelId}`);
-    
+
     // Test the model with a simple request before caching
     try {
       await model.invoke([new SystemMessage("Hello")]);
@@ -194,10 +194,10 @@ export class LangChainService {
       console.error("Model test failed:", error);
       throw new Error(`Failed to initialize model: ${error instanceof Error ? error.message : String(error)}`);
     }
-    
+
     // Cache the model
     this.modelCache[cacheKey] = model;
-    
+
     return model;
   }
 
@@ -205,7 +205,7 @@ export class LangChainService {
    * Get or create a ChatOpenAI model instance for Ollama models
    */
   public async getOllamaModel(
-    modelId: string, 
+    modelId: string,
     options?: {
       temperature?: number;
       maxTokens?: number;
@@ -214,11 +214,11 @@ export class LangChainService {
   ): Promise<ChatOpenAI> {
     const baseURL = options?.baseURL || process.env.OLLAMA_BASE_URL || 'http://localhost:11434/v1';
     const cacheKey = `ollama-${modelId}-${options?.temperature || 0.7}-${options?.maxTokens || 8192}-${baseURL}`;
-    
+
     if (this.modelCache[cacheKey]) {
       return this.modelCache[cacheKey];
     }
-    
+
     console.log(`Creating new ChatOpenAI instance for Ollama model: ${modelId}`);
 
     try {
@@ -237,18 +237,18 @@ export class LangChainService {
           "response_format": { "type": "text" }
         }
       });
-      
+
       console.log(`Created ChatOpenAI instance for Ollama model: ${modelId}`);
-      
+
       // Test the model with a simple request before caching
       console.log("Testing Ollama model with a simple message...");
       try {
         const testResult = await model.invoke([new SystemMessage("Hello")]);
         console.log("Ollama model test successful, response:", testResult.content.toString().substring(0, 50) + "...");
-        
+
         // Cache the model
         this.modelCache[cacheKey] = model;
-        
+
         return model;
       } catch (testError) {
         console.error("Ollama model test failed with error:", testError);
@@ -264,7 +264,7 @@ export class LangChainService {
    * Get or create a ChatOpenAI model instance for vLLM models
    */
   public async getVllmModel(
-    modelId: string, 
+    modelId: string,
     options?: {
       temperature?: number;
       maxTokens?: number;
@@ -273,11 +273,11 @@ export class LangChainService {
   ): Promise<ChatOpenAI> {
     const baseURL = options?.baseURL || process.env.VLLM_BASE_URL || 'http://localhost:8001/v1';
     const cacheKey = `vllm-${modelId}-${options?.temperature || 0.7}-${options?.maxTokens || 8192}-${baseURL}`;
-    
+
     if (this.modelCache[cacheKey]) {
       return this.modelCache[cacheKey];
     }
-    
+
     console.log(`Creating new ChatOpenAI instance for vLLM model: ${modelId}`);
 
     try {
@@ -292,18 +292,18 @@ export class LangChainService {
           timeout: 120000, // 2 minute timeout for vLLM inference
         }
       });
-      
+
       console.log(`Created ChatOpenAI instance for vLLM model: ${modelId}`);
-      
+
       // Test the model with a simple request before caching
       console.log("Testing vLLM model with a simple message...");
       try {
         const testResult = await model.invoke([new SystemMessage("Hello")]);
         console.log("vLLM model test successful, response:", testResult.content.toString().substring(0, 50) + "...");
-        
+
         // Cache the model
         this.modelCache[cacheKey] = model;
-        
+
         return model;
       } catch (testError) {
         console.error("vLLM model test failed with error:", testError);

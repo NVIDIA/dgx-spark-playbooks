@@ -24,21 +24,21 @@ import neo4jService from '@/lib/neo4j';
 export async function GET(request: NextRequest) {
   try {
     console.log('[Test] Creating test query log');
-    
+
     // Initialize Neo4j if not already
     if (!neo4jService.isInitialized()) {
       console.log('[Test] Initializing Neo4j service');
       neo4jService.initialize();
     }
-    
+
     // Get query text from URL parameters or use a default
     const query = request.nextUrl.searchParams.get('query') || 'Test query for debugging';
     const queryMode = (request.nextUrl.searchParams.get('mode') || 'traditional') as 'traditional' | 'vector-search' | 'pure-rag';
     const executionTime = parseInt(request.nextUrl.searchParams.get('time') || '300');
     const resultCount = parseInt(request.nextUrl.searchParams.get('count') || '5');
-    
+
     console.log(`[Test] Adding test query: "${query}" (${queryMode})`);
-    
+
     // Log the query with some test metrics
     await neo4jService.logQuery(
       query,
@@ -51,10 +51,10 @@ export async function GET(request: NextRequest) {
         resultCount: resultCount
       }
     );
-    
+
     // Get current query logs to verify
     const logs = await neo4jService.getQueryLogs(10);
-    
+
     return NextResponse.json({
       success: true,
       message: `Test query "${query}" added successfully`,
@@ -68,4 +68,4 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

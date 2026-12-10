@@ -120,7 +120,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
     }
 
     setIsProcessing(true)
-    
+
     try {
       const requestData = {
         graph_data: {
@@ -146,7 +146,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
 
       const result: ProcessedGraphData = await response.json()
       setProcessedData(result)
-      
+
       toast({
         title: "GPU Processing Complete",
         description: `Processed ${result.stats.node_count} nodes and ${result.stats.edge_count} edges with ${result.stats.gpu_accelerated ? 'GPU' : 'CPU'} acceleration.`,
@@ -155,13 +155,13 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
     } catch (error) {
       console.error('PyGraphistry processing error:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-      
+
       toast({
         title: "Processing Failed",
         description: errorMessage,
         variant: "destructive"
       })
-      
+
       if (onError) {
         onError(error instanceof Error ? error : new Error(errorMessage))
       }
@@ -200,11 +200,11 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
   const ServiceStatus = () => (
     <div className="flex items-center gap-2 text-sm">
       <div className={`w-2 h-2 rounded-full ${
-        serviceHealth === 'healthy' ? 'bg-green-500' : 
+        serviceHealth === 'healthy' ? 'bg-green-500' :
         serviceHealth === 'error' ? 'bg-red-500' : 'bg-yellow-500'
       }`} />
       <span>
-        PyGraphistry Service: {serviceHealth === 'healthy' ? 'Connected' : 
+        PyGraphistry Service: {serviceHealth === 'healthy' ? 'Connected' :
                                serviceHealth === 'error' ? 'Disconnected' : 'Checking...'}
       </span>
       {isServiceInitialized && (
@@ -274,7 +274,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
                 GPU Acceleration
               </label>
             </div>
-            
+
             <div className="flex items-center space-x-2">
               <Switch
                 id="clustering"
@@ -285,7 +285,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
                 Auto-Clustering
               </label>
             </div>
-            
+
             <Select value={layoutType} onValueChange={setLayoutType}>
               <SelectTrigger>
                 <SelectValue placeholder="Layout Type" />
@@ -300,7 +300,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
 
           {/* Action Buttons */}
           <div className="flex gap-2">
-            <Button 
+            <Button
               onClick={processWithPyGraphistry}
               disabled={isProcessing || serviceHealth !== 'healthy'}
               className="flex items-center gap-2"
@@ -312,8 +312,8 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
               )}
               {isProcessing ? 'Processing...' : 'Process with GPU'}
             </Button>
-            
-            <Button 
+
+            <Button
               variant="outline"
               onClick={getGraphStats}
               disabled={serviceHealth !== 'healthy'}
@@ -322,8 +322,8 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
               <BarChart3 className="w-4 h-4" />
               Get Stats
             </Button>
-            
-            <Button 
+
+            <Button
               variant="outline"
               onClick={checkServiceHealth}
               className="flex items-center gap-2"
@@ -342,8 +342,8 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
             <div className="flex items-center justify-between">
               <CardTitle>GPU-Accelerated Visualization</CardTitle>
               {processedData.embed_url && (
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={() => window.open(processedData.embed_url, '_blank')}
                   className="flex items-center gap-2"
@@ -357,7 +357,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
           <CardContent className="space-y-4">
             {/* Statistics */}
             <StatsDisplay stats={processedData.stats} />
-            
+
             {            /* Embed Visualization */}
             {processedData.embed_url ? (
               <div className="w-full h-96 border rounded-lg overflow-hidden">
@@ -377,7 +377,7 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
                     <span className="text-sm font-medium">Local Visualization Mode</span>
                   </div>
                   <div className="text-xs text-blue-600 mt-1">
-                    PyGraphistry running in local mode. {processedData.local_viz_data.layout_computed ? 'Layout computed.' : 'No layout computed.'} 
+                    PyGraphistry running in local mode. {processedData.local_viz_data.layout_computed ? 'Layout computed.' : 'No layout computed.'}
                     {processedData.local_viz_data.clusters_computed ? ' Clusters detected.' : ''}
                   </div>
                 </div>
@@ -432,4 +432,4 @@ export function PyGraphistryViewer({ graphData, onError }: PyGraphistryViewerPro
       )}
     </div>
   )
-} 
+}

@@ -94,6 +94,7 @@ else
 fi
 # Poll for the gateway HTTP port instead of a fixed sleep — Node startup
 # under --require is variable.
+# shellcheck disable=SC2034 # i is only a retry counter
 for i in $(seq 1 30); do
     if curl -sf -m 2 -o /dev/null "http://127.0.0.1:18789/__openclaw__/health" \
        || curl -sf -m 2 -o /dev/null "http://127.0.0.1:18789/"; then

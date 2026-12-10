@@ -35,4 +35,4 @@ if (!db._collection("relationships")) {
   db._createEdgeCollection("relationships");
   console.log("Collection 'relationships' created");
 }
-*/ 
+*/

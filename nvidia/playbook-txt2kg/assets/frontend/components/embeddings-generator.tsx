@@ -122,9 +122,9 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       setEmbeddingsProvider(updatedProvider);
       console.log("Embeddings generator detected embeddings settings change:", updatedProvider);
     };
-    
+
     window.addEventListener('embeddings-settings-changed', handleEmbeddingsSettingsChanged);
-    
+
     return () => {
       window.removeEventListener('embeddings-settings-changed', handleEmbeddingsSettingsChanged);
     };
@@ -146,7 +146,7 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       setUseSentenceChunking(false)
       setUseEntityExtraction(false)
     }
-    
+
     // Dispatch custom event to update embedding model info in Processing Summary
     const event = new CustomEvent('langChainToggled', {
       detail: { useLangChain }
@@ -170,16 +170,16 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       for (let i = 0; i < selectedDocs.length; i++) {
         const docId = selectedDocs[i];
         const doc = documents.find(d => d.id === docId);
-        
+
         if (!doc) {
           console.error(`Document with ID ${docId} not found`);
           continue;
         }
-        
+
         setStatus(`Generating embeddings for document ${i+1} of ${selectedDocs.length}: ${doc.name}`);
         await contextGenerateEmbeddings(docId);
       }
-      
+
       setStatus("Embedding generation complete!");
       setTimeout(() => {
         setIsGenerating(false);
@@ -202,22 +202,22 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
     setError(null)
     setIsProcessing(true)
     setStatus("Preparing documents for triple extraction...")
-    
+
     // Set up a listener for the processing-complete event
     const handleProcessingComplete = () => {
       console.log("Processing complete event received in embeddings-generator");
       setIsProcessing(false);
       setStatus("");
     };
-    
+
     window.addEventListener('processing-complete', handleProcessingComplete);
 
     try {
       // Update the processing status display
-      const docNames = selectedDocs.map(id => 
+      const docNames = selectedDocs.map(id =>
         documents.find(d => d.id === id)?.name || 'Unknown'
       ).join(', ');
-      
+
       // Determine the processing method based on selected model and options
       let processingMethod = 'default extractor';
       try {
@@ -235,13 +235,13 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       } catch (e) {
         // Fallback to default if parsing fails
       }
-      
+
       if (useLangChain) {
         processingMethod += langChainMethod === 'graphtransformer' ? ' with LLMGraphTransformer' : ' with LangChain';
       }
-      
+
       setStatus(`Processing ${selectedDocs.length} document(s): ${docNames} using ${processingMethod}`);
-      
+
       // Call processDocuments with the selected document IDs and processing options
       const useGraphTransformer = useLangChain && langChainMethod === 'graphtransformer';
       const processingOptions: Parameters<typeof processDocuments>[1] = {
@@ -274,12 +274,12 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       }
 
       await processDocuments(selectedDocs, processingOptions);
-      
+
       // Navigate to the edit tab after processing is complete
       setTimeout(() => {
         // Clean up the event listener
         window.removeEventListener('processing-complete', handleProcessingComplete);
-        
+
         // Navigate to the edit tab
         handleTabChange("edit");
       }, 500);
@@ -288,7 +288,7 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
       setError("Failed to process documents. Please try again.")
       setIsProcessing(false)
       setStatus("")
-      
+
       // Clean up the event listener
       window.removeEventListener('processing-complete', handleProcessingComplete);
     }
@@ -349,7 +349,7 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
             <TabsTrigger value="triples">Triple Extraction</TabsTrigger>
             <TabsTrigger value="embeddings">Embeddings</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="embeddings" className="space-y-4 pt-4">
             <EmbeddingsContent
               documents={documents}
@@ -369,7 +369,7 @@ export function EmbeddingsGenerator({ showTripleExtraction = false }: Embeddings
               handleStopEmbeddings={handleStopEmbeddings}
             />
           </TabsContent>
-          
+
           <TabsContent value="triples" className="space-y-4 pt-4">
             <TriplesContent
               documents={documents}
@@ -436,7 +436,7 @@ function EmbeddingsContent({
   const getEmbeddingsStatusIcon = (doc: Document) => {
     // Use embeddings status if available, otherwise show 'New'
     const embeddingsStatus = doc.embeddings?.status || "New";
-    
+
     switch (embeddingsStatus) {
       case "New":
         return <span className="h-2 w-2 rounded-full bg-cyan-400 mr-2"></span>;
@@ -450,7 +450,7 @@ function EmbeddingsContent({
         return <span className="h-2 w-2 rounded-full bg-gray-400 mr-2"></span>;
     }
   };
-  
+
   // Helper function to get embeddings status text
   const getEmbeddingsStatusText = (doc: Document) => {
     if (doc.embeddings?.status === "Processed") {
@@ -461,7 +461,7 @@ function EmbeddingsContent({
       return "Ready";
     }
   };
-  
+
   return (
     <>
       <div className="flex items-center justify-between mb-4">
@@ -487,11 +487,11 @@ function EmbeddingsContent({
           </Tooltip>
         </TooltipProvider>
       </div>
-      
+
       <p className="text-sm text-muted-foreground">
         Generate vector embeddings for semantic search and document similarity
       </p>
-      
+
       {/* Current embeddings provider indicator */}
       <div className="flex items-center text-xs text-muted-foreground mt-1 mb-3 bg-background/40 border border-border/40 rounded-md p-2">
         <Cpu className="h-3.5 w-3.5 mr-1.5" />
@@ -500,31 +500,31 @@ function EmbeddingsContent({
 
       <div className="space-y-3 pt-2">
         <h4 className="text-sm font-medium">Processing Options</h4>
-        
+
         <div className="space-y-2">
           <div className="flex items-center space-x-2">
-            <Switch 
-              id="use-langchain-embeddings" 
+            <Switch
+              id="use-langchain-embeddings"
               checked={useLangChain}
               onCheckedChange={setUseLangChain}
               disabled={isGenerating}
             />
             <Label htmlFor="use-langchain-embeddings" className="text-sm cursor-pointer">Use LangChain</Label>
           </div>
-          
+
           {useLangChain && (
             <div className="mt-3">
               <AdvancedOptions title="LangChain Options" defaultOpen={false}>
                 <div className="space-y-3">
                   <div className="flex items-center space-x-2">
-                    <Switch 
-                      id="use-sentence-chunking-embeddings" 
+                    <Switch
+                      id="use-sentence-chunking-embeddings"
                       checked={useSentenceChunking}
                       onCheckedChange={setUseSentenceChunking}
                       disabled={isGenerating}
                     />
-                    <Label 
-                      htmlFor="use-sentence-chunking-embeddings" 
+                    <Label
+                      htmlFor="use-sentence-chunking-embeddings"
                       className="text-sm cursor-pointer"
                     >
                       Use Sentence Chunking
@@ -553,7 +553,7 @@ function EmbeddingsContent({
             <input
               type="checkbox"
               className="rounded border-border text-primary focus:ring-primary mr-3 h-4 w-4"
-              checked={selectedDocs.length === documents.filter(doc => doc.uploadStatus === "Uploaded").length && 
+              checked={selectedDocs.length === documents.filter(doc => doc.uploadStatus === "Uploaded").length &&
                       documents.filter(doc => doc.uploadStatus === "Uploaded").length > 0}
               onChange={handleSelectAll}
               disabled={documents.length === 0 || isGenerating}
@@ -586,7 +586,7 @@ function EmbeddingsContent({
                 </>
               )}
             </Button>
-            
+
             {isGenerating && (
               <Button
                 size="default"
@@ -793,7 +793,7 @@ function TriplesContent({
     'default'
   );
   const [promptConfigs, setPromptConfigs] = useState<PromptConfigurations | null>(null);
-  
+
   // Chunk configuration state
   const [chunkSize, setChunkSize] = useState<number>(512);
   const [overlapSize, setOverlapSize] = useState<number>(0);
@@ -852,7 +852,7 @@ function TriplesContent({
 
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-foreground">Processing Options</h4>
-        
+
         <div className="space-y-2">
           {/* Hidden: Use LangChain toggle - LangChain is always used for triple extraction */}
           {/* <div className="flex items-center space-x-2">
@@ -874,7 +874,7 @@ function TriplesContent({
                 <div className="space-y-3">
                   <div>
                     <h5 className="text-sm font-medium mb-2">LangChain Method</h5>
-                    
+
                     <RadioButton
                       id="default-extractor"
                       name="langchain-method"
@@ -888,7 +888,7 @@ function TriplesContent({
                     <p className="text-xs text-muted-foreground ml-6 mb-2">
                       Uses the standard LangChain extraction pipeline
                     </p>
-                    
+
                     <RadioButton
                       id="graph-transformer"
                       name="langchain-method"
@@ -903,17 +903,17 @@ function TriplesContent({
                       Uses LangChain's specialized graph structure transformer
                     </p>
                   </div>
-                  
+
                   <div>
                     <div className="flex items-center space-x-2">
-                      <Switch 
-                        id="use-sentence-chunking-triples" 
+                      <Switch
+                        id="use-sentence-chunking-triples"
                         checked={useSentenceChunking}
                         onCheckedChange={setUseSentenceChunking}
                         disabled={isProcessing}
                       />
-                      <Label 
-                        htmlFor="use-sentence-chunking-triples" 
+                      <Label
+                        htmlFor="use-sentence-chunking-triples"
                         className="text-sm cursor-pointer"
                       >
                         Use Sentence Chunking
@@ -923,17 +923,17 @@ function TriplesContent({
                       Split documents into sentences for more accurate triple extraction
                     </p>
                   </div>
-                  
+
                   <div>
                     <div className="flex items-center space-x-2">
-                      <Switch 
-                        id="use-entity-extraction-triples" 
+                      <Switch
+                        id="use-entity-extraction-triples"
                         checked={useEntityExtraction}
                         onCheckedChange={setUseEntityExtraction}
                         disabled={isProcessing}
                       />
-                      <Label 
-                        htmlFor="use-entity-extraction-triples" 
+                      <Label
+                        htmlFor="use-entity-extraction-triples"
                         className="text-sm cursor-pointer"
                       >
                         Entity Extraction
@@ -949,7 +949,7 @@ function TriplesContent({
           )}
         </div>
       </div>
-      
+
       {/* Chunk Configuration */}
       <div className="mt-4">
         <AdvancedOptions title="Chunk Configuration" defaultOpen={false}>
@@ -976,7 +976,7 @@ function TriplesContent({
                 <p className="text-xs text-muted-foreground ml-6 mb-2">
                   Large chunks with overlap for modern LLMs like Gemma3:27b. Best for efficiency.
                 </p>
-                
+
                 <div className="flex items-center space-x-2">
                   <input
                     type="radio"
@@ -997,7 +997,7 @@ function TriplesContent({
                 </p>
               </div>
             </div>
-            
+
             <div>
               <Label htmlFor="chunk-size" className="text-sm font-medium">
                 Chunk Size (characters)
@@ -1019,7 +1019,7 @@ function TriplesContent({
                 Larger chunks provide more context but use more GPU memory and may lose detailed information.
               </p>
             </div>
-            
+
             <div>
               <Label htmlFor="overlap-size" className="text-sm font-medium">
                 Overlap Size (characters)
@@ -1041,7 +1041,7 @@ function TriplesContent({
                 Overlap between chunks to preserve context across boundaries. Set to 0 for original PyG behavior.
               </p>
             </div>
-            
+
             <div className="bg-muted/30 rounded-md p-3">
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-4 h-4 rounded bg-primary/20 flex items-center justify-center">
@@ -1072,11 +1072,11 @@ function TriplesContent({
           </div>
         </AdvancedOptions>
       </div>
-      
+
       {/* Advanced Options with Prompt Configuration */}
       <div className="mt-4">
         <AdvancedOptions title="Prompt Configuration">
-          <PromptConfiguration 
+          <PromptConfiguration
             onChange={handlePromptConfigsChange}
             initialConfigs={promptConfigs || undefined}
             langChainMethod={langChainMethod}
@@ -1084,7 +1084,7 @@ function TriplesContent({
           />
         </AdvancedOptions>
       </div>
-      
+
       {error && (
         <div className="bg-destructive/10 border border-destructive rounded-md p-3 flex items-start gap-2 mt-4">
           <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
@@ -1098,7 +1098,7 @@ function TriplesContent({
             <input
               type="checkbox"
               className="rounded border-border text-primary focus:ring-primary mr-3 h-4 w-4"
-              checked={selectedDocs.length === documents.filter(doc => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error")).length && 
+              checked={selectedDocs.length === documents.filter(doc => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error")).length &&
                       documents.filter(doc => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error")).length > 0}
               onChange={handleSelectAll}
               disabled={documents.filter(doc => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error")).length === 0 || isProcessing}
@@ -1111,7 +1111,7 @@ function TriplesContent({
               )}
             </span>
           </div>
-          
+
           <div className="flex gap-3 pt-4">
             <Button
               size="default"
@@ -1131,7 +1131,7 @@ function TriplesContent({
                 </>
               )}
             </Button>
-            
+
             {isProcessing && (
               <Button
                 size="default"
@@ -1156,41 +1156,41 @@ function TriplesContent({
               <thead className="bg-muted/50">
                 <tr>
                   <th className="w-12 py-2 px-3 text-left"></th>
-                  <th 
+                  <th
                     className="py-2 px-3 text-left cursor-pointer hover:bg-muted/30 transition-colors"
                     onClick={() => handleSort('name')}
                   >
                     <div className="flex items-center gap-1">
                       <span>Document</span>
                       {sortField === 'name' && (
-                        sortDirection === 'asc' ? 
-                          <ChevronUp className="h-3 w-3" /> : 
+                        sortDirection === 'asc' ?
+                          <ChevronUp className="h-3 w-3" /> :
                           <ChevronDown className="h-3 w-3" />
                       )}
                     </div>
                   </th>
-                  <th 
+                  <th
                     className="py-2 px-3 text-left cursor-pointer hover:bg-muted/30 transition-colors"
                     onClick={() => handleSort('size')}
                   >
                     <div className="flex items-center gap-1">
                       <span>Size</span>
                       {sortField === 'size' && (
-                        sortDirection === 'asc' ? 
-                          <ChevronUp className="h-3 w-3" /> : 
+                        sortDirection === 'asc' ?
+                          <ChevronUp className="h-3 w-3" /> :
                           <ChevronDown className="h-3 w-3" />
                       )}
                     </div>
                   </th>
-                  <th 
+                  <th
                     className="py-2 px-3 text-left cursor-pointer hover:bg-muted/30 transition-colors"
                     onClick={() => handleSort('status')}
                   >
                     <div className="flex items-center gap-1">
                       <span>Status</span>
                       {sortField === 'status' && (
-                        sortDirection === 'asc' ? 
-                          <ChevronUp className="h-3 w-3" /> : 
+                        sortDirection === 'asc' ?
+                          <ChevronUp className="h-3 w-3" /> :
                           <ChevronDown className="h-3 w-3" />
                       )}
                     </div>
@@ -1199,8 +1199,8 @@ function TriplesContent({
               </thead>
               <tbody>
                 {sortedDocuments.map((doc) => (
-                  <tr 
-                    key={doc.id} 
+                  <tr
+                    key={doc.id}
                     className={`border-b last:border-b-0 hover:bg-muted/20 ${(doc.status === "New" || doc.status === "Processed" || doc.status === "Error") && !isProcessing ? "cursor-pointer" : ""}`}
                     onClick={(e) => (doc.status === "New" || doc.status === "Processed" || doc.status === "Error") && !isProcessing && handleItemClick(doc, e)}
                   >

@@ -111,15 +111,15 @@ export class TextProcessor {
   private constructor() {
     this.sentenceTransformerUrl = process.env.SENTENCE_TRANSFORMER_URL || "http://localhost:8000";
     this.modelName = process.env.MODEL_NAME || "all-MiniLM-L6-v2";
-    
+
     // Check for Ollama configuration
     this.ollamaBaseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434/v1';
     this.ollamaModel = process.env.OLLAMA_MODEL || 'llama3.1:8b';
-    
+
     // Check for vLLM configuration
     this.vllmBaseUrl = process.env.VLLM_BASE_URL || 'http://localhost:8001/v1';
     this.vllmModel = process.env.VLLM_MODEL || 'meta-llama/Llama-3.2-3B-Instruct';
-    
+
     // Determine which LLM provider to use based on configuration
     // Priority: vLLM > NVIDIA > Ollama
     if (process.env.VLLM_BASE_URL && process.env.VLLM_MODEL && process.env.VLLM_MODEL !== 'disabled') {
@@ -153,7 +153,7 @@ export class TextProcessor {
 
     // Initialize LLM based on selected provider
     switch (this.selectedLLMProvider) {
-      
+
       case 'ollama':
         try {
           this.llm = await langChainService.getOllamaModel(this.ollamaModel, {
@@ -166,7 +166,7 @@ export class TextProcessor {
           throw new Error(`Failed to initialize Ollama model: ${error instanceof Error ? error.message : String(error)}`);
         }
         break;
-      
+
       case 'nvidia':
         try {
           // For NVIDIA, we'll use direct OpenAI client instead of LangChain
@@ -177,7 +177,7 @@ export class TextProcessor {
           throw new Error(`Failed to initialize NVIDIA model: ${error instanceof Error ? error.message : String(error)}`);
         }
         break;
-      
+
       case 'vllm':
         try {
           this.llm = await langChainService.getVllmModel(this.vllmModel, {
@@ -199,16 +199,16 @@ export class TextProcessor {
     const templateString = `
       You are a knowledge graph builder that extracts structured information from text.
       Extract subject-predicate-object triples from the following text.
-      
+
       Guidelines:
       - Extract only factual triples present in the text
       - Normalize entity names to their canonical form
       - Assign appropriate confidence scores (0-1)
       - Include entity types in metadata
       - For each triple, include a brief context from the source text
-      
+
       Text: {text}
-      
+
       {format_instructions}
     `;
 
@@ -246,9 +246,9 @@ export class TextProcessor {
     // DGX Spark has unified memory, so we can prefetch batches into GPU before processing
     const concurrency = this.selectedLLMProvider === 'ollama' ? 4 : 2; // Higher concurrency for local Ollama
     const allTriples: Array<Triple & { confidence: number, metadata: any }> = [];
-    
+
     console.log(`Processing with concurrency: ${concurrency} (provider: ${this.selectedLLMProvider})`);
-    
+
     // Helper function to process a single chunk
     const processChunk = async (chunk: string, index: number) => {
       // Check if processing should be stopped
@@ -257,9 +257,9 @@ export class TextProcessor {
         resetStopProcessing();
         throw new Error('Processing stopped by user');
       }
-      
+
       console.log(`Processing chunk ${index + 1}/${chunks.length} (${chunk.length} chars)`);
-      
+
       // Format the prompt with the chunk and parser instructions
       const formatInstructions = this.tripleParser!.getFormatInstructions();
       const prompt = await this.extractionTemplate!.format({
@@ -271,7 +271,7 @@ export class TextProcessor {
       const response = await this.llm!.invoke(prompt);
       const responseText = response.content as string;
       const parsedTriples = await this.tripleParser!.parse(responseText);
-      
+
       return parsedTriples;
     };
 
@@ -279,15 +279,15 @@ export class TextProcessor {
     for (let i = 0; i < chunks.length; i += concurrency) {
       const batch = chunks.slice(i, i + concurrency);
       const batchIndices = Array.from({ length: batch.length }, (_, idx) => i + idx);
-      
+
       console.log(`Processing batch ${Math.floor(i / concurrency) + 1}/${Math.ceil(chunks.length / concurrency)} (${batch.length} chunks in parallel)`);
-      
+
       try {
         // Process batch in parallel - GPU can prefetch next chunks while processing current ones
         const results = await Promise.all(
           batch.map((chunk, idx) => processChunk(chunk, batchIndices[idx]))
         );
-        
+
         // Flatten and add to all triples
         results.forEach((triples: Array<Triple & { confidence: number, metadata: any }>) => {
           allTriples.push(...triples);
@@ -330,7 +330,7 @@ export class TextProcessor {
 
     // Step 2: Process each chunk
     const allTriples: Array<Triple & { confidence: number, metadata: any }> = [];
-    
+
     for (let i = 0; i < chunks.length; i++) {
       // Check if processing should be stopped
       if (getShouldStopProcessing()) {
@@ -338,10 +338,10 @@ export class TextProcessor {
         resetStopProcessing();
         throw new Error('Processing stopped by user');
       }
-      
+
       const chunk = chunks[i];
       console.log(`Processing chunk ${i + 1}/${chunks.length} (${chunk.length} chars)`);
-      
+
       try {
         // Create the prompt
         const formatInstructions = this.tripleParser!.getFormatInstructions();
@@ -388,11 +388,11 @@ ${formatInstructions}`;
 
         const data = await response.json();
         const responseText = data.choices[0].message.content;
-        
+
         // Parse the response
         const parsedTriples = await this.tripleParser!.parse(responseText);
         allTriples.push(...parsedTriples);
-        
+
       } catch (error) {
         console.error(`Error processing chunk ${i + 1}:`, error);
         throw error; // Re-throw to see the actual error
@@ -459,17 +459,17 @@ ${formatInstructions}`;
   private async generateEmbeddings(texts: string[]): Promise<number[][]> {
     try {
       console.log(`Generating embeddings for ${texts.length} texts using local Sentence Transformer service`);
-      
+
       // Use the sentence-transformers service defined in docker-compose
       const response = await axios.post(`${this.sentenceTransformerUrl}/embed`, {
         texts: texts,
         model: this.modelName
       });
-      
+
       if (response.status !== 200) {
         throw new Error(`Failed to generate embeddings: ${response.statusText}`);
       }
-      
+
       return response.data.embeddings;
     } catch (error) {
       console.error('Error generating embeddings with Sentence Transformer:', error);
@@ -484,7 +484,7 @@ ${formatInstructions}`;
    * @returns Array of sentence embeddings
    */
   public async generateSentenceEmbeddings(
-    sentences: string[], 
+    sentences: string[],
     documentId?: string
   ): Promise<SentenceEmbedding[]> {
     console.log(`Generating embeddings for ${sentences.length} sentences`);
@@ -512,18 +512,18 @@ ${formatInstructions}`;
     // Get previous and next sentence as context if available
     const previousSentence = index > 0 ? sentences[index - 1] : '';
     const nextSentence = index < sentences.length - 1 ? sentences[index + 1] : '';
-    
+
     // Create a context window with up to 3 sentences
     let context = sentences[index];
-    
+
     if (previousSentence) {
       context = previousSentence + ' ' + context;
     }
-    
+
     if (nextSentence) {
       context = context + ' ' + nextSentence;
     }
-    
+
     return context;
   }
 
@@ -545,10 +545,10 @@ ${formatInstructions}`;
 
     // Remove duplicates using a Map with string key
     const tripleMap = new Map<string, Triple & { confidence: number, metadata: any }>();
-    
+
     for (const triple of normalizedTriples) {
       const key = `${triple.subject}|${triple.predicate}|${triple.object}`;
-      
+
       // If triple exists, keep the one with higher confidence
       if (tripleMap.has(key)) {
         const existingTriple = tripleMap.get(key)!;
@@ -574,8 +574,8 @@ ${formatInstructions}`;
   /**
    * Set the LLM provider to use for triple extraction
    */
-  public setLLMProvider(provider: 'ollama' | 'nvidia' | 'vllm', options?: { 
-    ollamaModel?: string; 
+  public setLLMProvider(provider: 'ollama' | 'nvidia' | 'vllm', options?: {
+    ollamaModel?: string;
     ollamaBaseUrl?: string;
     vllmModel?: string;
     vllmBaseUrl?: string;
@@ -625,14 +625,14 @@ ${formatInstructions}`;
 
     // Step 2: Process each chunk to extract triples with the custom prompt
     const allTriples: Array<Triple & { confidence: number, metadata: any }> = [];
-    
+
     // Create a custom prompt template
     const customTemplate = PromptTemplate.fromTemplate(customPrompt);
-    
+
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       console.log(`Processing chunk ${i + 1}/${chunks.length} (${chunk.length} chars) with custom prompt`);
-      
+
       try {
         // Format the prompt with the chunk and parser instructions
         const formatInstructions = this.tripleParser!.getFormatInstructions();
@@ -645,7 +645,7 @@ ${formatInstructions}`;
         const response = await this.llm!.invoke(prompt);
         const responseText = response.content as string;
         const parsedTriples = await this.tripleParser!.parse(responseText);
-        
+
         allTriples.push(...parsedTriples);
       } catch (error) {
         console.error(`Error processing chunk ${i + 1} with custom prompt:`, error);
@@ -682,11 +682,11 @@ ${formatInstructions}`;
 
     // Step 2: Process each chunk to extract triples with the custom system prompt
     const allTriples: Array<Triple & { confidence: number, metadata: any }> = [];
-    
+
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       console.log(`Processing chunk ${i + 1}/${chunks.length} (${chunk.length} chars) with custom system prompt`);
-      
+
       try {
         // Create messages with the custom system prompt and the chunk
         const messages = [
@@ -694,13 +694,13 @@ ${formatInstructions}`;
           new HumanMessage(chunk)
         ];
         const response = await this.llm!.invoke(messages);
-        
+
         // Convert response to triples
         const responseText = response.content as string;
-        
+
         // Create a simple triple parser for the response (since we're not using LangChain's parser)
         const simpleTriples = this.parseTripleLines(responseText);
-        
+
         // Convert to the expected format with confidence and metadata
         const structuredTriples = simpleTriples.map(triple => ({
           ...triple,
@@ -711,7 +711,7 @@ ${formatInstructions}`;
             context: `${triple.subject} ${triple.predicate} ${triple.object}`
           }
         }));
-        
+
         allTriples.push(...structuredTriples);
       } catch (error) {
         console.error(`Error processing chunk ${i + 1} with custom system prompt:`, error);
@@ -724,7 +724,7 @@ ${formatInstructions}`;
 
     return processedTriples;
   }
-  
+
   /**
    * Helper method to parse triple lines from LLM output
    * @private
@@ -732,11 +732,11 @@ ${formatInstructions}`;
   private parseTripleLines(text: string): Triple[] {
     const triples: Triple[] = [];
     const lines = text.split('\n');
-    
+
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
-      
+
       // Try different regex patterns to extract triples
       const patterns = [
         // Standard format: ('subject', 'relation', 'object')
@@ -750,13 +750,13 @@ ${formatInstructions}`;
         // Plain text: subject, relation, object
         /^([^,]+),\s*([^,]+),\s*(.+)$/
       ];
-      
+
       let match = null;
       for (const pattern of patterns) {
         match = trimmed.match(pattern);
         if (match) break;
       }
-      
+
       if (match) {
         triples.push({
           subject: match[1].trim(),
@@ -765,7 +765,7 @@ ${formatInstructions}`;
         });
       }
     }
-    
+
     return triples;
   }
 }
@@ -779,7 +779,7 @@ ${formatInstructions}`;
  * @returns Extracted triples with metadata
  */
 export async function processDocument(
-  text: string, 
+  text: string,
   useLangChain = false,
   useGraphTransformer = false,
   options?: PromptOptions
@@ -791,7 +791,7 @@ export async function processDocument(
     } else {
       // Initialize text processor with custom extraction prompt if available
       const processor = TextProcessor.getInstance();
-      
+
       // If a custom extraction prompt is provided, use it for this invocation
       if (options?.extractionPrompt) {
         return await processor.processTextWithCustomPrompt(text, options.extractionPrompt);
@@ -800,10 +800,10 @@ export async function processDocument(
       }
     }
   }
-  
+
   // Use default processor with potential custom system prompt
   const processor = TextProcessor.getInstance();
-  
+
   // If a custom system prompt is provided, use it for this invocation
   if (options?.systemPrompt) {
     return await processor.processTextWithCustomSystemPrompt(text, options.systemPrompt);
@@ -823,18 +823,18 @@ async function processDocumentWithGraphTransformer(
   customGraphPrompt?: string
 ): Promise<Array<Triple & { confidence: number, metadata: any }>> {
   const processor = TextProcessor.getInstance();
-  
+
   // Initialize LLM if not already done
   if (!processor.getLLM()) {
     await processor.initialize();
   }
-  
+
   // Ensure we have an LLM
   const llm = processor.getLLM();
   if (!llm) {
     throw new Error("xAI API key is required for triple extraction. Please set XAI_API_KEY in your environment variables.");
   }
-  
+
   // Use the existing LLM with LLMGraphTransformer
   const llmTransformerOptions: any = {
     llm,
@@ -843,27 +843,27 @@ async function processDocumentWithGraphTransformer(
     allowedRelationships: ["RELATED_TO", "PART_OF", "LOCATED_IN", "WORKS_AT", "CREATED", "BELONGS_TO", "HAS_PROPERTY"],
     nodeProperties: ["name", "type", "description"]
   };
-  
+
   // Add custom prompt if provided
   if (customGraphPrompt) {
     llmTransformerOptions.customPrompt = customGraphPrompt;
   }
-  
+
   const llmTransformer = new LLMGraphTransformer(llmTransformerOptions);
-  
+
   // Create LangChain document from text
   const documents = [new Document({ pageContent: text })];
-  
+
   try {
     // Extract graph documents
     const graphDocuments = await llmTransformer.convertToGraphDocuments(documents);
-    
+
     // Convert graph nodes and relationships to triples
     const triples: Array<Triple & { confidence: number, metadata: any }> = [];
-    
+
     if (graphDocuments.length > 0) {
       const graphDoc = graphDocuments[0];
-      
+
       // Process each relationship as a triple
       for (const relationship of graphDoc.relationships) {
         // Use type assertion to handle potential mixed types
@@ -872,7 +872,7 @@ async function processDocumentWithGraphTransformer(
           target: { id: string, type: string, properties?: Record<string, any> },
           type: string
         };
-          
+
         triples.push({
           subject: rel.source.id,
           predicate: rel.type.toLowerCase(),
@@ -888,7 +888,7 @@ async function processDocumentWithGraphTransformer(
         });
       }
     }
-    
+
     return triples;
   } catch (error) {
     console.error("Error processing with LLMGraphTransformer:", error);
@@ -904,9 +904,9 @@ async function processDocumentWithGraphTransformer(
 export async function extractEntityTypes(text: string): Promise<Map<string, string[]>> {
   const processor = TextProcessor.getInstance();
   const triples = await processor.processText(text);
-  
+
   const entityTypes = new Map<string, string[]>();
-  
+
   for (const triple of triples) {
     if (triple.metadata && triple.metadata.entityTypes) {
       // Extract subject type
@@ -917,7 +917,7 @@ export async function extractEntityTypes(text: string): Promise<Map<string, stri
         }
         entityTypes.set(triple.subject, subjectType);
       }
-      
+
       // Extract object type
       if (triple.metadata.entityTypes[1]) {
         const objectType = entityTypes.get(triple.object) || [];
@@ -928,7 +928,7 @@ export async function extractEntityTypes(text: string): Promise<Map<string, stri
       }
     }
   }
-  
+
   return entityTypes;
 }
 
@@ -939,14 +939,14 @@ export async function extractEntityTypes(text: string): Promise<Map<string, stri
  * @returns Array of sentence embeddings
  */
 export async function processSentenceEmbeddings(
-  text: string, 
+  text: string,
   documentId?: string
 ): Promise<SentenceEmbedding[]> {
   const processor = TextProcessor.getInstance();
-  
+
   // Split text into sentences
   const sentences = await processor.splitIntoSentences(text);
-  
+
   // Generate embeddings for the sentences
   return await processor.generateSentenceEmbeddings(sentences, documentId);
 }

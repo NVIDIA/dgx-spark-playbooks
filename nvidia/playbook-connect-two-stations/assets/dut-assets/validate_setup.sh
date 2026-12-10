@@ -52,7 +52,7 @@ for rail in 0 1; do
     echo "WARN: ${netif} link is detected but speed is not 400G; continuing limited-speed validation only"
     speed_warn_count=$((speed_warn_count + 1))
   fi
-  ping -M do -s 8972 -c 3 -I "${netif}" "${peer}"
+  ping -M "do" -s 8972 -c 3 -I "${netif}" "${peer}"
   ibv_devinfo -d "${hca}" | tee "${ibv_log}"
   grep -E 'link_layer:.*Ethernet' "${ibv_log}" >/dev/null || \
     die "${hca} link layer is not Ethernet"

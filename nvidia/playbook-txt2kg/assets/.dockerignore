@@ -41,4 +41,4 @@ __tests__
 .env.local
 .env.*.local
 README.md
-.eslintcache 
+.eslintcache

@@ -18,6 +18,7 @@
 Local large language models (LLMs) let you run AI workflows on your own PC or workstation. That means your prompts, files, and local context can stay on your machine while you experiment with chat assistants, agents, and document-based Q&A. This also means you get unlimited access to on-device AI with no usage limits or subscription fees.
 
 The easiest way to get started is to choose a model that fits your GPU, then choose the app that matches what you want to do. Here are some popular use-cases:
+
 * Chat: Engage with a local LLM through apps like LM Studio, Ollama or AnythingLLM to edit or reword text, get answers from the web, or track notes / personal lists.
 * Agents: Connect an agent like OpenClaw or Hermes Agent with a local model to handle personal or work tasks for you, with free, private, local AI.
 * Coding: Develop applications with coding agents like OpenCode.
@@ -26,6 +27,7 @@ The easiest way to get started is to choose a model that fits your GPU, then cho
 ### Choosing the right model for your GPU
 In general, use the most powerful model that fits comfortably in your GPU’s memory.
 Here are some recommended starting models:
+
 * 6-8GB RTX GPUs: Qwen 3.5 4B
 * 12-16GB RTX GPUs: Qwen 3.5 9B / Gemma 4 12B
 * 24GB+ RTX GPUs: Qwen 3.6 27B
@@ -34,6 +36,7 @@ Here are some recommended starting models:
 If your GPU falls between these ranges (for example 9-11GB or 17-23GB), pick the model for the next lower range, or try a lower-bit quantization of the next larger model.
 
 Here are some more details on common LLM terminology:
+
 * Parameter size: This defines the number of learnable parameters by the model. Larger number of parameters means that the model has the capacity to reason, recognize patterns and write better, but they need more GPU memory and as a consequence run slower. For best experience, pick the largest models that fits comfortably on your system.
 * Tokens (per second): This is a measure of how fast your LLM is running.
 * Quantization: Quantized models use lower-precision weights to fit in less VRAM. This can save memory, but quantizing too aggressively can deteriorate the quality of the model’s responses. NVFP4 or Q4_K_M quantizations are a good balance of throughput, accuracy and memory requirements.
@@ -42,7 +45,7 @@ Here are some more details on common LLM terminology:
 
 ### Chat
 
-The fastest way to start is with a desktop chat app. 
+The fastest way to start is with a desktop chat app.
 
 1. Install [LM Studio](https://lmstudio.ai/), [Ollama](https://ollama.com/) desktop app, or the [llama.cpp inference server](https://github.com/ggml-org/llama.cpp#llama-server).  
 2. Search for a good model that fits your GPU and download it, then start chatting. This is the simplest path for drafting, rewriting, summarizing notes, asking questions, and testing model quality before you build anything else.
@@ -53,10 +56,10 @@ For agents, you need to typically set up a local inference server, which then po
 
 Your typical setup might look like:
 
-1. Select and download the backend of your choice:   
+1. Select and download the backend of your choice:  
    1. [LM Studio](https://lmstudio.ai/) and [Ollama](https://ollama.com/) are optimized, easy-to-use apps that use the llama.cpp backend and benefit from our latest optimizations. You can use either for a simple experience to set up your local inference server. LM Studio also enables MTP by default on supported models, which can deliver up to \+100% faster performance.  
    2. For more advanced users, using the inference backends directly provides maximum configurability and control. [vLLM](https://vllm.ai/) (requires Linux) and [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md) are great options for RTX & DGX users.
-   3. If you are using a DGX Spark, follow the [NVIDIA Qwen 3.6 35B NVFP4 model card](https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4) to get the recommended checkpoint and setup for optimized performance.   
+   3. If you are using a DGX Spark, follow the [NVIDIA Qwen 3.6 35B NVFP4 model card](https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4) to get the recommended checkpoint and setup for optimized performance.  
 2. Pick a model and start your inference server \- with a large (32k or more) context window.  
 3. Note the URL and port your inference engine is configured to use, and test it.
 4. Download your agent app (e.g. OpenClaw, Hermes Agent, or OpenCode).

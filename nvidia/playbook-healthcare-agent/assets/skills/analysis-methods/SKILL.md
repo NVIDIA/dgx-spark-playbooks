@@ -50,7 +50,7 @@ from fhir_helpers import *
 
 ## Mandatory Workflow
 
-```
+```text
 STEP 1 - WRITE SCRIPT (import fhir_helpers, write analysis)
 STEP 2 - VALIDATE: python /sandbox/clinical-intelligence/scripts/validate_and_run.py --validate-only /tmp/<name>.py
 STEP 3 - EXECUTE: python /tmp/<name>.py

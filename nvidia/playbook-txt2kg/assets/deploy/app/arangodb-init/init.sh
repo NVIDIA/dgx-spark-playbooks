@@ -32,4 +32,4 @@ arangosh \
   --server.authentication false \
   --javascript.execute /docker-entrypoint-initdb.d/create-database.js
 
-echo "Initialization completed" 
+echo "Initialization completed"

@@ -62,20 +62,20 @@ export interface BatchResult {
  */
 export class LLMService {
   private static instance: LLMService;
-  
+
   // NVIDIA client for accessing models hosted on NVIDIA API
   private nvidiaClient: OpenAI | null = null;
-  
+
   // Ollama client for local models
   private ollamaClient: OpenAI | null = null;
   private ollamaBaseUrl: string = 'http://localhost:11434/v1';
-  
+
   // vLLM client for local models with advanced features
   private vllmClient: OpenAI | null = null;
   private vllmBaseUrl: string = 'http://localhost:8001/v1';
-  
+
   // xAI client would go here
-  
+
   private constructor() {
     // Initialize NVIDIA client if API key is available
     const nvidiaApiKey = process.env.NVIDIA_API_KEY;
@@ -98,7 +98,7 @@ export class LLMService {
 
     // Initialize Ollama client with connection pooling - no API key needed for local Ollama
     const ollamaUrl = process.env.OLLAMA_BASE_URL || this.ollamaBaseUrl;
-    
+
     // Create HTTP agent with connection pooling for Ollama
     const httpAgent = new Agent({
       keepAlive: true,
@@ -118,7 +118,7 @@ export class LLMService {
 
     // Initialize vLLM client with connection pooling - no API key needed for local vLLM
     const vllmUrl = process.env.VLLM_BASE_URL || this.vllmBaseUrl;
-    
+
     // Create HTTP agent with connection pooling for vLLM
     const vllmHttpAgent = new Agent({
       keepAlive: true,
@@ -135,7 +135,7 @@ export class LLMService {
     });
     this.vllmBaseUrl = vllmUrl;
   }
-  
+
   /**
    * Get the singleton instance of LLMService
    */
@@ -145,7 +145,7 @@ export class LLMService {
     }
     return LLMService.instance;
   }
-  
+
   /**
    * Check if a specific provider is configured
    */
@@ -159,7 +159,7 @@ export class LLMService {
         return false;
     }
   }
-  
+
   /**
    * Generate a completion using the NVIDIA API
    */
@@ -171,9 +171,9 @@ export class LLMService {
     if (!this.nvidiaClient) {
       throw new Error('NVIDIA API client not configured. Set NVIDIA_API_KEY environment variable.');
     }
-    
+
     const { temperature = 0.7, maxTokens = 1024, topP = 0.9, stream = false } = options;
-    
+
     try {
       const completion = await this.nvidiaClient.chat.completions.create({
         model,
@@ -183,7 +183,7 @@ export class LLMService {
         top_p: topP,
         stream,
       });
-      
+
       if (!stream) {
         // Check if completion is a stream
         if ('choices' in completion) {
@@ -199,7 +199,7 @@ export class LLMService {
       throw error;
     }
   }
-  
+
   /**
    * Generate a streaming completion using the NVIDIA API
    */
@@ -212,9 +212,9 @@ export class LLMService {
     if (!this.nvidiaClient) {
       throw new Error('NVIDIA API client not configured. Set NVIDIA_API_KEY environment variable.');
     }
-    
+
     const { temperature = 0.7, maxTokens = 1024, topP = 0.9 } = options;
-    
+
     try {
       const stream = await this.nvidiaClient.chat.completions.create({
         model,
@@ -224,9 +224,9 @@ export class LLMService {
         top_p: topP,
         stream: true,
       });
-      
+
       let fullResponse = '';
-      
+
       for await (const chunk of stream) {
         const content = chunk.choices[0]?.delta?.content || '';
         if (content) {
@@ -234,7 +234,7 @@ export class LLMService {
           callbacks.onToken?.(content);
         }
       }
-      
+
       callbacks.onComplete?.(fullResponse);
     } catch (error) {
       console.error('Error generating NVIDIA streaming completion:', error);
@@ -254,7 +254,7 @@ export class LLMService {
     if (!this.ollamaClient) {
       throw new Error('Ollama client not configured.');
     }
-    
+
     const {
       temperature = 0.7,
       maxTokens = 1024,
@@ -262,7 +262,7 @@ export class LLMService {
       stream = false,
       maxRetries = 3
     } = options;
-    
+
     return this.retryWithBackoff(async () => {
       const completion = await this.ollamaClient!.chat.completions.create({
         model,
@@ -272,7 +272,7 @@ export class LLMService {
         top_p: topP,
         stream,
       });
-      
+
       if (!stream) {
         // Check if completion is a stream
         if ('choices' in completion) {
@@ -298,9 +298,9 @@ export class LLMService {
     if (!this.ollamaClient) {
       throw new Error('Ollama client not configured.');
     }
-    
+
     const { temperature = 0.7, maxTokens = 1024, topP = 0.9 } = options;
-    
+
     try {
       const stream = await this.ollamaClient.chat.completions.create({
         model,
@@ -310,9 +310,9 @@ export class LLMService {
         top_p: topP,
         stream: true,
       });
-      
+
       let fullResponse = '';
-      
+
       for await (const chunk of stream) {
         const content = chunk.choices[0]?.delta?.content || '';
         if (content) {
@@ -320,7 +320,7 @@ export class LLMService {
           callbacks.onToken?.(content);
         }
       }
-      
+
       callbacks.onComplete?.(fullResponse);
     } catch (error) {
       console.error('Error generating Ollama streaming completion:', error);
@@ -340,7 +340,7 @@ export class LLMService {
     if (!this.vllmClient) {
       throw new Error('vLLM client not configured.');
     }
-    
+
     const {
       temperature = 0.7,
       maxTokens = 1024,
@@ -371,7 +371,7 @@ export class LLMService {
         }
 
         const completion = await this.vllmClient!.chat.completions.create(completionRequest as any);
-        
+
         if (completion && completion.choices && completion.choices.length > 0) {
           return completion.choices[0]?.message?.content || '';
         } else {
@@ -395,9 +395,9 @@ export class LLMService {
     if (!this.vllmClient) {
       throw new Error('vLLM client not configured.');
     }
-    
+
     const { temperature = 0.7, maxTokens = 1024, topP = 0.9 } = options;
-    
+
     try {
       const stream = await this.vllmClient.chat.completions.create({
         model,
@@ -407,9 +407,9 @@ export class LLMService {
         top_p: topP,
         stream: true,
       });
-      
+
       let fullResponse = '';
-      
+
       for await (const chunk of stream) {
         const content = chunk.choices[0]?.delta?.content || '';
         if (content) {
@@ -417,7 +417,7 @@ export class LLMService {
           callbacks.onToken?.(content);
         }
       }
-      
+
       callbacks.onComplete?.(fullResponse);
     } catch (error) {
       console.error('Error in vLLM streaming completion:', error);
@@ -439,20 +439,20 @@ export class LLMService {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
+
       const data = await response.json();
       const models = data.models?.map((model: any) => model.name) || [];
-      
+
       return { connected: true, models };
     } catch (error) {
       console.error('Error testing Ollama connection:', error);
-      return { 
-        connected: false, 
-        error: error instanceof Error ? error.message : String(error) 
+      return {
+        connected: false,
+        error: error instanceof Error ? error.message : String(error)
       };
     }
   }
-  
+
   /**
    * Generic method to generate completions based on the selected model
    */
@@ -469,7 +469,7 @@ export class LLMService {
         'nvidia-mixtral': 'mistralai/mixtral-8x7b-instruct-v0.1',
         'nvidia-nemotron': 'nvdev/nvidia/llama-3.1-nemotron-70b-instruct',
       };
-      
+
       const modelName = modelMap[providerId] || 'meta/llama-3.1-70b-instruct';
       return this.generateNvidiaCompletion(modelName, messages, options);
     } else if (providerId.startsWith('ollama-')) {
@@ -484,7 +484,7 @@ export class LLMService {
       throw new Error(`Unsupported provider: ${providerId}`);
     }
   }
-  
+
   /**
    * Generic method to generate streaming completions based on the selected model
    */
@@ -502,7 +502,7 @@ export class LLMService {
         'nvidia-mixtral': 'mistralai/mixtral-8x7b-instruct-v0.1',
         'nvidia-nemotron': 'nvdev/nvidia/llama-3.1-nemotron-70b-instruct',
       };
-      
+
       const modelName = modelMap[providerId] || 'meta/llama-3.1-70b-instruct';
       return this.generateNvidiaCompletionStream(modelName, messages, callbacks, options);
     } else if (providerId.startsWith('ollama-')) {
@@ -534,12 +534,12 @@ export class LLMService {
           // Last attempt failed, throw the error
           throw error;
         }
-        
+
         // Calculate delay with exponential backoff and jitter
         const delay = baseDelay * Math.pow(2, attempt) + Math.random() * 1000;
-        console.warn(`Attempt ${attempt + 1} failed, retrying in ${delay.toFixed(0)}ms:`, 
+        console.warn(`Attempt ${attempt + 1} failed, retrying in ${delay.toFixed(0)}ms:`,
           error instanceof Error ? error.message : String(error));
-        
+
         await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
@@ -556,14 +556,14 @@ export class LLMService {
     maxRetries: number = 3
   ): Promise<Array<{ result?: R; error?: string; index: number; attempts?: number }>> {
     const results: Array<{ result?: R; error?: string; index: number; attempts?: number }> = [];
-    
+
     // Process items in chunks to control concurrency
     for (let i = 0; i < items.length; i += concurrency) {
       const chunk = items.slice(i, i + concurrency);
       const chunkPromises = chunk.map(async (item, chunkIndex) => {
         const globalIndex = i + chunkIndex;
         let attempts = 0;
-        
+
         try {
           const result = await this.retryWithBackoff(
             async () => {
@@ -574,18 +574,18 @@ export class LLMService {
           );
           return { result, index: globalIndex, attempts };
         } catch (error) {
-          return { 
-            error: error instanceof Error ? error.message : String(error), 
+          return {
+            error: error instanceof Error ? error.message : String(error),
             index: globalIndex,
             attempts
           };
         }
       });
-      
+
       const chunkResults = await Promise.all(chunkPromises);
       results.push(...chunkResults);
     }
-    
+
     return results;
   }
 
@@ -598,13 +598,13 @@ export class LLMService {
     options: BatchOptions = {}
   ): Promise<BatchResult> {
     const { concurrency = 5, ...llmOptions } = options;
-    
+
     if (!this.ollamaClient) {
       throw new Error('Ollama client not configured.');
     }
 
     console.log(`Starting batch processing of ${messagesBatch.length} requests with concurrency ${concurrency}`);
-    
+
     const batchResults = await this.processBatch(
       messagesBatch,
       async (messages, index) => {
@@ -652,13 +652,13 @@ export class LLMService {
     options: BatchOptions = {}
   ): Promise<BatchResult> {
     const { concurrency = 3, ...llmOptions } = options; // Lower concurrency for external API
-    
+
     if (!this.nvidiaClient) {
       throw new Error('NVIDIA API client not configured.');
     }
 
     console.log(`Starting NVIDIA batch processing of ${messagesBatch.length} requests with concurrency ${concurrency}`);
-    
+
     const batchResults = await this.processBatch(
       messagesBatch,
       async (messages, index) => {
@@ -711,7 +711,7 @@ export class LLMService {
         'nvidia-mixtral': 'mistralai/mixtral-8x7b-instruct-v0.1',
         'nvidia-nemotron': 'nvdev/nvidia/llama-3.1-nemotron-70b-instruct',
       };
-      
+
       const modelName = modelMap[providerId] || 'meta/llama-3.1-70b-instruct';
       return this.generateNvidiaBatchCompletion(modelName, messagesBatch, options);
     } else if (providerId.startsWith('ollama-')) {

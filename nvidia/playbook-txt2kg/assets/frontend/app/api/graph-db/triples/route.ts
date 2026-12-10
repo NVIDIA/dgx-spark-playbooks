@@ -29,10 +29,10 @@ export async function GET(req: NextRequest) {
     // Get the database type from settings or request parameter
     const graphDbType = req.nextUrl.searchParams.get('type') as GraphDBType || getGraphDbType();
     console.log(`Using graph database type: ${graphDbType}`);
-    
+
     // Get the appropriate graph database service
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     // Initialize the service based on database type
     if (graphDbType === 'neo4j') {
       // Neo4j specific initialization
@@ -48,28 +48,28 @@ export async function GET(req: NextRequest) {
       const password = process.env.ARANGODB_PASSWORD;
       await (graphDbService as any).initialize(url, dbName, username, password);
     }
-    
+
     console.log(`Fetching all triples from ${graphDbType}...`);
-    
+
     // Get all triples from the graph database
     // We'll use the graphDbService to get the graph data and then extract the triples
     const graphData = await graphDbService.getGraphData();
-    
+
     // Extract triples from the graph data
     const triples: Triple[] = [];
-    
+
     // Map of node IDs to names
     const nodeMap = new Map();
     for (const node of graphData.nodes) {
       nodeMap.set(node.id, node.name);
     }
-    
+
     // Convert relationships to triples
     for (const rel of graphData.relationships) {
       const subject = nodeMap.get(rel.source);
       const object = nodeMap.get(rel.target);
       const predicate = rel.type;
-      
+
       if (subject && predicate && object) {
         triples.push({
           subject,
@@ -78,12 +78,12 @@ export async function GET(req: NextRequest) {
         });
       }
     }
-    
+
     // Deduplicate triples
     const uniqueTriples = deduplicateTriples(triples);
-    
+
     console.log(`Successfully fetched ${uniqueTriples.length} unique triples from ${graphDbType}`);
-    
+
     // Return the triples
     return NextResponse.json({
       success: true,
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
       count: uniqueTriples.length,
       databaseType: graphDbType
     });
-    
+
   } catch (error) {
     console.error(`Error fetching triples from graph database:`, error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -110,12 +110,12 @@ function deduplicateTriples(triples: Triple[]): Triple[] {
   return triples.filter(triple => {
     // Create a string key for this triple
     const key = `${triple.subject.toLowerCase()}|${triple.predicate.toLowerCase()}|${triple.object.toLowerCase()}`;
-    
+
     // Check if we've seen this triple before
     if (seen.has(key)) {
       return false;
     }
-    
+
     // Mark this triple as seen
     seen.add(key);
     return true;
@@ -139,12 +139,12 @@ export async function POST(req: NextRequest) {
     // Get the database type from settings or request parameter
     const graphDbType = req.nextUrl.searchParams.get('type') as GraphDBType || getGraphDbType();
     console.log(`Using graph database type: ${graphDbType}`);
-    
+
     console.log(`Storing ${triples.length} triples in ${graphDbType} from document "${documentName || 'unnamed'}"`);
 
     // Get the appropriate graph database service
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     // Initialize the service based on database type
     if (graphDbType === 'neo4j') {
       // Neo4j specific initialization
@@ -203,4 +203,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

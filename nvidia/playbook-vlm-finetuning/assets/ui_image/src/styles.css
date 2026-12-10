@@ -122,7 +122,7 @@ button[kind="secondary"] {
 }
 
 /* Larger inference button */
-.inference-button button, 
+.inference-button button,
 .inference-button .stButton > button {
     padding: 20px !important;
     height: 200px !important;

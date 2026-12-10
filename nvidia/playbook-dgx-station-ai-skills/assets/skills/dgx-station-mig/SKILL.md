@@ -9,6 +9,8 @@ Treat inspection and planning as read-only. Treat every apply as disruptive.
 
 ## Workflow
 
+On native Windows, `scripts/dgx-assist` is a POSIX shell launcher and does not run from PowerShell or Command Prompt. Wherever this skill shows `scripts/dgx-assist <arguments>`, run `python .dgx-station/bin/dgx-assist <arguments>` from the project root instead.
+
 1. Run `scripts/dgx-assist system inspect --json`.
 2. Search the playbooks for the user's MIG concern and cite relevant results.
 3. Read `compatibility.capabilities.mig_inspection`. If it is false, stop and explain that the detected release has no MIG inspection profile.

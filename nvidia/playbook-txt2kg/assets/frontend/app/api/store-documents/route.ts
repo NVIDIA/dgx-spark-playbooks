@@ -34,15 +34,15 @@ export async function POST(req: NextRequest) {
     // Validate that all documents are strings
     const isValid = documents.every(doc => typeof doc === 'string' && doc.trim().length > 0);
     if (!isValid) {
-      return NextResponse.json({ 
-        error: 'All documents must be non-empty strings' 
+      return NextResponse.json({
+        error: 'All documents must be non-empty strings'
       }, { status: 400 });
     }
 
     // Initialize the RAG service
     const ragService = RAGService;
     await ragService.initialize();
-    
+
     console.log(`Storing ${documents.length} documents in RAG system`);
 
     // Store the documents
@@ -62,4 +62,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

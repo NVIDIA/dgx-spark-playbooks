@@ -17,4 +17,3 @@ conflicts, and readiness.
 Report action, actor mode, timestamps, input digests, redacted argv,
 environment variable names, owned resource IDs, result, model identity, and
 smoke verification. A receipt never authorizes a different future action.
-

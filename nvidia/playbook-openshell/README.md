@@ -19,9 +19,9 @@ AI coding and agent tools run locally with access to your files, credentials, an
 
 **NVIDIA OpenShell** solves this problem. It is an open-source sandbox runtime that wraps an agent in kernel-level isolation with declarative YAML policies. OpenShell controls what the agent can read on disk, which network endpoints it can reach, and what privileges it has—without disabling the capabilities that make the agent useful.
 
-This playbook uses [Pi](https://pi.dev), a terminal coding agent, as its reference agent, backed by a model served locally with vLLM on your own hardware. You get the full power of a local AI agent with local model serving, while enforcing explicit controls over filesystem access, network egress, and credential handling.
+This playbook uses [Pi](https://pi.dev), an open-source agent harness, as its reference, backed by a model served locally with vLLM on your own hardware. You get the full power of a local AI agent with local model serving, while enforcing explicit controls over filesystem access, network egress, and credential handling.
 
-Get started with additional reference examples using [NVIDIA NemoClaw](https://github.com/NVIDIA/NemoClaw), including express installers for DGX Spark and DGX Station.
+Get started with additional reference examples using [NVIDIA NemoClaw](https://github.com/NVIDIA/NemoClaw), an open source reference stack for running supported agents more safely inside NVIDIA OpenShell sandboxes, including express installers for DGX Spark and DGX Station.
 
 ### Notice & Disclaimers
 
@@ -110,13 +110,12 @@ Use the matrix below to confirm your hardware platform, OS, memory, and whether 
 - Linux (DGX OS / Ubuntu 24.04 or compatible)
 - Docker Desktop or Docker Engine running: `docker info`
 - Python 3.12 or later: `python3 --version`
-- NVIDIA Container Toolkit configured for Docker
 - Network access to download packages from PyPI / GitHub, container images, and model weights from Hugging Face
 - A Hugging Face token when the chosen model requires authentication
 
 ## Time & risk
 
-- **Estimated time:** 30 MIN (plus model download time, which depends on model size and network speed)
+- **Estimated time:** 30 minutes (plus model download time, which depends on model size and network speed)
 - **Risk level:** Medium
   - OpenShell sandboxes enforce kernel-level isolation, significantly reducing the risk compared to running an agent directly on the host.
   - The sandbox default policy denies all outbound traffic not explicitly allowed. Misconfigured policies may block legitimate agent traffic; use `openshell logs` to diagnose.
@@ -171,7 +170,7 @@ sudo systemctl restart docker
 Verify GPU access inside a container:
 
 ```bash
-docker run --rm --runtime=nvidia --gpus all ubuntu nvidia-smi
+docker run --rm --runtime=nvidia --gpus all ubuntu:24.04 nvidia-smi
 ```
 
 ## Step 3. Install the OpenShell CLI
@@ -428,7 +427,7 @@ Confirm Pi's traffic to `host.openshell.internal:8000` is allowed and that unrel
 > [!TIP]
 > Press `f` to follow live output, `s` to filter by source, and `q` to quit.
 
-## Step 11 (Optional). Update the local-vllm policy
+## Step 11. Update the local-vllm policy (optional)
 
 Grant Pi access to an additional destination — for example `raw.githubusercontent.com:443`, so Pi can fetch the OpenShell README directly from GitHub. This edits the `local-vllm` profile from Step 6, so the change applies everywhere that profile is attached, including the sandbox already running from Step 8.
 
@@ -591,6 +590,7 @@ docker rm -f vllm-server 2>/dev/null || true
 
 > [!NOTE]
 > Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. With many applications still updating to take advantage of UMA, you may encounter memory issues even when within capacity. If that happens, manually flush the buffer cache with:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

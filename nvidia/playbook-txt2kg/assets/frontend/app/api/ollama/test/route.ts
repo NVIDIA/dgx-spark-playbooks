@@ -24,9 +24,9 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function GET(req: NextRequest) {
   try {
     const sampleText = `
-    Apple Inc. is a multinational technology company headquartered in Cupertino, California. 
-    The company was founded by Steve Jobs, Steve Wozniak, and Ronald Wayne in 1976. 
-    Apple designs and develops consumer electronics, computer software, and online services. 
+    Apple Inc. is a multinational technology company headquartered in Cupertino, California.
+    The company was founded by Steve Jobs, Steve Wozniak, and Ronald Wayne in 1976.
+    Apple designs and develops consumer electronics, computer software, and online services.
     Tim Cook is the current CEO of Apple Inc.
     `;
 
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error('Error in Ollama test:', error);
     return NextResponse.json(
-      { 
+      {
         success: false,
         error: 'Test failed with exception',
         details: error instanceof Error ? error.message : String(error)

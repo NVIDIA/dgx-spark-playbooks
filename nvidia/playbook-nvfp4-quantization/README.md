@@ -195,6 +195,7 @@ docker run --rm -it --gpus all --ipc=host --ulimit memlock=-1 --ulimit stack=671
 ```
 
 > [!NOTE]
+>
 > - Model Optimizer `0.41.0` has the quantization script under `examples/llm_ptq/`. The `examples/hf_ptq/` path used in the DGX Station command exists only from `0.47.0`.
 > - Model Optimizer `0.41.0` keeps the container's PyTorch and Transformers versions. Newer releases, such as `0.47.0`, replace them during `pip install`, and the container's TensorRT-LLM then fails to load after export.
 > - `--calib_dataset cnn_dailymail` avoids needing access to the gated `nvidia/Nemotron-Post-Training-Dataset-v2` calibration dataset. If your `HF_TOKEN` has access to that dataset, you can remove this flag to use the default.
@@ -232,6 +233,7 @@ export MODEL_PATH="./output_models/saved_models_DeepSeek-R1-Distill-Llama-8B_nvf
 ```
 
 > [!NOTE]
+>
 > - You can safely ignore `No module named 'mpi4py'` during quantization when it appears; it does not block NVFP4 export.
 > - `pynvml.NVMLError_NotSupported: Not Supported` can appear in some environments and does not affect results.
 > - If the model is too large for available GPU memory, try a smaller model.
@@ -404,6 +406,7 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

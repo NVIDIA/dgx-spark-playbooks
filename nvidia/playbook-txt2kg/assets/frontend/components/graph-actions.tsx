@@ -35,12 +35,12 @@ export function GraphActions() {
       const newDocumentIds = documents
         .filter(doc => doc.status === "New")
         .map(doc => doc.id);
-        
+
       if (newDocumentIds.length === 0) {
         console.log("No new documents to process");
         return;
       }
-      
+
       await processDocuments(newDocumentIds, {
         useLangChain: false,
         useGraphTransformer: false,
@@ -94,7 +94,7 @@ export function GraphActions() {
             <p>{getProcessTooltip()}</p>
           </TooltipContent>
         </Tooltip>
-        
+
         <Tooltip>
           <TooltipTrigger asChild>
             <button
@@ -114,4 +114,3 @@ export function GraphActions() {
     </TooltipProvider>
   )
 }
-

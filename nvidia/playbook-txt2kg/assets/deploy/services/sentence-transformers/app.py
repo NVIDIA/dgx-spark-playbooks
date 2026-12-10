@@ -50,20 +50,20 @@ def embed():
         data = request.json
         if not data:
             return jsonify({"error": "No JSON data provided"}), 400
-            
+
         texts = data.get("texts", [])
         if not texts:
             return jsonify({"error": "No texts provided"}), 400
-            
+
         # Process in batches if needed
         batch_size = data.get("batch_size", 32)
-        
+
         start_time = time.time()
         embeddings = model.encode(texts, batch_size=batch_size).tolist()
         processing_time = time.time() - start_time
-        
+
         logger.info(f"Processed {len(texts)} texts in {processing_time:.2f} seconds")
-        
+
         return jsonify({
             "embeddings": embeddings,
             "model": model_name,
@@ -80,26 +80,26 @@ def embeddings():
         data = request.json
         if not data:
             return jsonify({"error": "No JSON data provided"}), 400
-            
+
         texts = data.get("input", [])
         if not texts:
             return jsonify({"error": "No input texts provided"}), 400
-            
+
         batch_size = data.get("batch_size", 32)
-        
+
         start_time = time.time()
         embeddings = model.encode(texts, batch_size=batch_size).tolist()
         processing_time = time.time() - start_time
-        
+
         # Format response for compatibility with the EmbeddingsService
         response_data = {
             "data": [{"embedding": embedding} for embedding in embeddings],
             "model": model_name,
             "processing_time": processing_time
         }
-        
+
         logger.info(f"Processed {len(texts)} texts in {processing_time:.2f} seconds for /embeddings endpoint")
-        
+
         return jsonify(response_data)
     except Exception as e:
         logger.error(f"Error generating embeddings: {e}")

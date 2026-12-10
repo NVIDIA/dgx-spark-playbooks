@@ -80,7 +80,7 @@ export function KnowledgeGraphViewer() {
     };
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
-    
+
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
@@ -109,7 +109,7 @@ export function KnowledgeGraphViewer() {
       try {
         setLoadingStoredTriples(true)
         const response = await fetch('/api/graph-db/triples')
-        
+
         if (response.ok) {
           const data = await response.json()
           setStoredTriples(data.triples || [])
@@ -133,11 +133,11 @@ export function KnowledgeGraphViewer() {
   useEffect(() => {
     try {
       setLoading(true)
-      
+
       const allNodes: Node[] = []
       const allEdges: Edge[] = []
       const nodeMap = new Map<string, Node>()
-      
+
       // Helper function to process triples and add to graph
       const processTriples = (triples: Triple[], source: "document" | "stored") => {
         triples.forEach(triple => {
@@ -151,7 +151,7 @@ export function KnowledgeGraphViewer() {
             nodeMap.set(triple.subject, subjectNode)
             allNodes.push(subjectNode)
           }
-          
+
           // Add object node if doesn't exist
           if (!nodeMap.has(triple.object)) {
             const objectNode: Node = {
@@ -162,7 +162,7 @@ export function KnowledgeGraphViewer() {
             nodeMap.set(triple.object, objectNode)
             allNodes.push(objectNode)
           }
-          
+
           // Add edge
           const edgeId = `${source}-${triple.subject}-${triple.predicate}-${triple.object}`
           allEdges.push({
@@ -173,7 +173,7 @@ export function KnowledgeGraphViewer() {
           })
         })
       }
-      
+
       // Process all documents with triples
       documents
         .filter(doc => doc.status === "Processed" && doc.triples && doc.triples.length > 0)
@@ -181,12 +181,12 @@ export function KnowledgeGraphViewer() {
           if (!doc.triples) return
           processTriples(doc.triples, "document")
         })
-      
+
       // Process stored triples if enabled
       if (includeStoredTriples && storedTriples.length > 0) {
         processTriples(storedTriples, "stored")
       }
-      
+
       setGraphData({ nodes: allNodes, edges: allEdges })
       setError(null)
     } catch (err) {
@@ -214,18 +214,18 @@ export function KnowledgeGraphViewer() {
       setHighlightedNodes([])
       return
     }
-    
+
     const lowerSearchTerm = searchTerm.toLowerCase()
-    const matches = graphData.nodes.filter(node => 
+    const matches = graphData.nodes.filter(node =>
       node.label.toLowerCase().includes(lowerSearchTerm)
     ).map(node => node.id)
-    
+
     setHighlightedNodes(matches)
   }
 
   const toggleFullscreen = () => {
     if (!graphContainerRef.current) return;
-    
+
     if (!document.fullscreenElement) {
       // Enter fullscreen
       graphContainerRef.current.requestFullscreen().catch(err => {
@@ -245,7 +245,7 @@ export function KnowledgeGraphViewer() {
       // Navigate to 3D view using stored triples from database
       // This avoids large request headers by using the database instead of localStorage/URL
       console.log('Switching to 3D view using stored triples from database');
-      
+
       // Check if we have stored triples available
       if (includeStoredTriples && storedTriples.length > 0) {
         // Use stored triples from database - no need to pass data through browser
@@ -253,13 +253,13 @@ export function KnowledgeGraphViewer() {
       } else {
         // Fallback: use current document triples, but try to store them in DB first
         const currentTriples = getTriples();
-        
+
         if (currentTriples.length > 0) {
           // Try to store current triples in database first, then use stored source
           fetch('/api/graph-db/triples', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
+            body: JSON.stringify({
               triples: currentTriples,
               documentName: 'Current Graph View'
             })
@@ -319,13 +319,13 @@ export function KnowledgeGraphViewer() {
         graphData.nodes.forEach(node => {
           nodesCSV += `"${node.id}","${node.label}","${node.group || ''}"\n`
         })
-        
+
         // Create edges CSV
         let edgesCSV = "id,source,target,label\n"
         graphData.edges.forEach(edge => {
           edgesCSV += `"${edge.id}","${edge.source}","${edge.target}","${edge.label}"\n`
         })
-        
+
         // Download nodes CSV
         const nodesBlob = new Blob([nodesCSV], { type: 'text/csv' })
         const nodesUrl = URL.createObjectURL(nodesBlob)
@@ -333,7 +333,7 @@ export function KnowledgeGraphViewer() {
         nodesLink.href = nodesUrl
         nodesLink.download = 'knowledge-graph-nodes.csv'
         nodesLink.click()
-        
+
         // Download edges CSV
         const edgesBlob = new Blob([edgesCSV], { type: 'text/csv' })
         const edgesUrl = URL.createObjectURL(edgesBlob)
@@ -407,10 +407,10 @@ export function KnowledgeGraphViewer() {
         nodeCount={graphData.nodes.length}
         edgeCount={graphData.edges.length}
       />
-      
+
       <div className="space-y-6">
-          
-          <div 
+
+          <div
             ref={graphContainerRef}
             className={`overflow-hidden border border-border rounded-lg transition-all ${isFullscreen ? 'fixed inset-0 z-50 bg-background' : 'relative'}`}
             style={{ height: isFullscreen ? '100vh' : '500px' }}
@@ -431,7 +431,7 @@ export function KnowledgeGraphViewer() {
                 </div>
               </div>
             ) : use3D ? (
-              <GraphVisualization 
+              <GraphVisualization
                 triples={getTriples()}
                 fullscreen={isFullscreen}
                 highlightedNodes={highlightedNodes}
@@ -439,8 +439,8 @@ export function KnowledgeGraphViewer() {
                 initialMode='3d'
               />
             ) : (
-              <FallbackGraph 
-                triples={getTriples()} 
+              <FallbackGraph
+                triples={getTriples()}
                 fullscreen={isFullscreen}
               />
             )}
@@ -448,4 +448,4 @@ export function KnowledgeGraphViewer() {
       </div>
     </div>
   )
-} 
+}

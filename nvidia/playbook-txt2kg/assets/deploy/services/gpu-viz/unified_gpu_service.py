@@ -60,7 +60,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 class ProcessingMode(str, Enum):
-    LOCAL_GPU = "local_gpu" 
+    LOCAL_GPU = "local_gpu"
     LOCAL_CPU = "local_cpu"
 
 class GraphPattern(str, Enum):
@@ -88,7 +88,7 @@ class GraphGenerationRequest(BaseModel):
 class UnifiedVisualizationRequest(BaseModel):
     graph_data: GraphData
     processing_mode: ProcessingMode = ProcessingMode.LOCAL_GPU
-    
+
     # Local GPU options
     layout_algorithm: Optional[str] = "force_atlas2"
     clustering_algorithm: Optional[str] = "leiden"
@@ -104,16 +104,16 @@ class GraphGenerationStatus(BaseModel):
 
 class LocalGPUProcessor:
     """GPU-accelerated graph processing using cuGraph"""
-    
+
     def __init__(self):
         self.use_gpu = HAS_RAPIDS
         logger.info(f"Local GPU Processor initialized (GPU: {self.use_gpu})")
-    
+
     def create_cugraph_from_data(self, nodes: List[Dict], edges: List[Dict]) -> Tuple['cugraph.Graph', 'cudf.DataFrame']:
         """Create cuGraph from node/edge data"""
         if not self.use_gpu:
             raise RuntimeError("GPU libraries not available")
-            
+
         # Create edge dataframe
         edge_data = []
         for edge in edges:
@@ -122,16 +122,16 @@ class LocalGPUProcessor:
                 'dst': edge['target'],
                 'weight': edge.get('weight', 1.0)
             })
-        
+
         # Convert to cuDF
         edges_df = cudf.DataFrame(edge_data)
-        
+
         # Create cuGraph
         G = cugraph.Graph()
         G.from_cudf_edgelist(edges_df, source='src', destination='dst', edge_attr='weight')
-        
+
         return G, edges_df
-    
+
     def compute_gpu_layout(self, G, algorithm: str = "force_atlas2") -> Dict[str, Tuple[float, float]]:
         """Compute GPU-accelerated graph layout"""
         try:
@@ -141,20 +141,20 @@ class LocalGPUProcessor:
                 layout_df = cugraph.spectral_layout(G, dim=2)
             else:  # spectral
                 layout_df = cugraph.spectral_layout(G, dim=2)
-            
+
             # Convert to dictionary
             positions = {}
             for _, row in layout_df.iterrows():
                 node_id = str(row['vertex'])
                 positions[node_id] = (float(row['x']), float(row['y']))
-            
+
             logger.info(f"Computed {algorithm} layout for {len(positions)} nodes on GPU")
             return positions
-            
+
         except Exception as e:
             logger.error(f"GPU layout computation failed: {e}")
             return {}
-    
+
     def compute_gpu_clustering(self, G, algorithm: str = "leiden") -> Dict[str, int]:
         """Compute GPU-accelerated community detection"""
         try:
@@ -165,24 +165,24 @@ class LocalGPUProcessor:
             else:  # spectral clustering
                 clusters_df = cugraph.spectral_clustering(G, n_clusters=10)
                 modularity = 0.0
-            
+
             # Convert to dictionary
             clusters = {}
             for _, row in clusters_df.iterrows():
                 node_id = str(row['vertex'])
                 clusters[node_id] = int(row['partition'])
-            
+
             logger.info(f"Computed {algorithm} clustering on GPU (modularity: {modularity:.3f})")
             return clusters
-            
+
         except Exception as e:
             logger.error(f"GPU clustering failed: {e}")
             return {}
-    
+
     def compute_gpu_centrality(self, G) -> Dict[str, Dict[str, float]]:
         """Compute GPU-accelerated centrality measures"""
         centrality_data = {}
-        
+
         try:
             # PageRank
             pagerank_df = cugraph.pagerank(G)
@@ -190,7 +190,7 @@ class LocalGPUProcessor:
             for _, row in pagerank_df.iterrows():
                 pagerank[str(row['vertex'])] = float(row['pagerank'])
             centrality_data['pagerank'] = pagerank
-            
+
             # Betweenness centrality (for smaller graphs)
             if G.number_of_vertices() < 5000:
                 betweenness_df = cugraph.betweenness_centrality(G)
@@ -198,38 +198,38 @@ class LocalGPUProcessor:
                 for _, row in betweenness_df.iterrows():
                     betweenness[str(row['vertex'])] = float(row['betweenness_centrality'])
                 centrality_data['betweenness'] = betweenness
-            
+
             logger.info(f"Computed centrality measures on GPU")
             return centrality_data
-            
+
         except Exception as e:
             logger.error(f"GPU centrality computation failed: {e}")
             return {}
 
 class UnifiedGPUService:
     """Unified service offering local GPU processing with CPU fallback"""
-    
+
     def __init__(self):
         self.local_gpu_processor = LocalGPUProcessor()
         self.generation_tasks = {}
         self.executor = ThreadPoolExecutor(max_workers=4)
         self.active_connections: List[WebSocket] = []
-        
+
     async def process_graph(self, request: UnifiedVisualizationRequest) -> Dict[str, Any]:
         """Process graph with selected processing mode"""
 
         if request.processing_mode == ProcessingMode.LOCAL_GPU:
             return await self._process_with_local_gpu(request)
-            
+
         else:  # LOCAL_CPU
             return await self._process_with_local_cpu(request)
-    
+
     async def _process_with_local_gpu(self, request: UnifiedVisualizationRequest) -> Dict[str, Any]:
         """Process graph with local GPU acceleration"""
         try:
             nodes = request.graph_data.nodes
             edges = request.graph_data.links
-            
+
             result = {
                 "processed_nodes": nodes.copy(),
                 "processed_edges": edges.copy(),
@@ -241,13 +241,13 @@ class UnifiedGPUService:
                 "stats": {},
                 "timestamp": datetime.now().isoformat()
             }
-            
+
             if self.local_gpu_processor.use_gpu:
                 logger.info("=== LOCAL GPU PROCESSING START ===")
-                
+
                 # Create cuGraph
                 G, edges_df = self.local_gpu_processor.create_cugraph_from_data(nodes, edges)
-                
+
                 # Compute layout on GPU
                 positions = self.local_gpu_processor.compute_gpu_layout(G, request.layout_algorithm)
                 if positions:
@@ -257,7 +257,7 @@ class UnifiedGPUService:
                         node_id = str(node["id"])
                         if node_id in positions:
                             node["x"], node["y"] = positions[node_id]
-                
+
                 # Compute clustering on GPU
                 clusters = self.local_gpu_processor.compute_gpu_clustering(G, request.clustering_algorithm)
                 if clusters:
@@ -267,7 +267,7 @@ class UnifiedGPUService:
                         node_id = str(node["id"])
                         if node_id in clusters:
                             node["cluster"] = clusters[node_id]
-                
+
                 # Compute centrality on GPU
                 if request.compute_centrality:
                     centrality = self.local_gpu_processor.compute_gpu_centrality(G)
@@ -278,7 +278,7 @@ class UnifiedGPUService:
                         for metric, values in centrality.items():
                             if node_id in values:
                                 node[metric] = values[node_id]
-                
+
                 result["gpu_processed"] = True
                 result["stats"] = {
                     "node_count": len(nodes),
@@ -288,21 +288,21 @@ class UnifiedGPUService:
                     "clusters_computed": len(clusters) > 0,
                     "centrality_computed": len(centrality) > 0
                 }
-                
+
                 logger.info("=== LOCAL GPU PROCESSING COMPLETE ===")
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Local GPU processing failed: {e}")
             raise HTTPException(status_code=500, detail=str(e))
-    
+
     async def _process_with_local_cpu(self, request: UnifiedVisualizationRequest) -> Dict[str, Any]:
         """Process graph with local CPU (NetworkX fallback)"""
         # Simple CPU fallback using NetworkX
         nodes = request.graph_data.nodes
         edges = request.graph_data.links
-        
+
         return {
             "processed_nodes": nodes,
             "processed_edges": edges,
@@ -315,7 +315,7 @@ class UnifiedGPUService:
             },
             "timestamp": datetime.now().isoformat()
         }
-    
+
     async def broadcast_update(self, data: Dict[str, Any]):
         """Broadcast updates to all connected WebSocket clients"""
         if self.active_connections:
@@ -334,13 +334,13 @@ service = UnifiedGPUService()
 async def visualize_graph(request: UnifiedVisualizationRequest):
     """Process graph with unified service (supports all processing modes)"""
     result = await service.process_graph(request)
-    
+
     # Broadcast to connected WebSocket clients
     await service.broadcast_update({
         "type": "graph_processed",
         "data": result
     })
-    
+
     return result
 
 @app.post("/api/generate")
@@ -348,7 +348,7 @@ async def generate_graph(request: GraphGenerationRequest):
     """Start graph generation as background task"""
     if request.num_nodes > 1000000:
         raise HTTPException(status_code=400, detail="Maximum 1 million nodes allowed")
-        
+
     # Use existing graph generation logic
     task_id = f"gen_{int(time.time() * 1000)}"
     # Implementation would go here...
@@ -380,7 +380,7 @@ async def websocket_endpoint(websocket: WebSocket):
     """WebSocket endpoint for real-time updates"""
     await websocket.accept()
     service.active_connections.append(websocket)
-    
+
     try:
         while True:
             await websocket.receive_text()
@@ -455,22 +455,22 @@ async def get_visualization_page():
             <div id="status">Ready - Select processing mode and load graph</div>
         </div>
         <div id="graph"></div>
-        
+
         <script>
             let currentGraph = null;
             let simulation = null;
-            
+
             async function loadSampleGraph() {
                 const mode = document.getElementById('processingMode').value;
                 document.getElementById("status").innerHTML = `Loading sample graph...`;
-                
+
                 try {
                     // Get sample graph data
                     const graphResponse = await fetch('/api/sample-graph');
                     const graphData = await graphResponse.json();
-                    
+
                     document.getElementById("status").innerHTML = `Processing with ${mode}...`;
-                    
+
                     // Process the graph with selected mode
                     const processResponse = await fetch('/api/visualize', {
                         method: 'POST',
@@ -485,13 +485,13 @@ async def get_visualization_page():
                             compute_centrality: true
                         })
                     });
-                    
+
                     const result = await processResponse.json();
-                    
+
                     if (result.processed_nodes && result.processed_edges) {
-                        document.getElementById("status").innerHTML = 
+                        document.getElementById("status").innerHTML =
                             `✅ Processed ${result.processed_nodes.length} nodes, ${result.processed_edges.length} edges (GPU: ${result.gpu_processed})`;
-                        
+
                         // Visualize with D3.js
                         visualizeGraph({
                             nodes: result.processed_nodes,
@@ -500,31 +500,31 @@ async def get_visualization_page():
                     } else {
                         document.getElementById("status").innerHTML = `❌ Error: ${result.detail || 'Unknown error'}`;
                     }
-                    
+
                 } catch (error) {
                     document.getElementById("status").innerHTML = `❌ Error: ${error.message}`;
                     console.error('Error:', error);
                 }
             }
-            
+
             function visualizeGraph(graph) {
                 // Clear previous visualization
                 d3.select("#graph").selectAll("*").remove();
-                
+
                 const width = window.innerWidth;
                 const height = window.innerHeight;
-                
+
                 const svg = d3.select("#graph")
                     .append("svg")
                     .attr("width", width)
                     .attr("height", height);
-                
+
                 // Create force simulation
                 simulation = d3.forceSimulation(graph.nodes)
                     .force("link", d3.forceLink(graph.links).id(d => d.id).distance(100))
                     .force("charge", d3.forceManyBody().strength(-300))
                     .force("center", d3.forceCenter(width / 2, height / 2));
-                
+
                 // Create links
                 const link = svg.append("g")
                     .selectAll("line")
@@ -532,7 +532,7 @@ async def get_visualization_page():
                     .enter().append("line")
                     .attr("class", "link")
                     .attr("stroke-width", 2);
-                
+
                 // Create nodes
                 const node = svg.append("g")
                     .selectAll("circle")
@@ -540,15 +540,15 @@ async def get_visualization_page():
                     .enter().append("circle")
                     .attr("class", "node")
                     .attr("r", 8)
-                    .attr("fill", d => d.group === 'core' ? '#ff6b6b' : 
-                                    d.group === 'input' ? '#4ecdc4' : 
-                                    d.group === 'output' ? '#45b7d1' : 
+                    .attr("fill", d => d.group === 'core' ? '#ff6b6b' :
+                                    d.group === 'input' ? '#4ecdc4' :
+                                    d.group === 'output' ? '#45b7d1' :
                                     d.group === 'compute' ? '#f9ca24' : '#6c5ce7')
                     .call(d3.drag()
                         .on("start", dragstarted)
                         .on("drag", dragged)
                         .on("end", dragended));
-                
+
                 // Add labels
                 const label = svg.append("g")
                     .selectAll("text")
@@ -559,7 +559,7 @@ async def get_visualization_page():
                     .attr("fill", "white")
                     .attr("text-anchor", "middle")
                     .attr("dy", ".35em");
-                
+
                 // Update positions on tick
                 simulation.on("tick", () => {
                     link
@@ -567,28 +567,28 @@ async def get_visualization_page():
                         .attr("y1", d => d.source.y)
                         .attr("x2", d => d.target.x)
                         .attr("y2", d => d.target.y);
-                    
+
                     node
                         .attr("cx", d => d.x)
                         .attr("cy", d => d.y);
-                    
+
                     label
                         .attr("x", d => d.x)
                         .attr("y", d => d.y + 20);
                 });
             }
-            
+
             function dragstarted(event, d) {
                 if (!event.active) simulation.alphaTarget(0.3).restart();
                 d.fx = d.x;
                 d.fy = d.y;
             }
-            
+
             function dragged(event, d) {
                 d.fx = event.x;
                 d.fy = event.y;
             }
-            
+
             function dragended(event, d) {
                 if (!event.active) simulation.alphaTarget(0);
                 d.fx = null;
@@ -603,11 +603,11 @@ def startup_diagnostics():
     """Run startup diagnostics and display system info"""
     print("🚀 Starting Unified GPU-accelerated graph visualization service...")
     print("Container: NVIDIA PyG with cuGraph/RAPIDS support")
-    
+
     # Check GPU availability
     try:
         import subprocess
-        result = subprocess.run(['nvidia-smi', '--query-gpu=gpu_name,memory.total,memory.used', '--format=csv,noheader,nounits'], 
+        result = subprocess.run(['nvidia-smi', '--query-gpu=gpu_name,memory.total,memory.used', '--format=csv,noheader,nounits'],
                               capture_output=True, text=True, timeout=5)
         if result.returncode == 0:
             print("✓ GPU detected:")
@@ -618,19 +618,19 @@ def startup_diagnostics():
             print("⚠ No GPU detected, will use CPU fallback")
     except (subprocess.TimeoutExpired, FileNotFoundError, Exception):
         print("⚠ No GPU detected, will use CPU fallback")
-    
+
     # Check RAPIDS availability
     if HAS_RAPIDS:
         print("✓ RAPIDS cuGraph/cuDF/cuML available")
     else:
         print("⚠ RAPIDS not available")
-    
+
     # Check PyTorch Geometric
     if HAS_TORCH_GEOMETRIC:
         print("✓ PyTorch Geometric available")
     else:
         print("⚠ PyTorch Geometric not available")
-    
+
     print("")
     print("🎯 Available Processing Modes:")
     print("  🚀 Local GPU (cuGraph) - Full local GPU processing")
@@ -646,4 +646,4 @@ def startup_diagnostics():
 
 if __name__ == "__main__":
     startup_diagnostics()
-    uvicorn.run(app, host="0.0.0.0", port=8080) 
+    uvicorn.run(app, host="0.0.0.0", port=8080)

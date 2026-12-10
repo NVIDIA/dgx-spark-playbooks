@@ -26,7 +26,7 @@ const generateUUID = (): string => {
       console.warn('crypto.randomUUID failed, using fallback:', error);
     }
   }
-  
+
   // Fallback UUID generation
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
     const r = Math.random() * 16 | 0;
@@ -138,8 +138,8 @@ export async function GET(request: NextRequest) {
     if (!graphData) {
       console.log(`Graph data not found for ID: ${graphId}. Informing client to use localStorage.`)
       // Instead of a redirect, return a special response that tells the client to use localStorage
-      return NextResponse.json({ 
-        redirect: true, 
+      return NextResponse.json({
+        redirect: true,
         useLocalStorage: true,
         error: "Graph data not found or has expired"
       }, { status: 404 })
@@ -152,4 +152,3 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Failed to retrieve graph data" }, { status: 500 })
   }
 }
-

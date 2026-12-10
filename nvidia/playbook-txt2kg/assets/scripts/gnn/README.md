@@ -48,6 +48,7 @@ python scripts/preprocess_data.py --use_arango
 ```
 
 The script will connect to ArangoDB using the default settings from docker-compose.yml:
+
 - URL: http://localhost:8529
 - Database: txt2kg
 - No auth (username and password are empty)
@@ -100,11 +101,13 @@ The script expects ArangoDB to have:
 ## How It Works
 
 ### Data Preprocessing (`preprocess_data.py`)
+
 1. Connects to ArangoDB and queries all triples in the format "subject predicate object" (or generates them with TXT2KG)
 2. Creates a knowledge graph from these triples
 3. Prepares the dataset with training, validation, and test splits
 
 ### Model Training & Testing (`train_test_gnn.py`)
+
 1. Loads the preprocessed dataset
 2. Initializes a GNN model (GAT architecture) and an LLM for generation
 3. Trains the model on the training set, validating on the validation set
@@ -115,4 +118,4 @@ The script expects ArangoDB to have:
 - The script assumes that your ArangoDB instance contains data in the format described above
 - You need to have both question-answer pairs and corpus documents available
 - Make sure your ArangoDB contains knowledge graph triples relevant to your corpus
-- Large LLM models require significant GPU memory for training 
+- Large LLM models require significant GPU memory for training

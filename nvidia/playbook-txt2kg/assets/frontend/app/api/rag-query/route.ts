@@ -35,12 +35,12 @@ export async function POST(req: NextRequest) {
     // Initialize the RAG service
     const ragService = RAGService;
     await ragService.initialize();
-    
+
     console.log(`Processing Pure RAG query: "${query}" with topK=${topK}`);
 
     // Retrieve documents and generate answer
     const result = await ragService.retrievalQA(query, topK);
-    
+
     // Check if this is a fallback response
     const isGeneralKnowledgeFallback = result.answer.startsWith('[Note: No specific information was found');
 
@@ -61,4 +61,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}
