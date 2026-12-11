@@ -290,13 +290,17 @@ ssh-copy-id -i ~/.ssh/id_ed25519.pub <username>@<IP for Node 2>
 
 ## Step 5. Verify multi-node communication
 
-Test basic multi-node functionality:
+From each node, connect to the other node using the interconnect address and remote username from Step 4. Accept the peer's verified SSH host key during setup before running this check.
 
 ```bash
-## Test hostname resolution across nodes
-ssh <IP for Node 1> hostname
-ssh <IP for Node 2> hostname
+# Run on node 1:
+ssh -o BatchMode=yes <username>@<IP for Node 2> hostname
+
+# Run on node 2:
+ssh -o BatchMode=yes <username>@<IP for Node 1> hostname
 ```
+
+Each command should print the peer's hostname and exit successfully without a password prompt. If authentication fails, revisit the key setup in Step 4.
 
 ## Step 6. Cleanup and rollback
 
