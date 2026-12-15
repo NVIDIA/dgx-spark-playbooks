@@ -32,33 +32,33 @@ interface BatchTripleRequest {
 
 export async function POST(req: NextRequest) {
   try {
-    const { 
-      texts, 
-      model = 'qwen3:1.7b', 
-      temperature = 0.1, 
+    const {
+      texts,
+      model = 'qwen3:1.7b',
+      temperature = 0.1,
       maxTokens = 8192,
       concurrency = 5
     }: BatchTripleRequest = await req.json();
 
     if (!texts || !Array.isArray(texts) || texts.length === 0) {
-      return NextResponse.json({ 
-        error: 'Texts array is required and must not be empty' 
+      return NextResponse.json({
+        error: 'Texts array is required and must not be empty'
       }, { status: 400 });
     }
 
     if (texts.length > 100) {
-      return NextResponse.json({ 
-        error: 'Batch size limited to 100 texts maximum' 
+      return NextResponse.json({
+        error: 'Batch size limited to 100 texts maximum'
       }, { status: 400 });
     }
 
     // Validate all texts are strings
     const invalidTexts = texts.filter(text => !text || typeof text !== 'string');
     if (invalidTexts.length > 0) {
-      return NextResponse.json({ 
-        error: `Invalid texts found at indices: ${texts.map((text, i) => 
+      return NextResponse.json({
+        error: `Invalid texts found at indices: ${texts.map((text, i) =>
           (!text || typeof text !== 'string') ? i : null
-        ).filter(i => i !== null).join(', ')}` 
+        ).filter(i => i !== null).join(', ')}`
       }, { status: 400 });
     }
 
@@ -97,7 +97,7 @@ Guidelines:
     // Parse responses to extract triples
     const processedResults = batchResult.results.map((response, index) => {
       let triples = [];
-      
+
       if (response) {
         try {
           // Try to parse as JSON first
@@ -160,7 +160,7 @@ Guidelines:
   } catch (error) {
     console.error('Error in Ollama batch triple extraction:', error);
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to process batch triple extraction with Ollama',
         details: error instanceof Error ? error.message : String(error)
       },
@@ -173,7 +173,7 @@ Guidelines:
 function parseTriplesFallback(text: string): Array<{subject: string, predicate: string, object: string}> {
   const triples = [];
   const lines = text.split('\n');
-  
+
   for (const line of lines) {
     // Look for patterns like "Subject - Predicate - Object" or similar
     const tripleMatch = line.match(/^[\s\-\*\d\.]*(.+?)\s*[\-\|]\s*(.+?)\s*[\-\|]\s*(.+)$/);
@@ -184,7 +184,7 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
         object: tripleMatch[3].trim()
       });
     }
-    
+
     // Also look for JSON-like objects in the text
     const jsonObjectMatch = line.match(/\{\s*"subject"\s*:\s*"([^"]+)"\s*,\s*"predicate"\s*:\s*"([^"]+)"\s*,\s*"object"\s*:\s*"([^"]+)"\s*\}/);
     if (jsonObjectMatch) {
@@ -195,6 +195,6 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
       });
     }
   }
-  
+
   return triples;
 }

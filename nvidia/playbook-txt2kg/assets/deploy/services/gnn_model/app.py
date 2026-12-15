@@ -41,17 +41,17 @@ Answer: """
 # Load the model
 def load_model():
     print(f"Loading model from {MODEL_PATH}")
-    
+
     # Create the GNN component
     gnn = GAT(in_channels=768, hidden_channels=GNN_HID_CHANNELS,
              out_channels=1024, num_layers=GNN_LAYERS, heads=4)
-    
+
     # Create the LLM component
     llm = LLM(model_name=LLM_GENERATOR_NAME)
-    
+
     # Create the GRetriever model
     model = GRetriever(llm=llm, gnn=gnn)
-    
+
     # Load trained weights
     if os.path.exists(MODEL_PATH):
         state_dict = torch.load(MODEL_PATH, weights_only=True)
@@ -60,7 +60,7 @@ def load_model():
         print("Model loaded successfully")
     else:
         print(f"WARNING: Model file not found at {MODEL_PATH}. Using untrained model.")
-    
+
     return model
 
 # Initialize model
@@ -81,21 +81,21 @@ def health_check():
 def predict():
     if not request.is_json:
         return jsonify({"error": "Request must be JSON"}), 400
-    
+
     data = request.get_json()
-    
+
     if 'question' not in data:
         return jsonify({"error": "Question is required"}), 400
-    
+
     if 'context' not in data:
         return jsonify({"error": "Context is required"}), 400
-    
+
     question = data['question']
     context = data['context']
-    
+
     # Format the question with context using the prompt template
     formatted_question = prompt_template.format(question=question, context=context)
-    
+
     # Prepare input for the model
     # Note: In a real implementation, you'd need to convert text to graph structure
     # Here we're assuming a simplified interface for demonstration
@@ -104,19 +104,19 @@ def predict():
         # Create a PyTorch Geometric Data object
         # This is simplified and would need to be adapted to your actual graph structure
         graph_data = create_graph_from_text(context)
-        
+
         # Generate prediction
         with torch.no_grad():
             prediction = model.generate(
                 input_question=[formatted_question],
                 input_graph=graph_data
             )[0]  # Get first prediction since we're processing one sample
-        
+
         return jsonify({
             "question": question,
             "answer": prediction
         })
-    
+
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

@@ -24,32 +24,32 @@ import { QdrantService } from '@/lib/qdrant';
 export async function POST(request: NextRequest) {
   try {
     const { documentId, content, documentName } = await request.json();
-    
+
     if (!content) {
       return NextResponse.json(
-        { error: 'Document content is required' }, 
+        { error: 'Document content is required' },
         { status: 400 }
       );
     }
-    
+
     // Initialize embedding service
     const embeddingsService = EmbeddingsService.getInstance();
-    
+
     // Log which provider we're using
     console.log(`Using embeddings provider: ${process.env.EMBEDDINGS_PROVIDER || 'local'}`);
-    
+
     // Generate chunks from content
     const chunkSize = 200; // Size of each text chunk
     const chunks = generateChunks(content, chunkSize);
     console.log(`Generated ${chunks.length} chunks from document`);
-    
+
     // Create unique IDs for each chunk based on document name and chunk index
-    const docPrefix = documentName ? 
-      documentName.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20) : 
+    const docPrefix = documentName ?
+      documentName.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20) :
       documentId ? documentId : 'doc';
-    
+
     const chunkIds = chunks.map((_, index) => `${docPrefix}_chunk_${index}`);
-    
+
     // Generate embeddings for chunks
     console.log('Generating embeddings for chunks...');
     const embeddings = await embeddingsService.encode(chunks);
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
         { status: 503 }
       );
     }
-    
+
     if (!qdrantService.isInitialized()) {
       try {
         await qdrantService.initialize();
@@ -78,17 +78,17 @@ export async function POST(request: NextRequest) {
         );
       }
     }
-    
+
     // Create maps for embeddings and text content
     const entityEmbeddings = new Map<string, number[]>();
     const textContent = new Map<string, string>();
-    
+
     // Populate the maps
     for (let i = 0; i < chunkIds.length; i++) {
       entityEmbeddings.set(chunkIds[i], embeddings[i]);
       textContent.set(chunkIds[i], chunks[i]);
     }
-    
+
     // Store embeddings in Qdrant with retry logic
     try {
       await qdrantService.storeEmbeddings(entityEmbeddings, textContent);
@@ -99,14 +99,14 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-    
+
     return NextResponse.json({
       success: true,
       documentId: documentId || 'unnamed',
       chunks: chunks.length,
       embeddings: embeddings.length
     });
-    
+
   } catch (error) {
     console.error('Error generating embeddings:', error);
     return NextResponse.json(
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
 function generateChunks(content: string, chunkSize: number, overlap: number = 50): string[] {
   const chunks: string[] = [];
   const sentences = content.split(/(?<=[.!?])\s+/);
-  
+
   let currentChunk = '';
   for (const sentence of sentences) {
     // If adding this sentence would make the chunk too long, save the current chunk and start a new one
@@ -136,14 +136,14 @@ function generateChunks(content: string, chunkSize: number, overlap: number = 50
       const words = currentChunk.split(' ');
       currentChunk = words.slice(Math.max(0, words.length - overlap)).join(' ');
     }
-    
+
     currentChunk += ' ' + sentence;
   }
-  
+
   // Add the last chunk if it's not empty
   if (currentChunk.trim().length > 0) {
     chunks.push(currentChunk.trim());
   }
-  
+
   return chunks;
-} 
+}

@@ -293,6 +293,7 @@ fi
 
 > [!IMPORTANT]
 > If the catalog tarball did not include `assets/`, pull the playbook directly from the repo:
+>
 > ```bash
 > git clone https://github.com/NVIDIA/dgx-spark-playbooks ~/client-hardware-playbooks
 > # Then re-run the Step 2 block above. It will find this clone, copy the
@@ -327,9 +328,11 @@ docker compose up -d ollama openfold3
 
 > [!IMPORTANT]
 > **Previously ran the NemoClaw playbook?** NemoClaw's `nemoclaw-vllm` inference container binds host port **8000** — the same port OpenFold3 needs. If OpenFold3 fails to start with a "port is already allocated" / "address already in use" error on 8000, either stop the NemoClaw container:
+>
 > ```bash
 > docker stop nemoclaw-vllm && docker rm nemoclaw-vllm
 > ```
+>
 > or give OpenFold3 a different host port by setting `OPENFOLD_PORT=8001` in `.env` (Step 2). `docker-compose.yml`, `make status`, and the test suite all honor the override. Check what holds 8000 with `ss -tlnp | grep :8000`.
 
 > [!NOTE]
@@ -352,7 +355,7 @@ make status
 
 Expected:
 
-```
+```text
   Ollama (port 11434):     ✓ healthy
   OpenFold3 (port 8000):  ✓ healthy
 ```
@@ -406,6 +409,7 @@ cannot refresh the manager's inherited groups.
 ## Step 5. Deploy the healthcare agent
 
 `make setup` automates six operations:
+
 1. Creates the `clinical-sandbox` OpenShell sandbox with the network policy from `sandbox-policy.yaml`
 2. Creates the inference provider and configures routing to Ollama (previously a manual step)
 3. Installs Python packages (requests, pandas, matplotlib) inside the sandbox
@@ -460,7 +464,7 @@ All queries execute inside the OpenShell sandbox — only whitelisted endpoints 
 
 Paste the first query. The first response takes 30–60 seconds while the 120B model loads into GPU memory — this is normal and only happens once per session.
 
-```
+```text
 Find all diabetic patients and get their latest HbA1c. Generate a histogram with a red dashed line at 9%. Use dark background with green bars.
 ```
 
@@ -470,13 +474,13 @@ You should see ~48 diabetic patients and an A1c histogram with a 9% threshold li
 
 Stay in the same session for follow-ups:
 
-```
+```text
 Which of those diabetic patients also have hypertension? For the overlap, get their eGFR. Flag anyone with eGFR below 60 as kidney disease risk.
 ```
 
 You should see ~24 with both conditions, ~12 flagged as kidney disease risk.
 
-```
+```text
 Of those kidney disease risk patients, which ones are not on an ACE inhibitor or ARB?
 ```
 
@@ -484,7 +488,7 @@ You should see ~12 patients missing guideline-recommended therapy (100% care gap
 
 ## Step 8. Visualize a drug target
 
-```
+```text
 Show me the 3D protein structure of atorvastatin bound to its target
 ```
 

@@ -373,7 +373,7 @@ def scp_put_file_with_ssh(client, local_file, remote_file) -> bool:
     except Exception as e:
         print(f"scp_put_file: An error occurred:\n{e}")
         return False
-    
+
     return True
 
 def copy_network_setup_script_to_nodes(nodes_info) -> bool:

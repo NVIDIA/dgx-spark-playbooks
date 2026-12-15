@@ -27,7 +27,7 @@ export interface RemoteClusteringOptions {
     autoRefresh: boolean;
     refreshInterval: number;
   };
-  
+
   // Semantic clustering options
   clusteringMethod?: string; // "spatial", "semantic", "hybrid"
   semanticAlgorithm?: string; // "hierarchical", "kmeans", "dbscan"
@@ -128,8 +128,8 @@ export class RemoteWebGPUClusteringClient {
    * Perform remote clustering
    */
   async clusterNodes(
-    nodes: any[], 
-    links: any[], 
+    nodes: any[],
+    links: any[],
     options: Partial<RemoteClusteringOptions> = {}
   ): Promise<ClusteringResult> {
     const requestOptions: RemoteClusteringOptions = {
@@ -151,7 +151,7 @@ export class RemoteWebGPUClusteringClient {
       force_simulation: requestOptions.forceSimulation,
       max_iterations: requestOptions.maxIterations,
       webrtc_options: requestOptions.webrtcOptions,
-      
+
       // Semantic clustering parameters
       clustering_method: requestOptions.clusteringMethod || "hybrid",
       semantic_algorithm: requestOptions.semanticAlgorithm || "hierarchical",
@@ -176,7 +176,7 @@ export class RemoteWebGPUClusteringClient {
       }
 
       const rawResult = await response.json();
-      
+
       // Map snake_case API response to camelCase interface
       const result: ClusteringResult = {
         clusteredNodes: rawResult.clustered_nodes || [],
@@ -192,16 +192,16 @@ export class RemoteWebGPUClusteringClient {
         sessionId: rawResult.session_id,
         mode: rawResult.mode
       };
-      
+
       console.log('🔄 Mapped API response:', {
         originalKeys: Object.keys(rawResult),
         mappedClusteredNodes: result.clusteredNodes?.length,
         processingTime: result.processingTime
       });
-      
+
       // Emit clustering complete event
       this.emit('clusteringComplete', result);
-      
+
       return result;
     } catch (error) {
       console.error('Remote clustering request failed:', error);
@@ -214,12 +214,12 @@ export class RemoteWebGPUClusteringClient {
    */
   async startWebRTCStreaming(nodes: any[], links: any[]): Promise<string | null> {
     const result = await this.clusterNodes(nodes, links, { mode: 'webrtc_stream' });
-    
+
     if (result.sessionId) {
       console.log(`WebRTC streaming session started: ${result.sessionId}`);
       return result.sessionId;
     }
-    
+
     return null;
   }
 
@@ -275,7 +275,7 @@ export class RemoteWebGPUClusteringClient {
         try {
           const data = JSON.parse(event.data);
           this.emit('message', data);
-          
+
           // Handle specific message types
           if (data.type === 'clustering_complete') {
             this.emit('clusteringComplete', data.data);
@@ -375,7 +375,7 @@ export class EnhancedWebGPUClusteringEngine {
     remoteServiceUrl: string = 'http://localhost:8083'
   ) {
     this.remoteClient = new RemoteWebGPUClusteringClient(remoteServiceUrl, false); // Disable proxy mode for WebSocket
-    
+
     // Try to import local WebGPU engine
     this.tryInitializeLocal(clusterDimensions);
   }
@@ -391,12 +391,12 @@ export class EnhancedWebGPUClusteringEngine {
       console.log('🔄 Checking remote WebGPU service availability...');
       const available = await this.remoteClient.checkAvailability();
       console.log('🎯 Remote service check result:', available);
-      
+
       if (available) {
         this.useRemote = true;
         this.isInitialized = true;
         console.log('✅ Enhanced WebGPU engine initialized with remote cuGraph service');
-        
+
         // Skip WebSocket connection for hybrid mode - we only need HTTP API calls
         console.log('⚙️ Using HTTP API for cuGraph clustering (no WebSocket needed)');
       } else {
@@ -456,7 +456,7 @@ export class EnhancedWebGPUClusteringEngine {
   async updateNodePositions(nodes: any[], links: any[] = []): Promise<boolean> {
     console.log('🚀 updateNodePositions called with', nodes.length, 'nodes,', links.length, 'links');
     console.log('🔍 Engine state - initialized:', this.isInitialized, 'useRemote:', this.useRemote);
-    
+
     if (!this.isInitialized) {
       console.warn('❌ Enhanced WebGPU clustering engine not initialized');
       return false;
@@ -465,16 +465,16 @@ export class EnhancedWebGPUClusteringEngine {
     try {
       if (this.useRemote) {
         console.log('🌐 Using remote cuGraph clustering service');
-        
+
         // Use remote clustering with semantic options
         const result = await this.remoteClient.clusterNodes(nodes, links, {
           mode: 'hybrid',
           forceSimulation: true,
           ...this.clusteringOptions
         });
-        
+
         console.log('📊 cuGraph clustering result:', result);
-        
+
         // Store the clustered data for potential pre-rendering optimization
         if (result.clusteredNodes) {
           this.lastClusteredData = {
@@ -486,7 +486,7 @@ export class EnhancedWebGPUClusteringEngine {
             links: links
           };
         }
-        
+
         // Update nodes with clustering results
         if (result.clusteredNodes && result.clusteredNodes.length === nodes.length) {
           let clustersFound = new Set();
@@ -505,7 +505,7 @@ export class EnhancedWebGPUClusteringEngine {
         } else {
           console.warn('⚠️ cuGraph result mismatch - expected', nodes.length, 'got', result.clusteredNodes?.length);
         }
-        
+
         return true;
       } else {
         console.log('💻 Using local WebGPU engine (fallback)');
@@ -566,7 +566,7 @@ export class EnhancedWebGPUClusteringEngine {
       console.warn('readClusteredData not available with remote service');
       return null;
     }
-    
+
     return this.localEngine?.readClusteredData() || null;
   }
 
@@ -578,7 +578,7 @@ export class EnhancedWebGPUClusteringEngine {
       this.localEngine.dispose();
       this.localEngine = null;
     }
-    
+
     this.remoteClient.dispose();
     this.isInitialized = false;
     this.useRemote = false;

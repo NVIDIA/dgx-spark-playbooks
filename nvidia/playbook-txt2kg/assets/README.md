@@ -73,6 +73,7 @@ By default, this playbook leverages **Ollama** for local LLM inference, providin
 ### Default Architecture (Minimal Setup)
 
 The core workflow for knowledge graph building and visualization:
+
 1. User uploads documents through the txt2kg web UI
 2. Documents are processed and chunked for analysis
 3. **Ollama** extracts knowledge triples (subject-predicate-object) from the text using local LLM inference
@@ -83,6 +84,7 @@ The core workflow for knowledge graph building and visualization:
 ### Future Enhancements
 
 Additional capabilities can be added:
+
 - **Vector search**: Add semantic similarity search with Qdrant and SentenceTransformer embeddings
 - **S3 storage**: MinIO for scalable document storage
 - **GNN-based GraphRAG**: Graph Neural Networks for enhanced retrieval
@@ -92,6 +94,7 @@ Additional capabilities can be added:
 This playbook includes **GPU-accelerated LLM inference** with Ollama:
 
 ### Ollama Features (Default)
+
 - **Fully local inference**: No cloud dependencies or API keys required
 - **GPU acceleration**: Automatic CUDA support with NVIDIA GPUs
 - **Multiple model support**: Use any Ollama-compatible model
@@ -100,6 +103,7 @@ This playbook includes **GPU-accelerated LLM inference** with Ollama:
 - **Privacy-first**: All data processing happens on your hardware
 
 ### vLLM Alternative (via `--vllm` flag)
+
 - **High-performance inference**: Optimized for DGX Spark/GB300 unified memory
 - **FP8 quantization**: Efficient memory usage with minimal quality loss
 - **Large context support**: Up to 32K tokens context length
@@ -107,6 +111,7 @@ This playbook includes **GPU-accelerated LLM inference** with Ollama:
 - **Structured extraction**: The app requests schema-constrained triples, asks Nemotron models to use detailed thinking-off mode, and stores only parsed JSON triples
 
 ### Default Ollama Configuration
+
 - Model: `llama3.1:8b`
 - GPU memory fraction: 0.9 (90% of available VRAM)
 - Flash attention enabled
@@ -124,10 +129,12 @@ This playbook includes **GPU-accelerated LLM inference** with Ollama:
 **No API keys required for default deployment!** All services run locally.
 
 The default configuration uses:
+
 - Local Ollama (no API key needed)
 - Local ArangoDB (no authentication by default)
 
 Optional environment variables for customization:
+
 ```bash
 # Ollama configuration (optional - defaults are set)
 OLLAMA_BASE_URL=http://ollama:11434/v1
@@ -140,17 +147,20 @@ NVIDIA_API_KEY=your-nvidia-api-key
 ### Quick Start
 
 1. **Clone the repository:**
+
 ```bash
 git clone <repository-url>
 cd txt2kg
 ```
 
 2. **Start the application:**
+
 ```bash
 ./start.sh
 ```
 
 That's it! No configuration needed. The script will:
+
 - Start all required services with Docker Compose
 - Set up ArangoDB database
 - Launch Ollama with GPU acceleration
@@ -159,11 +169,13 @@ That's it! No configuration needed. The script will:
 DGX Spark is not affected by the 64 KB page-size issue. On affected DGX Station systems, use `./start.sh --neo4j` instead to avoid ArangoDB container images that may abort with `<jemalloc>: Unsupported system page size`.
 
 3. **Pull an Ollama model (first time only):**
+
 ```bash
 docker exec ollama-compose ollama pull llama3.1:8b
 ```
 
 4. **Access the application:**
+
 - **Web UI**: http://localhost:3001
 - **ArangoDB**: http://localhost:8529 (no authentication required)
 - **Ollama API**: http://localhost:11434
@@ -171,11 +183,13 @@ docker exec ollama-compose ollama pull llama3.1:8b
 ### Alternative: Using Neo4j with Ollama
 
 For local Ollama inference with Neo4j as the graph database:
+
 ```bash
 ./start.sh --neo4j
 ```
 
 Services:
+
 - **Web UI**: http://localhost:3001
 - **Neo4j Browser**: http://localhost:7474 (user: `neo4j`, password: `password123`)
 - **Ollama API**: http://localhost:11434
@@ -189,11 +203,13 @@ For GPU-accelerated inference with vLLM:
 ```
 
 Then wait for vLLM to load the model:
+
 ```bash
 docker logs vllm-service -f
 ```
 
 Services:
+
 - **Web UI**: http://localhost:3001
 - **Neo4j Browser**: http://localhost:7474 (user: `neo4j`, password: `password123`)
 - **vLLM API**: http://localhost:8001
@@ -201,11 +217,13 @@ Services:
 ### Adding Vector Search
 
 Enable semantic similarity search:
+
 ```bash
 ./start.sh --vector-search
 ```
 
 This adds:
+
 - **Qdrant**: http://localhost:6333
 - **Sentence Transformers**: http://localhost:8000
 

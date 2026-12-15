@@ -33,7 +33,7 @@ Use case-insensitive partial match on `med_name.lower()`. See clinical-knowledge
 
 ## Output Format
 
-```
+```text
 MEDICATIONS FOR PATIENT {id} ({count} active):
 
   CLASS: {drug_class}

@@ -37,7 +37,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
     try {
       const response = await fetch('/api/vector-db/stats');
       const data = await response.json();
-      
+
       if (response.ok) {
         setStats({
           nodes: typeof data.totalVectorCount === 'number' ? data.totalVectorCount : 0,
@@ -45,7 +45,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           source: data.source || 'unknown',
           httpHealthy: data.httpHealthy
         });
-        
+
         // If we have a healthy HTTP connection, we're connected
         if (data.httpHealthy) {
           setConnectionStatus("connected");
@@ -54,7 +54,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           setConnectionStatus("disconnected");
           setError(data.error || 'Connection failed');
         }
-        
+
         console.log('Vector DB stats:', data);
       } else {
         console.error('Failed to fetch vector DB stats:', data);
@@ -72,7 +72,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
   const checkConnection = async () => {
     setConnectionStatus("checking")
     setError(null)
-    
+
     try {
       await fetchStats(); // Fetch stats directly - our status is based on having embeddings
     } catch (error) {
@@ -108,7 +108,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           </Tooltip>
         </TooltipProvider>
       </div>
-      
+
       <div className="flex items-center space-x-2">
         <span className="text-sm">Status:</span>
         {connectionStatus === "connected" ? (
@@ -119,7 +119,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 border-red-200">Disconnected</Badge>
         )}
       </div>
-      
+
       {error && (
         <div className="text-sm text-red-600 bg-red-50 p-2 rounded w-full overflow-auto max-h-20">
           <p className="whitespace-normal wrap-break-word">Error: {error}</p>
@@ -157,7 +157,7 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           )}
         </div>
       )}
-      
+
       <div className="text-sm space-y-1 w-full">
         <div className="flex justify-between">
           <span className="text-muted-foreground">Qdrant</span>
@@ -180,21 +180,21 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
           </div>
         )}
       </div>
-      
+
       <div className="flex space-x-2">
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           onClick={checkConnection}
           disabled={connectionStatus === "checking"}
         >
           {connectionStatus === "checking" ? "Checking..." : "Check Connection"}
         </Button>
-        
+
         {connectionStatus === "connected" && (
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={disconnect}
           >
             Disconnect
@@ -204,4 +204,3 @@ export function QdrantConnection({ className }: QdrantConnectionProps) {
     </div>
   )
 }
-

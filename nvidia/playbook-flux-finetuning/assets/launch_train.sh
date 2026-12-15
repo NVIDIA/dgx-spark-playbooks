@@ -19,7 +19,7 @@ set -eu
 
 : "${HF_TOKEN:?Set HF_TOKEN before starting training.}"
 
-assets_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+assets_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 mkdir -p "$assets_dir/hf_cache" "$assets_dir/models/loras"
 
 . "$assets_dir/select_memory_profile.sh"

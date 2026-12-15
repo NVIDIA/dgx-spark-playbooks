@@ -25,14 +25,14 @@ export async function POST() {
   try {
     // Get the Qdrant service instance
     const qdrantService = QdrantService.getInstance();
-    
+
     // Force re-initialization to create the collection
     (qdrantService as any).initialized = false;
     await qdrantService.initialize();
-    
+
     // Check if initialization was successful by getting stats
     const stats = await qdrantService.getStats();
-    
+
     return NextResponse.json({
       success: true,
       message: 'Qdrant collection created successfully',
@@ -40,9 +40,9 @@ export async function POST() {
     });
   } catch (error) {
     console.error('Error creating Qdrant collection:', error);
-    
+
     return NextResponse.json(
-      { 
+      {
         success: false,
         error: `Failed to create Qdrant collection: ${error instanceof Error ? error.message : String(error)}`
       },
@@ -50,4 +50,3 @@ export async function POST() {
     );
   }
 }
-

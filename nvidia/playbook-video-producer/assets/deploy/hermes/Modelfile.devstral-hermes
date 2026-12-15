@@ -1,0 +1,14 @@
+# devstral-small-2:hermes - the SAME weights as :latest, with a context sized for Hermes Agent.
+#
+# WHY A SEPARATE TAG FROM :codex: Hermes Agent hard-requires >=64,000 tokens of context and refuses
+# to start otherwise ("Model ... has a context window of 32,768 tokens, which is below the minimum
+# 64,000 required by Hermes Agent" - verified live, 2026-09-09). :codex is deliberately 32768
+# (ADR-049 - right-sized for Codex's ~14.8K-token prompt after its bundled tools are filtered), which
+# is BELOW Hermes's floor. Reusing one tag for both isn't possible; each harness gets its own.
+#
+# 65536 is the same value ADR-048 originally used for Codex before ADR-049 found room to shrink it -
+# here it's not a guess, it's Hermes's stated minimum. If Hermes's own tool-search deferral keeps the
+# prompt small (tools.tool_search.enabled stays "off" for OUR server per the settings runbook, but
+# other MCP servers/skills a user has installed still add tokens), 65536 leaves real headroom.
+FROM devstral-small-2:latest
+PARAMETER num_ctx 65536

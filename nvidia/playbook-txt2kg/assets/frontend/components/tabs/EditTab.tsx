@@ -31,10 +31,10 @@ export function EditTab() {
           Review and edit extracted knowledge triples from your documents
         </p>
       </div>
-      
+
       <div className="min-h-[500px]">
         <TripleViewer />
       </div>
     </div>
   )
-} 
+}

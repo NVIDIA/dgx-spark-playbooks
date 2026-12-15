@@ -12,21 +12,21 @@ services:
       # HuggingFace configuration
       - HF_TOKEN=${HF_TOKEN}
       - HF_HOME=/app/models/.cache
-      
+
     volumes:
       # Cache HuggingFace models locally
       - ./models:/app/models
       - huggingface_cache:/app/models/.cache
       # Mount the launch script
       - ./launch_server.sh:/app/launch_server.sh
-    
+
     # NVIDIA recommended settings for PyTorch
     ipc: host
     ulimits:
       memlock: -1
       stack: 67108864
     shm_size: 2gb
-      
+
     deploy:
       resources:
         reservations:
@@ -34,11 +34,11 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-    
+
     restart: unless-stopped
-    
+
     entrypoint: ["/bin/bash", "/app/launch_server.sh"]
-    
+
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
       interval: 30s

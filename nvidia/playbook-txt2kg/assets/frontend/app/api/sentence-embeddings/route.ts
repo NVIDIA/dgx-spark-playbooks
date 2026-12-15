@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
         const embeddingsMap = new Map<string, number[]>();
         const textContentMap = new Map<string, string>();
         const metadataMap = new Map<string, any>();
-        
+
         // Create unique keys for each sentence
         sentenceEmbeddings.forEach((item, index) => {
           const key = `${documentId || 'doc'}_sentence_${index}`;
@@ -63,15 +63,15 @@ export async function POST(req: NextRequest) {
           textContentMap.set(key, item.sentence);
           metadataMap.set(key, item.metadata);
         });
-        
+
         // Store in Qdrant
         const qdrantService = QdrantService.getInstance();
         await qdrantService.storeEmbeddingsWithMetadata(
           embeddingsMap,
-          textContentMap, 
+          textContentMap,
           metadataMap
         );
-        
+
         console.log(`Stored ${sentenceEmbeddings.length} sentence embeddings in vector database`);
       } catch (storageError) {
         console.error('Error storing sentence embeddings:', storageError);
@@ -99,4 +99,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

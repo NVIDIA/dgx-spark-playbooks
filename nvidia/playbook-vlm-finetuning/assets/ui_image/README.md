@@ -1,16 +1,17 @@
-# Image VLM Fine-tuning with Qwen2.5-VL
+# Image VLM Fine-tuning with Qwen3.5-9B
 
-This project demonstrates fine-tuning Vision-Language Models (VLMs) for image understanding tasks, specifically using the Qwen2.5-VL-7B model for wildfire detection from satellite imagery using GRPO (Generalized Reward Preference Optimization).
+This project demonstrates fine-tuning Vision-Language Models (VLMs) for image understanding tasks, specifically using the Qwen3.5-9B model for wildfire detection from satellite imagery using GRPO (Generalized Reward Preference Optimization).
 
 ## Overview
 
 The project includes:
+
 - **Interactive Training Interface**: Streamlit-based UI for configuring and monitoring VLM fine-tuning
 - **GRPO Training**: Advanced preference optimization for better reasoning capabilities
-- **Multiple Fine-tuning Methods**: Support for LoRA and Full Finetuning
 - **Side-by-side Inference using vLLM**: Run the base model and fine-tuned model side-by-side to compare performance
 
 ## Contents
+
 1. [Model Download](#1-model-download)
 2. [Dataset Preparation](#2-dataset-preparation)
 3. [Base Model Inference](#3-base-model-inference)
@@ -19,19 +20,19 @@ The project includes:
 
 ## 1. Model Download
 
-> **Note**: These instructions assume you are already inside the Docker container. For container setup, refer to the main project README at `vlm-finetuning/assets/README.md`.
+> **Note**: These instructions assume you are already inside the Docker container. Follow the [container setup instructions](../README.md) first.
 
 ### 1.1 Download the pre-trained model
 
 ```bash
-hf download Qwen/Qwen2.5-VL-7B-Instruct
+hf download Qwen/Qwen3.5-9B
 ```
 
 ### 1.2 (Optional) Download the fine-tuned model
 
-If you already have a fine-tuned checkpoint, place it in the `saved_model/` folder. Your directory structure should look something like this. Note that your checkpoint number can be different.
+If you already have a fine-tuned Qwen3.5-9B checkpoint, place it in the `saved_model/` folder. Move any Qwen2.5-VL checkpoints out of that folder before starting the demo. Your checkpoint number can differ from this example.
 
-```
+```text
 saved_model/
 └── checkpoint-3/
     ├── config.json
@@ -54,6 +55,7 @@ If you already have a finetuned checkpoint that you would like to just use for a
 ## 2. Dataset Preparation
 
 The project uses a **Wildfire Detection Dataset** with satellite imagery for training the model to identify wildfire-affected regions. The dataset includes:
+
 - Satellite and aerial imagery from wildfire-affected areas
 - Binary classification: wildfire vs no wildfire
 
@@ -66,14 +68,14 @@ cd ui_image/data
 
 ### 2.2 Dataset Download
 
-For this finetuning playbook, we will use the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) from Kaggle. Visit the kaggle dataset page [here](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) to click the download button. Select the `cURL` option in the `Download Via` dropdown and copy the curl command. 
+For this finetuning playbook, we will use the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) from Kaggle. Visit the [Kaggle dataset page](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) and click the download button. Select the `cURL` option in the `Download Via` dropdown and copy the curl command. Replace its `-o` destination with `wildfire-prediction-dataset.zip`.
 
 > **Note**: You will need to be logged into Kaggle and may need to accept the dataset terms before the download link works.
 
 Run the following commands in your container:
 
 ```bash
-# Past and run the curl command from Kaggle here, and then continue to unzip the dataset
+# Run the edited curl command from ui_image/data, then unzip the dataset
 
 unzip -qq wildfire-prediction-dataset.zip
 rm wildfire-prediction-dataset.zip
@@ -124,7 +126,6 @@ We will perform GRPO finetuning to add reasoning capabilities to our base model 
 
 Configure the finetuning method and lora parameters based on the following options.
 
-- `Finetuning Method`: Choose from Full Finetuning or LoRA
 - `LoRA Parameters`: Adjustable rank (8-64) and alpha (8-64)
 
 ### 4.1 Finetune layers
@@ -136,7 +137,7 @@ You can additionally choose whether the layers you want to finetune in the VLM. 
 In this section, we can select certain model parameters as relevant to our training run.
 
 - `Steps`: 1-1000
-- `Batch Size`: 1, 2, 4, 8, or 16
+- `Batch Size`: 2, 4, 8, or 16
 - `Learning Rate`: 1e-6 to 1e-2
 - `Optimizer`: AdamW or Adafactor
 
@@ -146,7 +147,7 @@ For a GRPO setup, we also have the flexibility in choosing the reward that is as
 
 - `Format Reward`: 2.0 (reward for proper reasoning format)
 - `Correctness Reward`: 5.0 (reward for correct answers)
-- `Number of Generations`: 4 (for preference optimization)
+- `Number of Generations`: 2 by default. The value must divide the batch size.
 
 ### 4.4 Start training
 
@@ -158,13 +159,13 @@ After training is complete, the script automatically merges lora weights into th
 
 ### 4.5 Stop training
 
-If you wish to stop training, just hit the `Stop Finetuning` button. Please use this button only to interrupt training. This button does not guarantee that the checkpoints will be properly stored or merged with lora adapter layers.
+Use `Stop Finetuning` to interrupt a run. Let training finish to export a merged model.
 
-Once you stop training, the UI will automatically bring up the vLLM servers for the base model and the newly finetuned model.
+After an interruption, the UI restarts base-model inference. If an earlier complete merged checkpoint is available, the UI also starts its fine-tuned server.
 
 ## 5. Finetuned Model Inference
 
-Now we are ready to perform a comparative analysis between the base model and the finetuned model. 
+Now we are ready to perform a comparative analysis between the base model and the finetuned model.
 
 ### 5.1 (Optional) Spin up the Streamlit demo
 
@@ -188,15 +189,15 @@ Scroll down to the `Image Inference` section, and enter your prompt in the provi
 
 If you trained your model sufficiently enough, you should see that the finetuned model is able to perform reasoning and provide a concise, accurate answer to the prompt. The reasoning steps are provided in the markdown format, while the final answer is bolded and provided at the end of the model's response.
 
-For the image shown below, we have trained the model for 1000 steps, which took about 16 hours. 
+For the image shown below, we have trained the model for 1000 steps, which took about 16 hours.
 
 ### 5.4 Further analysis
 
-If you wish to play around with these models with additional images, the `Test another sample` button will load another random satellite image. 
+If you wish to play around with these models with additional images, the `Test another sample` button will load another random satellite image.
 
 ## File Structure
 
-```
+```text
 ui_image/
 ├── Image_VLM_Finetuning.py      # Main Streamlit application
 ├── README.md                    # This file
@@ -215,15 +216,4 @@ ui_image/
 
 ## Troubleshooting
 
-If you are facing VRAM issues where the model fails to load or offloads to cpu/meta device, ensure you bring down all docker containers and flush out dangling memory.
-
-```bash
-docker ps
-
-docker rm <CONTAINER_ID_1>
-docker rm <CONTAINER_ID_2>
-
-docker system prune
-
-sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-```
+If the model fails to load because of memory pressure, follow the [cleanup steps for the playbook’s inference servers](../../troubleshooting.md) before switching workflows.

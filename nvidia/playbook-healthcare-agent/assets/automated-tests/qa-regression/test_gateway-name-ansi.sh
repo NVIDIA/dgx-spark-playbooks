@@ -42,12 +42,14 @@ MOCK
 chmod +x "$MOCKDIR/openshell"
 
 # 1) With env unset, _gw_name must parse the colorized status and return 'nemoclaw'.
+# shellcheck source=../../scripts/test-lib.sh
 GW=$(PATH="$MOCKDIR:$PATH"; unset OPENSHELL_GATEWAY GW_NAME; set +u; . "$TESTLIB" >/dev/null 2>&1; printf '%s' "${GW_NAME:-}")
 [ "$GW" = "nemoclaw" ] \
   || fail "_gw_name resolved active gateway to '$GW', expected 'nemoclaw' (ANSI-colored 'openshell status' not parsed)"
 echo "PASS: _gw_name parses ANSI-colored 'openshell status' and resolves active gateway 'nemoclaw'"
 
 # 2) OPENSHELL_GATEWAY env override must still win.
+# shellcheck source=../../scripts/test-lib.sh
 GW2=$(PATH="$MOCKDIR:$PATH"; export OPENSHELL_GATEWAY=custom-xyz; unset GW_NAME; set +u; . "$TESTLIB" >/dev/null 2>&1; printf '%s' "${GW_NAME:-}")
 [ "$GW2" = "custom-xyz" ] \
   || fail "OPENSHELL_GATEWAY override not honored (got '$GW2', expected 'custom-xyz')"

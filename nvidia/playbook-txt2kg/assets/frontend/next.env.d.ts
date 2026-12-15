@@ -25,4 +25,3 @@ declare namespace NodeJS {
     // XAI_API_KEY removed - integration has been removed
   }
 }
-

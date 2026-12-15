@@ -53,6 +53,7 @@ bash spark_cluster_setup.sh -c <JSON config file> --pre-validate-only
 
 > [!NOTE]
 > The full cluster setup (first command above) will do the following
+>
 > 1. Create a python virtual env and install required packages
 > 2. Validate the environment and cluster config
 > 3. Detect the topology and configure the IP addresses

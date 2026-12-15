@@ -32,9 +32,9 @@ export async function GET(request: NextRequest) {
       const errorText = await response.text()
       console.error('Unified GPU service error:', errorText)
       return NextResponse.json(
-        { 
-          error: 'Unified GPU service error', 
-          details: errorText 
+        {
+          error: 'Unified GPU service error',
+          details: errorText
         },
         { status: response.status }
       )
@@ -42,15 +42,15 @@ export async function GET(request: NextRequest) {
 
     const data = await response.json()
     return NextResponse.json(data)
-    
+
   } catch (error) {
     console.error('Error forwarding to unified GPU service:', error)
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to connect to unified GPU service',
         details: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }
     )
   }
-} 
+}

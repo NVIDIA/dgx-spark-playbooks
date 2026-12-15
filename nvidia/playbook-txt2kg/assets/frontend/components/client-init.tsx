@@ -32,10 +32,10 @@ export function ClientInitializer() {
         console.error("Failed to initialize client settings:", error)
       }
     }
-    
+
     initSettings()
   }, [])
-  
+
   // This component doesn't render anything
   return null
-} 
+}

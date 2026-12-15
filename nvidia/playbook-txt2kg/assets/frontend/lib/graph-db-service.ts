@@ -65,7 +65,7 @@ export class GraphDBService {
   public async initialize(dbType?: GraphDBType, uri?: string, username?: string, password?: string): Promise<void> {
     const graphDbType = dbType || (process.env.GRAPH_DB_TYPE as GraphDBType) || 'arangodb';
     this.activeDBType = graphDbType;
-    
+
     try {
       if (graphDbType === 'neo4j') {
         this.neo4jService.initialize(uri, username, password);
@@ -119,19 +119,19 @@ export class GraphDBService {
   /**
    * Get graph data from the active graph database
    */
-  public async getGraphData(): Promise<{ 
-    nodes: Array<{ 
-      id: string; 
-      labels: string[]; 
-      [key: string]: any 
-    }>; 
-    relationships: Array<{ 
-      id: string; 
-      source: string; 
-      target: string; 
-      type: string; 
-      [key: string]: any 
-    }>; 
+  public async getGraphData(): Promise<{
+    nodes: Array<{
+      id: string;
+      labels: string[];
+      [key: string]: any
+    }>;
+    relationships: Array<{
+      id: string;
+      source: string;
+      target: string;
+      type: string;
+      [key: string]: any
+    }>;
   }> {
     if (this.getActiveDBType() === 'neo4j') {
       return await this.neo4jService.getGraphData();
@@ -144,7 +144,7 @@ export class GraphDBService {
    * Log query information and metrics
    */
   public async logQuery(
-    query: string, 
+    query: string,
     queryMode: 'traditional' | 'vector-search' | 'pure-rag',
     metrics: {
       executionTimeMs: number;

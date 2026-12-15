@@ -94,15 +94,6 @@ For Image Gen Quick Start, clone [ComfyUI on GitHub](https://github.com/comfyano
 > [!NOTE]
 > These instructions target **Linux**. This tab is a lightweight host Python install for Z-Image-Turbo text-to-image generation — a good first try on any supported hardware platform. For FLUX, Wan, HunyuanVideo, Cosmos, and playbook workflows, continue to the **Video Gen Workflow** tab.
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/comfyui.md and complete this playbook on this machine: Generate Images and Videos with ComfyUI. Fetch that .md URL directly; the non-.md page is a JavaScript shell. Cover only the Image Gen Quick Start. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 ## Quick start (optional)
 
 If you prefer an automated setup, download and run the provided script to perform Steps 1–6 in one go (prerequisite check, virtual environment, PyTorch, ComfyUI, dependencies, and model download):
@@ -259,15 +250,6 @@ To rollback during installation, press `Ctrl+C` to stop the server and remove th
 >
 > Match the tier to your hardware platform’s available memory. On unified-memory platforms, start with Tier 1 and reduce resolution or frame count if you hit memory pressure. For a lighter single-image start (~24 GB class), use the **Image Gen Quick Start** tab.
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/comfyui.md and complete this playbook on this machine: Generate Images and Videos with ComfyUI. Fetch that .md URL directly; the non-.md page is a JavaScript shell. Cover only the Video Gen Workflow (Tier 1 models). When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 ## Step 1. Verify your environment
 
 ```bash
@@ -368,7 +350,7 @@ docker run -d \
 ```
 
 > [!NOTE]
-> **DGX Station on Windows with WSL2:** the Tier 2 HiDream-I1 workflow can fail with `aimdo: ... Could not reseve Virtual Address space for VBAR` / `VBAR allocation failed`. On WSL2, start ComfyUI with dynamic VRAM disabled. Use the same options and mounts as above, but replace the final line with the full command, because adding only the flag after the image name replaces the image's default command and the container exits:
+> **DGX Station on Windows with WSL2:** the Tier 2 HiDream-I1 workflow can fail with `aimdo: ... Could not reserve Virtual Address space for VBAR` / `VBAR allocation failed`. On WSL2, start ComfyUI with dynamic VRAM disabled. Use the same options and mounts as above, but replace the final line with the full command, because adding only the flag after the image name replaces the image's default command and the container exits:
 >
 > ```bash
 >   comfyui python main.py --listen 0.0.0.0 --port 8188 --disable-dynamic-vram
@@ -382,7 +364,7 @@ docker logs -f comfyui
 
 Expected ready line:
 
-```
+```text
 To see the GUI go to: http://0.0.0.0:8188
 ```
 
@@ -477,7 +459,7 @@ To avoid root-owned files on future runs, add `--user "$(id -u):$(id -g)"` to `d
 | Memory pressure on unified-memory hardware even within capacity | Buffer cache not released to the GPU | Flush the buffer cache (see note below) |
 | Container exits with `ModuleNotFoundError: torchaudio` or torchaudio ABI / undefined-symbol errors (Video Gen Workflow) | Image missing the playbook torchaudio stub, or a real torchaudio wheel was layered on NGC PyTorch | Rebuild from the shipped `assets/Dockerfile`. Do **not** `pip install torchaudio` inside the container |
 | Custom-node build or DWPose warns about `onnxruntime` / no GPU providers on ARM64 (Video Gen Workflow) | `onnxruntime-gpu` has no aarch64 wheel on PyPI | The shipped Dockerfile substitutes CPU `onnxruntime`. Preprocessors run on CPU; treat as informational unless nodes fail to load |
-| `aimdo: ... Could not reseve Virtual Address space for VBAR` and `VBAR allocation failed` when running a large workflow such as HiDream-I1 (Video Gen Workflow, DGX Station on WSL2) | WSL2 cannot reserve the virtual address space that ComfyUI's dynamic VRAM management needs | Run the container with dynamic VRAM disabled: replace the final `comfyui` line of `docker run` with `comfyui python main.py --listen 0.0.0.0 --port 8188 --disable-dynamic-vram`. Passing only `--disable-dynamic-vram` after the image name fails with `exec: --: invalid option` |
+| `aimdo: ... Could not reserve Virtual Address space for VBAR` and `VBAR allocation failed` when running a large workflow such as HiDream-I1 (Video Gen Workflow, DGX Station on WSL2) | WSL2 cannot reserve the virtual address space that ComfyUI's dynamic VRAM management needs | Run the container with dynamic VRAM disabled: replace the final `comfyui` line of `docker run` with `comfyui python main.py --listen 0.0.0.0 --port 8188 --disable-dynamic-vram`. Passing only `--disable-dynamic-vram` after the image name fails with `exec: --: invalid option` |
 | Startup shows `aimdo` hook failures or `urllib3` / `charset_normalizer` version warnings (Video Gen Workflow) | NGC base-image diagnostics / dependency skew | Benign if the ready line `To see the GUI go to: ...` appears; ComfyUI still works |
 
 > [!NOTE]

@@ -138,7 +138,7 @@
 @utility startup-tabs {
   /* Venture-backed startup modern tab styles */
   @apply relative max-w-4xl mx-auto p-1.5 bg-black/5 dark:bg-white/5
-           backdrop-blur-lg border border-white/10 dark:border-white/5 
+           backdrop-blur-lg border border-white/10 dark:border-white/5
            rounded-full shadow-xl overflow-hidden;
 }
 
@@ -471,22 +471,22 @@
 
 /* Button Styles */
 .btn-primary {
-  @apply px-4 py-2 bg-primary text-primary-foreground font-medium rounded-md text-sm 
+  @apply px-4 py-2 bg-primary text-primary-foreground font-medium rounded-md text-sm
          hover:bg-primary/90 transition-colors flex items-center gap-2 shadow-md;
 }
 
 .btn-secondary {
-  @apply px-4 py-2 bg-secondary text-secondary-foreground font-medium rounded-md text-sm 
+  @apply px-4 py-2 bg-secondary text-secondary-foreground font-medium rounded-md text-sm
          hover:bg-secondary/90 transition-colors flex items-center gap-2;
 }
 
 .btn-outline {
-  @apply px-4 py-2 bg-transparent border border-border text-foreground font-medium rounded-md text-sm 
+  @apply px-4 py-2 bg-transparent border border-border text-foreground font-medium rounded-md text-sm
          hover:bg-muted transition-colors flex items-center gap-2;
 }
 
 .btn-destructive {
-  @apply px-4 py-2 bg-destructive/20 text-destructive font-medium rounded-md text-sm 
+  @apply px-4 py-2 bg-destructive/20 text-destructive font-medium rounded-md text-sm
          hover:bg-destructive/30 transition-colors flex items-center gap-2;
 }
 
@@ -507,7 +507,7 @@
 
 /* Light mode: soften elevation globally to reduce heavy shadows */
 .light .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,0.06) !important; }
-.light .shadow, 
+.light .shadow,
 .light .shadow-md { box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important; }
 .light .shadow-lg { box-shadow: 0 6px 14px -6px rgba(0,0,0,0.10) !important; }
 .light .shadow-xl { box-shadow: 0 10px 18px -8px rgba(0,0,0,0.12) !important; }

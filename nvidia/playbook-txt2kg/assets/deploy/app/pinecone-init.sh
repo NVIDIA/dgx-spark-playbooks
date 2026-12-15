@@ -44,4 +44,4 @@ curl -v -X POST "http://pinecone:5080/indexes" \
     "metric": "cosine"
   }'
 
-echo "Pinecone initialization complete" 
+echo "Pinecone initialization complete"

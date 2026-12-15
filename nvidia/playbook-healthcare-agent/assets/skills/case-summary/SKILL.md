@@ -38,7 +38,7 @@ Use your fhir-basics skill to query the FHIR endpoints. Use your clinical-knowle
 
 ## Output Format
 
-```
+```text
 ============================================================
 PATIENT CASE SUMMARY
 ============================================================

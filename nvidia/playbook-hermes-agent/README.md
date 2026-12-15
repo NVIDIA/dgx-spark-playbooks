@@ -108,15 +108,6 @@ You cannot eliminate all risk; proceed at your own risk. **Recommended security 
 
 ## Instructions
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/hermes-agent.md and complete this playbook on this machine: Run Hermes Agent with a Local LLM. Fetch that .md URL directly; the non-.md page is a JavaScript shell. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 > [!NOTE] These instructions target **Linux** on a supported hardware platform. Keep a separate terminal running vLLM while you install and use Hermes. Telegram messaging is **optional** — complete Steps 1–8 for terminal use first; only then follow the optional Telegram section at the bottom if you want a messaging gateway.
 
 ## Step 1. Verify your environment
@@ -168,21 +159,21 @@ The installer walks you through an interactive setup wizard. This playbook uses 
 ### 3a. Installer basics
 
 1. **"Install ripgrep for faster file search ffmpeg for TTS voice messages? [Y/n]"** — Press **Enter** to accept the default and install both helpers. If `sudo` asks for your password, enter your Linux user password. If you skip this step or run without a terminal, Hermes still works, but file search falls back to slower tools and TTS voice-message support is limited. You can install the helpers later with `sudo apt install -y ripgrep ffmpeg`.  
-     
+
 2. **"How would you like to set up Hermes?"** — Choose **Blank Slate**. It starts with everything off except the bare minimum, still offers the provider prompts used in the rest of this step, and lets you opt in to individual capabilities later. For context on the other options: **Quick Setup** does not offer provider selection — it signs in through [**https://portal.nousresearch.com**](https://portal.nousresearch.com) (registration or login required) instead, so it won't point Hermes at the local model endpoint on your hardware — and **Full setup** walks through every provider, tool, and plugin option — this playbook uses Blank Slate to get users started quickly.
 
 ### 3b. Point Hermes at your local model
 
 1. **"Select provider"** — The wizard lists many hosted providers; scroll past them and choose **Custom endpoint (enter URL manually)** so Hermes can be pointed at the model endpoint running on your hardware. (If the machine already has saved endpoints, entries like **Local (localhost:8000)** appear near the bottom of the list — selecting the matching saved entry works too.)  
-     
+
 2. **"API base URL [e.g. https://api.example.com/v1]:"** — *If this prompt appears*, enter the URL of your local model server. For the local vLLM endpoint from Step 2, use `http://localhost:8000/v1`. (Depending on installer version or prior config, this question is sometimes skipped when the endpoint is already inferred—continue with the prompts you do see.)  
-     
+
 3. **"API key [optional]"** — Leave blank and press **Enter**; vLLM does not require a key for a local model.  
-     
+
 4. **Model selection** — The installer lists the models served by your local endpoint (vLLM reports these via `/v1/models`). Select the model ID you served with vLLM in Step 2.  
-     
+
 5. **"Context length in tokens [leave blank for auto-detect]:"** — Press **Enter** to let Hermes auto-detect the context length from the served model.  
-     
+
 6. **"Display name [Local (localhost:8000)]"** — Press **Enter** to accept the suggested label, or type a custom name to identify this endpoint in the Hermes UI.
 
 #### DGX Station: DeepSeek V4 Flash 0731 settings
@@ -226,7 +217,7 @@ Replace `<served-model-id>` with the model ID returned by `curl -sS http://local
 ### 3d. Finish the wizard and verify
 
 1. **"Your minimal agent is ready. What next?"** — Choose **Start with everything disabled — finish now (most minimal)**. You can enable capabilities later at any time.  
-     
+
 2. **Reload your shell** to make the `hermes` command available, then verify the command resolves:
 
 ```shell
@@ -244,7 +235,7 @@ You now have a working Hermes install for terminal use. Steps 4–8 below are op
 You configured an initial model during the Hermes install. To switch to a different one later, restart vLLM serving the new model handle, then re-point Hermes at the same local endpoint.
 
 1. Stop the current vLLM server, then use the recipe for the new model in the [Serve LLMs with vLLM](https://build.nvidia.com/playbooks/vllm/intermediate) playbook (or the [vLLM cluster](https://build.nvidia.com/playbooks/vllm-cluster/intermediate) playbook for a cluster). Do not reuse the previous model's settings for a different model unless that recipe documents them.
-     
+
 2. Launch the Hermes model picker:
 
 ```shell
@@ -252,10 +243,10 @@ hermes model
 ```
 
 3. At the **"Select Provider"** prompt, choose **Custom endpoint (enter URL manually)**.  
-     
+
 4. **If you see the “API base URL” prompt**, enter the same local vLLM endpoint as before:
 
-```
+```text
 http://localhost:8000/v1
 ```
 
@@ -336,7 +327,7 @@ If you intend a **full** removal, delete it manually (this is irreversible):
 rm -rf ~/.hermes
 ```
 
-## Step 9. Tips & Tricks 
+## Step 9. Tips & Tricks
 
 1. **Inspect the agent's reasoning for observability.** Inside the TUI, run `/reasoning show` to surface the model's intermediate reasoning alongside its responses. This is especially useful for following the agent's progress on multi-step or complex problems and for debugging unexpected answers.  
 2. **Try a multi-step task to trigger skill creation.** For example, ask the agent how to set up email — Hermes will walk through the configuration with you and, on completing a non-trivial task like this, may autonomously persist a reusable skill so the next email-related request is faster.  
@@ -367,19 +358,19 @@ hermes gateway setup
 ```
 
 1. **"Select platforms to configure:"** — The command shows a multi-select list of messaging platforms. Navigate to **Telegram**, press **SPACE** to select it, then press **ENTER** to confirm. The remaining steps use Telegram as the example; the same flow applies to other supported gateways.  
-     
+
    > [!TIP] **If Telegram questions are skipped:** Some users see **“Setup complete”** or **“Messaging Platforms (Gateway) configuration complete!”** immediately after choosing Telegram, without token or user-ID prompts. That usually means a prior partial Telegram state exists. Re-run **`hermes gateway setup`** and select Telegram again to supply the bot token and allowed user IDs. (If the CLI suggests `hermes setup gateway` but that flow still skips prompts, use **`hermes gateway setup`**. If it keeps skipping, see **Start over from scratch** in the Troubleshooting tab.) Follow the printed **`sudo`** lines to register the gateway service (if a printed `sudo hermes …` command fails with `command not found`, see the Troubleshooting tab).  
-     
+
 2. **"Telegram bot token:"** — Open Telegram and start a chat with [@BotFather](https://t.me/BotFather), follow its guided flow to create a new bot, then paste the token BotFather returns into this prompt. **Tip:** Installing [Telegram Desktop](https://desktop.telegram.org/) on the same machine as your SSH session lets you **copy the token from Telegram and paste into the terminal** without retyping it from your phone. The terminal will not echo any characters as the token is pasted — this is expected. Press **Enter** to submit; the installer should respond with `Telegram token saved`.  
-     
+
 3. **"Allowed user IDs (comma-separated, leave empty for open access):"** — To restrict the bot to specific Telegram accounts, follow the on-screen instructions to look up your numeric Telegram user ID, then enter one or more IDs separated by commas. Leaving this field blank allows anyone who can reach the bot to use it, which is generally not recommended.  
-     
+
 4. **"Use your user ID (<your-id>) as the home channel? [Y/n]:"** — Press **Enter** to accept. This designates your own Telegram account as the default channel Hermes will use for proactive messages and scheduled deliveries.  
-     
+
 5. **"Install the gateway as a systemd service? (runs in background, starts on boot) [Y/n]:"** — Press **Enter** to accept. The gateway will run as a background service.  
-     
+
 6. **"Choose how the gateway should run in the background:"** — Choose **System service** if you want Hermes to start at boot without requiring an interactive login. The service will still run under your user account so it can read your Hermes configuration; only installation requires `sudo`. If this prompt doesn't appear or you need to (re)install the service manually, run `sudo "$(which hermes)" gateway install --system --run-as-user "$USER"`.  
-     
+
 7. **Verify the gateway.** After configuration, confirm the gateway unit is active and recent logs look healthy (replace `<hermes-gateway-unit>` with the **exact** `*.service` name the installer printed—often something containing `hermes` and `gateway`):
 
 ```shell
@@ -391,19 +382,17 @@ sudo journalctl -u <hermes-gateway-unit> -e --no-pager -n 50
 
    If `systemctl status` or `systemctl --user status` shows **active (running)** and logs are not repeating connection errors to Telegram, the service side is in good shape. If logs show TLS timeouts or “connection refused” to Telegram hosts, re-run the **outbound HTTPS** check in **O1** above.
 
-   
+
 
 8. **Talk to Hermes from Telegram.** The gateway is now running as a background service, so you can reach Hermes from any Telegram client without a terminal session:  
-     
+
    - Open Telegram (mobile or desktop) and search for your bot by the username you assigned through @BotFather.  
    - Open the chat with the bot and tap **Start** (or send `/start`) on first contact.  
    - Send the message **`hello`**. Hermes will reply through the bot, confirming the gateway is wired to your hardware and the underlying model.
 
-   > 
-
    > [!NOTE] After **`/start`**, Telegram may show a generic **“Unknown command”**-style message from the bot. That can be normal for bots that only implement free-form chat. **Ignore that message and send `hello` anyway**—Hermes should respond to normal text once the gateway and model are healthy.
 
-   
+
 
    From here you can send any prompt you would normally type in the TUI — Hermes will run on your hardware platform and stream the response back to Telegram.
 

@@ -69,6 +69,7 @@ Use DGX Sparks with the same memory size in one cluster: all 64 GB or all 128 GB
 **Hardware requirements**
 
 - Two to four DGX Sparks with the necessary QSFP cables (switch required for four Sparks). **All paths**
+- Complete [Connect Multiple DGX Sparks for Distributed Workloads](https://build.nvidia.com/playbooks/connect-multiple-sparks) to configure and verify the high-speed interconnect and inter-device SSH. **All paths**
 - Two DGX Sparks for the current command-line examples. **Intermediate · Advanced**
 
 **Software and access requirements**

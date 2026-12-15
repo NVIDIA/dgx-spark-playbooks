@@ -29,8 +29,8 @@ interface GraphVisualizationProps {
   initialMode?: '2d' | '3d'
 }
 
-export function GraphVisualization({ 
-  triples, 
+export function GraphVisualization({
+  triples,
   fullscreen = false,
   highlightedNodes = [],
   layoutType = "force",
@@ -42,7 +42,7 @@ export function GraphVisualization({
   const [error, setError] = useState<string | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const loadTimerRef = useRef<NodeJS.Timeout | null>(null)
-  
+
   // Handle 3D view errors that come from the iframe
   const handleIframeError = useCallback((event: MessageEvent) => {
     if (event.data && event.data.type === '3d-graph-error') {
@@ -50,18 +50,18 @@ export function GraphVisualization({
       setIsLoading(false);
     }
   }, []);
-  
+
   // Handle 3D view in an iframe to completely isolate it from the main DOM
   useEffect(() => {
     if (use3D) {
       setIsLoading(true);
       setError(null);
-      
+
       // Set a safety timeout in case the iframe never loads
       loadTimerRef.current = setTimeout(() => {
         setIsLoading(false);
       }, 10000); // 10 second timeout
-      
+
       if (iframeRef.current) {
         // Create an event listener to know when the iframe is loaded
         const handleLoad = () => {
@@ -69,48 +69,48 @@ export function GraphVisualization({
             clearTimeout(loadTimerRef.current);
             loadTimerRef.current = null;
           }
-          
+
           setTimeout(() => {
             setIsLoading(false);
           }, 2000);
         };
-        
+
         // Add the event listener
         iframeRef.current.addEventListener('load', handleLoad);
-        
+
         // Add message listener for error communication
         window.addEventListener('message', handleIframeError);
-        
+
         try {
           // Get graph ID from URL if available
           const params = new URLSearchParams(window.location.search);
           const graphId = params.get("id");
-          
+
           // Add highlighted nodes and layout type to the iframe parameters
-          const highlightedNodesParam = highlightedNodes.length > 0 
-            ? `&highlightedNodes=${encodeURIComponent(JSON.stringify(highlightedNodes))}` 
+          const highlightedNodesParam = highlightedNodes.length > 0
+            ? `&highlightedNodes=${encodeURIComponent(JSON.stringify(highlightedNodes))}`
             : '';
-          
+
           const timestamp = Date.now();
           const baseParams = `&fullscreen=${fullscreen}&layout=${layoutType}${highlightedNodesParam}&t=${timestamp}`;
-          
+
           let iframeSrc = '';
-          
+
           if (graphId) {
             // If we have a graph ID, we can just pass that
             iframeSrc = `/graph3d?id=${graphId}${baseParams}`;
           } else {
             // For large triples data, try to use stored database triples first
             const MAX_URL_TRIPLES = 100; // Maximum number of triples to include in URL
-            
+
             if (triples.length > MAX_URL_TRIPLES) {
               console.log(`Large dataset detected (${triples.length} triples), attempting to use stored database triples`);
-              
+
               // Try to store in database first, then use stored source
               fetch('/api/graph-db/triples', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                   triples: triples,
                   documentName: 'Graph Visualization Data'
                 })
@@ -159,7 +159,7 @@ export function GraphVisualization({
                   }
                 }
               });
-              
+
               // Set initial iframe src to stored source (will be updated by the fetch above)
               iframeSrc = `/graph3d?source=stored${baseParams}`;
             } else {
@@ -167,7 +167,7 @@ export function GraphVisualization({
               iframeSrc = `/graph3d?triples=${encodeURIComponent(JSON.stringify(triples))}${baseParams}`;
             }
           }
-          
+
           // Set the iframe source
           iframeRef.current.src = iframeSrc;
         } catch (err) {
@@ -175,7 +175,7 @@ export function GraphVisualization({
           setError("Failed to prepare graph data for visualization");
           setIsLoading(false);
         }
-        
+
         // Clean up
         return () => {
           if (loadTimerRef.current) {
@@ -189,19 +189,19 @@ export function GraphVisualization({
       }
     }
   }, [use3D, triples, fullscreen, handleIframeError, highlightedNodes, layoutType]);
-  
+
   // Handle switching to 2D view
   const switchTo2D = () => {
     setUse3D(false);
     setError(null);
   };
-  
+
   // Handle switching to 3D view
   const switchTo3D = () => {
     setUse3D(true);
     setError(null);
   };
-  
+
   return (
     <div className={`relative ${fullscreen ? "h-full" : "h-[500px]"}`}>
       {use3D ? (
@@ -212,7 +212,7 @@ export function GraphVisualization({
             title="3D Graph Visualization"
             sandbox="allow-scripts allow-same-origin"
           />
-          
+
           <button
             onClick={switchTo2D}
             className="absolute bottom-2 right-2 px-3 py-1.5 bg-black/70 hover:bg-black/90 text-white text-xs rounded-full flex items-center gap-1.5 z-20"
@@ -221,7 +221,7 @@ export function GraphVisualization({
             <LayoutGrid className="h-3.5 w-3.5" />
             <span>2D View</span>
           </button>
-          
+
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/70 z-10">
               <div className="flex flex-col items-center gap-3">
@@ -231,7 +231,7 @@ export function GraphVisualization({
               </div>
             </div>
           )}
-          
+
           {error && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-10">
               <div className="text-red-500 p-6 bg-black/90 rounded-lg max-w-md text-center">
@@ -250,12 +250,12 @@ export function GraphVisualization({
         </div>
       ) : (
         <div className="relative h-full w-full">
-          <FallbackGraph 
-            triples={triples} 
+          <FallbackGraph
+            triples={triples}
             fullscreen={fullscreen}
             highlightedNodes={highlightedNodes}
           />
-          
+
           <button
             onClick={switchTo3D}
             className="absolute bottom-2 right-2 px-3 py-1.5 bg-black/70 hover:bg-black/90 text-white text-xs rounded-full flex items-center gap-1.5"
@@ -268,4 +268,3 @@ export function GraphVisualization({
     </div>
   )
 }
-

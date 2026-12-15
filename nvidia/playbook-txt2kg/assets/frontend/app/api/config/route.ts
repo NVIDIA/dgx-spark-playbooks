@@ -27,4 +27,4 @@ export async function GET() {
     vllmModel: process.env.VLLM_MODEL || 'meta-llama/Llama-3.2-3B-Instruct',
     // Add other config values as needed
   });
-} 
+}

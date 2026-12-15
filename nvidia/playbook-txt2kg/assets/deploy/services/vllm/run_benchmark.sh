@@ -65,7 +65,7 @@ check_dependencies() {
         echo -e "${RED}❌ Python3 is required but not installed${NC}"
         exit 1
     fi
-    
+
     if ! python3 -c "import aiohttp, asyncio" &> /dev/null; then
         echo -e "${YELLOW}⚠️  Installing required Python packages...${NC}"
         pip3 install aiohttp asyncio
@@ -77,7 +77,7 @@ check_nvidia_docker() {
         echo -e "${RED}❌ Docker is required but not installed${NC}"
         exit 1
     fi
-    
+
     if ! docker info | grep -q "nvidia"; then
         echo -e "${YELLOW}⚠️  NVIDIA Docker runtime not detected. Make sure nvidia-container-toolkit is installed${NC}"
     fi
@@ -85,27 +85,27 @@ check_nvidia_docker() {
 
 start_vllm_service() {
     echo -e "${BLUE}🚀 Starting vLLM Llama3 8B service...${NC}"
-    
+
     cd "$SCRIPT_DIR"
     docker-compose -f docker-compose.llama3-8b.yml up -d vllm-llama3-8b
-    
+
     echo -e "${YELLOW}⏳ Waiting for model to load (this may take several minutes)...${NC}"
-    
+
     # Wait for service to be healthy
     local max_attempts=60  # 10 minutes
     local attempt=1
-    
+
     while [ $attempt -le $max_attempts ]; do
         if curl -sf "$VLLM_URL/v1/models" > /dev/null 2>&1; then
             echo -e "${GREEN}✅ vLLM service is ready!${NC}"
             return 0
         fi
-        
+
         echo -e "${YELLOW}⏳ Attempt $attempt/$max_attempts - waiting for service...${NC}"
         sleep 10
         ((attempt++))
     done
-    
+
     echo -e "${RED}❌ vLLM service failed to start within timeout${NC}"
     echo -e "${YELLOW}📋 Checking service logs:${NC}"
     docker-compose -f docker-compose.llama3-8b.yml logs vllm-llama3-8b
@@ -114,20 +114,20 @@ start_vllm_service() {
 
 run_benchmark() {
     local cmd_args=("--url" "$VLLM_URL" "--runs" "$RUNS" "--max-tokens" "$MAX_TOKENS")
-    
+
     if [ -n "$OUTPUT_FILE" ]; then
         cmd_args+=("--output" "$OUTPUT_FILE")
     fi
-    
+
     if [ "$HEALTH_CHECK_ONLY" = true ]; then
         cmd_args+=("--health-check-only")
     fi
-    
+
     echo -e "${BLUE}🧪 Running vLLM Llama3 8B benchmark...${NC}"
     echo -e "${BLUE}URL: $VLLM_URL${NC}"
     echo -e "${BLUE}Runs per prompt: $RUNS${NC}"
     echo -e "${BLUE}Max tokens: $MAX_TOKENS${NC}"
-    
+
     if [ "$USE_DOCKER" = true ]; then
         # Run benchmark in Docker
         cd "$SCRIPT_DIR"
@@ -191,20 +191,20 @@ print_header
 
 if [ "$USE_DOCKER" = true ]; then
     check_nvidia_docker
-    
+
     if [ "$START_SERVICE" = true ]; then
         start_vllm_service
     fi
-    
+
     run_benchmark
 else
     check_dependencies
-    
+
     if [ "$START_SERVICE" = true ]; then
         echo -e "${YELLOW}⚠️  --start-service only works with --docker flag${NC}"
         exit 1
     fi
-    
+
     run_benchmark
 fi
 

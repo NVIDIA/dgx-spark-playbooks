@@ -34,7 +34,7 @@ fi
 # Check if Redis is available (optional for session storage)
 if command -v redis-server >/dev/null 2>&1; then
     echo "✓ Redis available for session storage"
-    
+
     # Start Redis if not running
     if ! pgrep -x "redis-server" > /dev/null; then
         echo "Starting Redis server..."
@@ -65,20 +65,21 @@ start_service() {
     local script_path=$2
     local port=$3
     local log_file=$4
-    
+
     echo "Starting $service_name on port $port..."
-    
+
     # Kill existing process if running
     if lsof -Pi :$port -sTCP:LISTEN -t >/dev/null; then
         echo "  Killing existing process on port $port"
+        # shellcheck disable=SC2046 # lsof -t may print several PIDs; kill each one
         kill $(lsof -t -i:$port) 2>/dev/null || true
         sleep 2
     fi
-    
+
     # Start the service
     python $script_path > logs/$log_file 2>&1 &
     local pid=$!
-    
+
     # Wait a moment and check if it started successfully
     sleep 3
     if kill -0 $pid 2>/dev/null; then
@@ -144,13 +145,13 @@ if [ $? -eq 0 ]; then
     echo "  - Run on GPU server for maximum performance"
     echo "  - Use iframe embedding to isolate visualization"
     echo ""
-    
+
     # Start a simple monitoring script
     echo "🔍 Starting service monitor..."
     monitor_services() {
         while true; do
             sleep 30
-            
+
             # Check if services are still running
             if [ -f logs/remotegpurenderer_pid.txt ]; then
                 pid=$(cat logs/remotegpurenderer_pid.txt)
@@ -161,16 +162,16 @@ if [ $? -eq 0 ]; then
             fi
         done
     }
-    
+
     # Run monitor in background
     monitor_services &
     echo $! > logs/monitor_pid.txt
-    
+
     echo "✅ All services started and monitoring enabled!"
     echo ""
     echo "To stop all services, run: ./stop_remote_gpu_services.sh"
     echo "To view logs in real-time: tail -f logs/remote_gpu_rendering.log"
-    
+
 else
     echo ""
     echo "❌ Failed to start Remote GPU Rendering Service"
@@ -179,4 +180,4 @@ else
     echo "  - RAPIDS (optional): conda install -c rapidsai cudf cugraph"
     echo "  - Redis (optional): sudo apt-get install redis-server"
     exit 1
-fi 
+fi

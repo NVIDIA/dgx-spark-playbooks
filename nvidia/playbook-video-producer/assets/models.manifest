@@ -1,0 +1,16 @@
+# Models used by the public Hermes setup.
+# Ollama tags are mutable: record resolved digests when validating a release.
+# format: role | source | id | tag/revision | notes
+brain | ollama | devstral-small-2 | latest | base weights
+brain_hermes | ollama | devstral-small-2 | hermes | local 65536-context tag
+brain_hermes_static | ollama | devstral-small-2 | hermes-static | selected Hermes driver
+vision | ollama | gemma4 | 12b | selected setup default
+vision_hq | ollama | gemma4 | 26b | optional pull-models.ps1 -IncludeVisionHQ; not selected automatically
+asr | github | ggml-org/whisper.cpp | b5130 | ARM64 CUDA archive pinned in deploy/native-assets.json
+asr_model | hf | ggerganov/whisper.cpp | ggml-base.en.bin | SHA-256 pinned in deploy/native-assets.json
+semantic_search | hf | sentence-transformers/all-MiniLM-L6-v2 | default revision | cached during setup; offline at runtime
+
+# Driver tags are created in dependency order by deploy/pull-models.ps1.
+# FFmpeg and Python dependencies are installed by setup-hermes.ps1.
+# Editor/playbook transcription uses Whisper's bundled CUDA libraries.
+# The explicit demo DLL option and validation limits are in docs/configuration.md#demo-runtime-option.

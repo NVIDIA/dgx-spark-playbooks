@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error('Error in Ollama API:', error);
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to connect to Ollama server',
         details: error instanceof Error ? error.message : String(error)
       },
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const startTime = Date.now();
   console.log(`[${new Date().toISOString()}] /api/ollama: POST request received`);
-  
+
   try {
     const { text, model = 'qwen3:1.7b', temperature = 0.1, maxTokens = 4096 } = await req.json();
     console.log(`[${new Date().toISOString()}] /api/ollama: Parsed body - model: ${model}, text length: ${text?.length || 0}, maxTokens: ${maxTokens}`);
@@ -86,13 +86,13 @@ Guidelines:
 
     console.log(`[${new Date().toISOString()}] /api/ollama: Calling llmService.generateOllamaCompletion with model: ${model}`);
     const llmStartTime = Date.now();
-    
+
     const response = await llmService.generateOllamaCompletion(
       model,
       messages,
       { temperature, maxTokens }
     );
-    
+
     const llmDuration = ((Date.now() - llmStartTime) / 1000).toFixed(2);
     console.log(`[${new Date().toISOString()}] /api/ollama: LLM completion received after ${llmDuration}s, response length: ${response?.length || 0}`);
 
@@ -114,7 +114,7 @@ Guidelines:
 
     const totalDuration = ((Date.now() - startTime) / 1000).toFixed(2);
     console.log(`[${new Date().toISOString()}] /api/ollama: Returning ${triples.length} triples, total duration: ${totalDuration}s`);
-    
+
     return NextResponse.json({
       triples: triples.map((triple, index) => ({
         ...triple,
@@ -136,7 +136,7 @@ Guidelines:
     const totalDuration = ((Date.now() - startTime) / 1000).toFixed(2);
     console.error(`[${new Date().toISOString()}] /api/ollama: Error after ${totalDuration}s:`, error);
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to extract triples with Ollama',
         details: error instanceof Error ? error.message : String(error)
       },
@@ -149,7 +149,7 @@ Guidelines:
 function parseTriplesFallback(text: string): Array<{subject: string, predicate: string, object: string}> {
   const triples = [];
   const lines = text.split('\n');
-  
+
   for (const line of lines) {
     // Look for patterns like "Subject - Predicate - Object" or similar
     const tripleMatch = line.match(/^[\s\-\*\d\.]*(.+?)\s*[\-\|]\s*(.+?)\s*[\-\|]\s*(.+)$/);
@@ -160,7 +160,7 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
         object: tripleMatch[3].trim()
       });
     }
-    
+
     // Also look for JSON-like objects in the text
     const jsonObjectMatch = line.match(/\{\s*"subject"\s*:\s*"([^"]+)"\s*,\s*"predicate"\s*:\s*"([^"]+)"\s*,\s*"object"\s*:\s*"([^"]+)"\s*\}/);
     if (jsonObjectMatch) {
@@ -171,6 +171,6 @@ function parseTriplesFallback(text: string): Array<{subject: string, predicate: 
       });
     }
   }
-  
+
   return triples;
 }

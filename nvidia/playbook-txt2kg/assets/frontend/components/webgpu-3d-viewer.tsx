@@ -55,12 +55,12 @@ interface RenderingMode {
   recommended?: boolean
 }
 
-export function WebGPU3DViewer({ 
-  graphData, 
+export function WebGPU3DViewer({
+  graphData,
   remoteServiceUrl = 'http://localhost:8083',
   enableClustering = true,
   onClusteringUpdate,
-  onError 
+  onError
 }: WebGPU3DViewerProps) {
   const [activeMode, setActiveMode] = useState<string>('local')
   const [isInitializing, setIsInitializing] = useState(true)
@@ -74,13 +74,13 @@ export function WebGPU3DViewer({
     const initializeCapabilities = async () => {
       try {
         setIsInitializing(true)
-        
+
         // Initialize local WebGPU clustering engine
         const engine = new WebGPUClusteringEngine([32, 18, 24])
         await new Promise(resolve => setTimeout(resolve, 200)) // Give time to initialize
-        
+
         setClusteringEngine(engine)
-        
+
         // Determine available rendering modes
         const modes: RenderingMode[] = [
           {
@@ -98,13 +98,13 @@ export function WebGPU3DViewer({
             recommended: !engine.isAvailable()
           }
         ]
-        
+
         setRenderingModes(modes)
-        
+
         // Auto-select best available mode
         const recommendedMode = modes.find(m => m.recommended && m.available)
         const fallbackMode = modes.find(m => m.available)
-        
+
         if (recommendedMode) {
           setActiveMode(recommendedMode.id)
           toast({
@@ -121,7 +121,7 @@ export function WebGPU3DViewer({
         } else {
           onError?.('No rendering modes available')
         }
-        
+
       } catch (error) {
         console.error('Failed to initialize 3D viewer capabilities:', error)
         onError?.(`Initialization failed: ${error}`)
@@ -146,17 +146,17 @@ export function WebGPU3DViewer({
   useEffect(() => {
     if (graphData && onClusteringUpdate) {
       const startTime = performance.now()
-      
+
       // Simulate clustering time for performance metrics
       // In a real implementation, this would come from the actual clustering engine
       const nodeCount = graphData.nodes?.length || 0
       const linkCount = graphData.links?.length || 0
-      
+
       if (nodeCount > 0) {
         // Simulate clustering processing time based on node count
         const clusteringTime = enableClustering ? Math.max(10, nodeCount * 0.01) : 0
         const renderingTime = performance.now() - startTime
-        
+
         setTimeout(() => {
           onClusteringUpdate({
             renderingTime,
@@ -192,9 +192,9 @@ export function WebGPU3DViewer({
         </CardHeader>
         <CardContent>
           <p>Detecting WebGPU capabilities and remote services...</p>
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             className="mt-4"
             onClick={() => setIsInitializing(false)}
           >
@@ -217,7 +217,7 @@ export function WebGPU3DViewer({
         <CardContent>
           <Alert>
             <AlertDescription>
-              Neither local WebGPU nor remote GPU services are available. 
+              Neither local WebGPU nor remote GPU services are available.
               Please ensure WebGPU is supported in your browser or that the remote service is running.
             </AlertDescription>
           </Alert>
@@ -232,9 +232,9 @@ export function WebGPU3DViewer({
       <Tabs value={activeMode} onValueChange={handleModeChange}>
         <TabsList className="grid w-full grid-cols-3">
           {renderingModes.map((mode) => (
-            <TabsTrigger 
+            <TabsTrigger
               key={mode.id}
-              value={mode.id} 
+              value={mode.id}
               disabled={!mode.available}
               className="flex items-center gap-2"
             >
@@ -291,11 +291,11 @@ export function WebGPU3DViewer({
                       {enableClustering ? "Enabled" : "Disabled"}
                     </Badge>
                   </div>
-                  
+
                   {/* Standard 3D Force Graph */}
                   <div className="h-[500px] border rounded-lg bg-black">
                     {graphData ? (
-                      <ForceGraphWrapper 
+                      <ForceGraphWrapper
                         jsonData={graphData}
                         fullscreen={false}
                         layoutType="3d"
@@ -373,11 +373,11 @@ export function WebGPU3DViewer({
                       {enableClustering ? "Server GPU" : "Disabled"}
                     </Badge>
                   </div>
-                  
+
                   {/* Enhanced ForceGraphWrapper with remote GPU clustering */}
                   <div className="h-[500px] border rounded-lg bg-black">
                     {graphData ? (
-                      <ForceGraphWrapper 
+                      <ForceGraphWrapper
                         jsonData={graphData}
                         fullscreen={false}
                         layoutType="3d"
@@ -425,7 +425,7 @@ export function WebGPU3DViewer({
                   {clusteringEngine?.isAvailable() ? 'Available' : 'Not Available'}
                 </Badge>
               </div>
-              
+
               <div className="space-y-1">
                 <p className="font-medium">Clustering</p>
                 <Badge variant={clusteringEngine?.isAvailable() ? 'default' : 'secondary'}>

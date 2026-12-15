@@ -40,13 +40,13 @@ export interface RagParams {
   queryMode?: QueryMode;
 }
 
-export function RagQuery({ 
-  onQuerySubmit, 
-  clearResults, 
-  isLoading, 
+export function RagQuery({
+  onQuerySubmit,
+  clearResults,
+  isLoading,
   error,
   className,
-  vectorEnabled 
+  vectorEnabled
 }: RagQueryProps) {
   const [query, setQuery] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -73,10 +73,10 @@ export function RagQuery({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!query.trim()) return;
-    
+
     // Set the appropriate params based on the selected query mode
     const updatedParams = { ...params };
-    
+
     if (queryMode === 'pure-rag') {
       updatedParams.usePureRag = true;
       updatedParams.useVectorSearch = false;
@@ -88,7 +88,7 @@ export function RagQuery({
       updatedParams.usePureRag = false;
       updatedParams.useVectorSearch = false;
     }
-    
+
     // Pass the current queryMode to the parent component
     await onQuerySubmit(query, {
       ...updatedParams,
@@ -109,7 +109,7 @@ export function RagQuery({
   const handleQueryModeChange = (mode: QueryMode) => {
     console.log(`Changing query mode to: ${mode}`);
     setQueryMode(mode);
-    
+
     // Force update params based on the selected mode
     const updatedParams = { ...params };
     if (mode === 'pure-rag') {
@@ -139,7 +139,7 @@ export function RagQuery({
           Query your knowledge graph using natural language
         </p>
       </div>
-      
+
       {/* Query Type Selection */}
       <div className="mb-5">
         <h3 className="text-xs font-semibold text-foreground mb-3">Select Query Type</h3>
@@ -149,10 +149,10 @@ export function RagQuery({
             onClick={() => handleQueryModeChange('pure-rag')}
             disabled={!vectorEnabled}
             className={`relative flex flex-col items-center p-3 border rounded-lg transition-all duration-200 hover:shadow-md ${
-              queryMode === 'pure-rag' 
+              queryMode === 'pure-rag'
                 ? 'border-nvidia-green bg-nvidia-green/10 text-nvidia-green shadow-xs'
-                : vectorEnabled 
-                  ? 'border-border/40 hover:border-border/60 hover:bg-muted/20' 
+                : vectorEnabled
+                  ? 'border-border/40 hover:border-border/60 hover:bg-muted/20'
                   : 'border-border/30 opacity-50 cursor-not-allowed'
             }`}
           >
@@ -177,7 +177,7 @@ export function RagQuery({
             type="button"
             onClick={() => handleQueryModeChange('traditional')}
             className={`relative flex flex-col items-center p-3 border rounded-lg transition-all duration-200 hover:shadow-md ${
-              queryMode === 'traditional' 
+              queryMode === 'traditional'
                 ? 'border-nvidia-green bg-nvidia-green/10 text-nvidia-green shadow-xs'
                 : 'border-border/40 hover:border-border/60 hover:bg-muted/20'
             }`}
@@ -193,7 +193,7 @@ export function RagQuery({
               <div className="absolute top-2 right-2 w-1.5 h-1.5 bg-nvidia-green rounded-full"></div>
             )}
           </button>
-          
+
           <button
             type="button"
             onClick={() => handleQueryModeChange('vector-search')}
@@ -214,7 +214,7 @@ export function RagQuery({
           </button>
         </div>
       </div>
-      
+
       {/* LLM Selection */}
       <div className="mb-6 flex items-center justify-between">
         <div>
@@ -223,15 +223,15 @@ export function RagQuery({
         </div>
         <LLMSelectorCompact />
       </div>
-      
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="flex gap-3">
           <div className="relative flex-1">
             <input
               type="text"
               placeholder={
-                queryMode === 'pure-rag' 
-                  ? "Ask a question using RAG..." 
+                queryMode === 'pure-rag'
+                  ? "Ask a question using RAG..."
                   : queryMode === 'vector-search'
                     ? "Ask a question about your vector-enhanced knowledge graph..."
                     : "Ask a question about your knowledge graph..."
@@ -243,9 +243,9 @@ export function RagQuery({
             />
             <SearchIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           </div>
-          <button 
-            type="submit" 
-            disabled={isLoading || !query.trim()} 
+          <button
+            type="submit"
+            disabled={isLoading || !query.trim()}
             className="px-6 py-3 bg-nvidia-green text-white hover:bg-nvidia-green/90 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none shadow-xs"
           >
             {isLoading ? "Searching..." : "Search"}
@@ -274,8 +274,8 @@ export function RagQuery({
         )}
 
         <div>
-          <button 
-            type="button" 
+          <button
+            type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2 font-medium"
           >
@@ -284,7 +284,7 @@ export function RagQuery({
             </svg>
             {showAdvanced ? "Hide" : "Show"} Advanced Parameters
           </button>
-          
+
           {showAdvanced && (
             <div className="mt-6 p-6 border border-border/40 rounded-xl bg-muted/10 space-y-6">
               {/* Only show graph-related parameters for traditional and vector search modes */}
@@ -361,4 +361,4 @@ export function RagQuery({
       </form>
     </div>
   );
-} 
+}

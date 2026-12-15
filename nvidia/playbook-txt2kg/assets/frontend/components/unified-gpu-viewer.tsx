@@ -49,7 +49,7 @@ interface UnifiedGPUViewerProps {
 interface ProcessingCapabilities {
   processing_modes: {
     pygraphistry_cloud: { available: boolean, description: string }
-    local_gpu: { available: boolean, description: string } 
+    local_gpu: { available: boolean, description: string }
     local_cpu: { available: boolean, description: string }
   }
   has_rapids: boolean
@@ -83,20 +83,20 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
   const [processedData, setProcessedData] = useState<ProcessedData | null>(null)
   const [capabilities, setCapabilities] = useState<ProcessingCapabilities | null>(null)
   const [serviceHealth, setServiceHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown')
-  
+
   // Processing mode and options
   const [processingMode, setProcessingMode] = useState<'pygraphistry_cloud' | 'local_gpu' | 'local_cpu'>('pygraphistry_cloud')
-  
+
   // PyGraphistry options
   const [layoutType, setLayoutType] = useState('force')
   const [gpuAcceleration, setGpuAcceleration] = useState(true)
   const [clustering, setClustering] = useState(false)
-  
-  // Local GPU options  
+
+  // Local GPU options
   const [layoutAlgorithm, setLayoutAlgorithm] = useState('force_atlas2')
   const [clusteringAlgorithm, setClusteringAlgorithm] = useState('leiden')
   const [computeCentrality, setComputeCentrality] = useState(true)
-  
+
   const { toast } = useToast()
   const wsRef = useRef<WebSocket | null>(null)
 
@@ -105,7 +105,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
     checkServiceHealth()
     getCapabilities()
     setupWebSocket()
-    
+
     return () => {
       if (wsRef.current) {
         wsRef.current.close()
@@ -133,7 +133,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
       if (response.ok) {
         const caps = await response.json()
         setCapabilities(caps)
-        
+
         // Set default mode based on capabilities
         if (caps.processing_modes.pygraphistry_cloud.available) {
           setProcessingMode('pygraphistry_cloud')
@@ -151,18 +151,18 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
   const setupWebSocket = () => {
     try {
       const ws = new WebSocket('ws://localhost:8080/ws')
-      
+
       ws.onopen = () => {
         console.log('WebSocket connected to unified service')
       }
-      
+
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data)
           if (message.type === 'graph_processed') {
             setProcessedData(message.data)
             setIsProcessing(false)
-            
+
             toast({
               title: "Processing Complete",
               description: `Processed ${message.data.stats.node_count} nodes with ${message.data.processing_mode}`,
@@ -172,7 +172,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
           console.error('WebSocket message error:', error)
         }
       }
-      
+
       wsRef.current = ws
     } catch (error) {
       console.error('WebSocket setup failed:', error)
@@ -190,7 +190,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
     }
 
     setIsProcessing(true)
-    
+
     try {
       const requestData = {
         graph_data: {
@@ -198,12 +198,12 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
           links: graphData.links
         },
         processing_mode: processingMode,
-        
+
         // PyGraphistry options
         layout_type: layoutType,
         gpu_acceleration: gpuAcceleration,
         clustering: clustering,
-        
+
         // Local GPU options
         layout_algorithm: layoutAlgorithm,
         clustering_algorithm: clusteringAlgorithm,
@@ -228,7 +228,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
         // Handle direct response if WebSocket not available
         setProcessedData(result)
         setIsProcessing(false)
-        
+
         toast({
           title: "Processing Complete",
           description: `Processed ${result.stats.node_count} nodes with ${result.processing_mode}`,
@@ -238,15 +238,15 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
     } catch (error) {
       console.error('Processing error:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-      
+
       toast({
         title: "Processing Failed",
         description: errorMessage,
         variant: "destructive"
       })
-      
+
       setIsProcessing(false)
-      
+
       if (onError) {
         onError(error instanceof Error ? error : new Error(errorMessage))
       }
@@ -256,11 +256,11 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
   const ServiceStatus = () => (
     <div className="flex items-center gap-2 text-sm">
       <div className={`w-2 h-2 rounded-full ${
-        serviceHealth === 'healthy' ? 'bg-green-500' : 
+        serviceHealth === 'healthy' ? 'bg-green-500' :
         serviceHealth === 'error' ? 'bg-red-500' : 'bg-yellow-500'
       }`} />
       <span>
-        Unified Service: {serviceHealth === 'healthy' ? 'Connected' : 
+        Unified Service: {serviceHealth === 'healthy' ? 'Connected' :
                          serviceHealth === 'error' ? 'Disconnected' : 'Checking...'}
       </span>
     </div>
@@ -438,7 +438,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
           </Tabs>
 
           {/* Action Button */}
-          <Button 
+          <Button
             onClick={processGraph}
             disabled={isProcessing || serviceHealth !== 'healthy'}
             className="w-full"
@@ -472,7 +472,7 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
           <CardContent className="space-y-4">
             {/* Statistics */}
             <StatsDisplay stats={processedData.stats} />
-            
+
             {/* Visualization */}
             <div className="w-full h-96 border rounded-lg overflow-hidden">
               {processedData.embed_url ? (
@@ -487,8 +487,8 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
                         Interactive GPU-accelerated visualization
                       </div>
                     </div>
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       size="sm"
                       onClick={() => window.open(processedData.embed_url, '_blank')}
                     >
@@ -522,4 +522,4 @@ export function UnifiedGPUViewer({ graphData, onError }: UnifiedGPUViewerProps) 
       )}
     </div>
   )
-} 
+}

@@ -16,6 +16,8 @@
 #
 
 import json
+import os
+import re
 import yaml
 import string
 import random
@@ -27,9 +29,11 @@ from PIL import Image
 import streamlit as st
 import torchvision.transforms as T
 from decord import VideoReader, cpu
-from transformers import AutoTokenizer, AutoModel
-from transformers.trainer_utils import get_last_checkpoint
+from transformers import AutoTokenizer
 from torchvision.transforms.functional import InterpolationMode
+
+from checkpoints import get_complete_checkpoint
+from src.internvl import NEXAR_PROMPT, load_internvl
 
 
 SCAP_PROMPT = """You are a vision-language assistant analyzing driving videos. You will receive a 5-second video clip of a specific scene. {prompt}
@@ -48,19 +52,19 @@ Focus on **what happens**, **when**, and **who/what is involved**, using only vi
 ### Task 2: Structured JSON
 Generate the caption from the perspective of the ego vehicle in a structured JSON object with:
 
-- `"caption"`: from Task 1  
-- `"event_type"`: "collision" | "near_miss" | "no_incident"  
-- `"rule_violations"`: choose relevant items from ["speeding", "failure_to_yield", "ignoring_traffic_signs"]  
-- `"intended_action"`: "turn_left" | "turn_right" | "change_lanes"  
-- `"traffic_density"`: "low" | "high"  
-- `"visibility"`: "good" | "bad"  
+- `"caption"`: from Task 1
+- `"event_type"`: "collision" | "near_miss" | "no_incident"
+- `"rule_violations"`: choose relevant items from ["speeding", "failure_to_yield", "ignoring_traffic_signs"]
+- `"intended_action"`: "turn_left" | "turn_right" | "change_lanes"
+- `"traffic_density"`: "low" | "high"
+- `"visibility"`: "good" | "bad"
 - `"scene"`: "Urban" | "Sub-urban" | "Rural" | "Highway"
 
 **Rules:**
-1. Use only visible info and metadata.  
-2. Do not invent details.  
-3. Include all fields; enum values must match allowed options.  
-4. Output a single valid JSON object—no extra text or markdown.  
+1. Use only visible info and metadata.
+2. Do not invent details.
+3. Include all fields; enum values must match allowed options.
+4. Output a single valid JSON object—no extra text or markdown.
 """
 
 
@@ -118,7 +122,7 @@ def main():
     if st.session_state.get("base_video_vlm", None) is None:
         st.toast("Loading model", icon="⏳", duration="short")
     base_model = initialize_model(config["inference"]["model_id"])
-    finetuned_model_path = get_last_checkpoint(config["inference"]["finetuned_model_id"])
+    finetuned_model_path = get_complete_checkpoint(config["inference"]["finetuned_model_id"])
     if finetuned_model_path is not None:
         finetuned_model = initialize_model(finetuned_model_path)
     else:
@@ -167,13 +171,13 @@ def main():
     columns = st.columns(2, gap="small")
     with columns[0]:
         with st.container(border=True):
-            st.write("##### :green[Base InternVL3-8B]")
+            st.write("##### :green[Base InternVL3.5-8B]")
             base_generation = st.empty()
             base_generation.write("...")
 
     with columns[1]:
         with st.container(border=True):
-            st.write("##### :green[Finetuned InternVL3-8B]")
+            st.write("##### :green[Finetuned InternVL3.5-8B]")
             finetuned_generation = st.empty()
             finetuned_generation.write("...")
 
@@ -198,11 +202,27 @@ def main():
                 if st.session_state["finetuned_video_vlm"].get("model", None) is not None:
                     with st.spinner("Running..."):
                         response = start_inference("finetuned")
-                    finetuned_generation.markdown(response)
-
-                    response = json.loads(response[7: -3].strip())
-                    response["caption"] = random_id() # replace caption with driver id
-                    st.session_state["df"].loc[len(st.session_state["df"])] = list(response.values())
+                    payload = response
+                    if isinstance(response, str):
+                        fenced_json = re.search(r"```(?:json)?\s*(.*?)```", response, re.IGNORECASE | re.DOTALL)
+                        payload = fenced_json[1] if fenced_json else response
+                    try:
+                        result = json.loads(payload)
+                        row = [
+                            random_id(),
+                            result["event_type"],
+                            result["rule_violations"],
+                            result["intended_action"],
+                            result["traffic_density"],
+                            result["scene"],
+                            result["visibility"],
+                        ]
+                    except (json.JSONDecodeError, KeyError, TypeError):
+                        finetuned_generation.text(response)
+                        st.warning("The fine-tuned model did not return the expected JSON. No row was added.")
+                    else:
+                        finetuned_generation.json(result)
+                        st.session_state["df"].loc[len(st.session_state["df"])] = row
                 else:
                     finetuned_generation.markdown("```No response since there is no finetuned model```")
 
@@ -307,11 +327,10 @@ class InternVLVideoProcessor:
 
 class InternVLModel:
     def __init__(self, model_path):
-        self.model = AutoModel.from_pretrained(
+        self.model = load_internvl(
             model_path,
             torch_dtype=torch.bfloat16,
             device_map="auto",
-            trust_remote_code=True,
             use_flash_attn=False,
         ).eval()
 
@@ -336,7 +355,7 @@ class InternVLModel:
             return self._infer_default(video_path, prompt, num_frames)
         elif sampling_mode == "real-time":
             return self._infer_realtime(video_path, prompt, num_frames, chunk_duration)
-    
+
     def _infer_default(self, video_path, prompt, num_frames):
         pixel_values, num_patches_list = self.processor.load_video(video_path, num_frames)
         pixel_values = pixel_values.to(device=self.model.device, dtype=torch.bfloat16)
@@ -364,7 +383,7 @@ class InternVLModel:
             end_frame = start_frame + frames_per_chunk
             if end_frame > total_frames:
                 return
-            
+
             pixel_values, num_patches_list = self.processor.load_video(video_path, num_frames, start_frame, end_frame)
             pixel_values = pixel_values.to(device=self.model.device, dtype=torch.bfloat16)
 
@@ -386,19 +405,19 @@ class InternVLModel:
 def start_inference(model_type):
     # define prompt
     prompt = st.session_state["prompt"]
+    vlm = st.session_state[f"{model_type}_video_vlm"]["model"]
     if model_type == "finetuned":
-        prompt = SCAP_PROMPT.format(prompt=prompt)
+        if getattr(vlm.model.config, "uses_nexar_labels", False):
+            prompt = NEXAR_PROMPT
+        else:
+            prompt = SCAP_PROMPT.format(prompt=prompt)
 
-    print(print(model_type))
-    response = st.session_state[f"{model_type}_video_vlm"]["model"].infer(
+    response = vlm.infer(
         st.session_state["current_sample"],
         prompt,
         num_frames=st.session_state["config_video_vlm"]["inference"]["num_frames"],
         sampling_mode=st.session_state["config_video_vlm"]["inference"]["sampling_mode"]
     )
-
-    if model_type == "finetuned":
-        response = f"```json\n{json.dumps(json.loads(response), indent=2)}\n```"
 
     return response
 

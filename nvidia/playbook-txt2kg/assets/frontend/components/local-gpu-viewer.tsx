@@ -76,13 +76,13 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
   const [processedData, setProcessedData] = useState<ProcessedData | null>(null)
   const [capabilities, setCapabilities] = useState<GPUCapabilities | null>(null)
   const [serviceHealth, setServiceHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown')
-  
+
   // Processing options
   const [layoutAlgorithm, setLayoutAlgorithm] = useState('force_atlas2')
   const [clusteringAlgorithm, setClusteringAlgorithm] = useState('leiden')
   const [gpuAcceleration, setGpuAcceleration] = useState(true)
   const [computeCentrality, setComputeCentrality] = useState(true)
-  
+
   const { toast } = useToast()
   const wsRef = useRef<WebSocket | null>(null)
 
@@ -91,7 +91,7 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
     checkServiceHealth()
     getCapabilities()
     setupWebSocket()
-    
+
     return () => {
       if (wsRef.current) {
         wsRef.current.close()
@@ -119,7 +119,7 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
       if (response.ok) {
         const caps = await response.json()
         setCapabilities(caps)
-        
+
         // Set defaults based on capabilities
         if (caps.supported_layouts?.length > 0) {
           setLayoutAlgorithm(caps.supported_layouts[0])
@@ -136,18 +136,18 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
   const setupWebSocket = () => {
     try {
       const ws = new WebSocket('ws://localhost:8081/ws')
-      
+
       ws.onopen = () => {
         console.log('WebSocket connected to local GPU service')
       }
-      
+
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data)
           if (message.type === 'graph_processed') {
             setProcessedData(message.data)
             setIsProcessing(false)
-            
+
             toast({
               title: "GPU Processing Complete",
               description: `Processed ${message.data.stats.node_count} nodes with ${message.data.gpu_processed ? 'GPU' : 'CPU'} acceleration.`,
@@ -157,11 +157,11 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
           console.error('WebSocket message error:', error)
         }
       }
-      
+
       ws.onerror = (error) => {
         console.error('WebSocket error:', error)
       }
-      
+
       wsRef.current = ws
     } catch (error) {
       console.error('WebSocket setup failed:', error)
@@ -179,7 +179,7 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
     }
 
     setIsProcessing(true)
-    
+
     try {
       const requestData = {
         graph_data: {
@@ -213,15 +213,15 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
     } catch (error) {
       console.error('Local GPU processing error:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-      
+
       toast({
         title: "Processing Failed",
         description: errorMessage,
         variant: "destructive"
       })
-      
+
       setIsProcessing(false)
-      
+
       if (onError) {
         onError(error instanceof Error ? error : new Error(errorMessage))
       }
@@ -231,11 +231,11 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
   const ServiceStatus = () => (
     <div className="flex items-center gap-2 text-sm">
       <div className={`w-2 h-2 rounded-full ${
-        serviceHealth === 'healthy' ? 'bg-green-500' : 
+        serviceHealth === 'healthy' ? 'bg-green-500' :
         serviceHealth === 'error' ? 'bg-red-500' : 'bg-yellow-500'
       }`} />
       <span>
-        Local GPU Service: {serviceHealth === 'healthy' ? 'Connected' : 
+        Local GPU Service: {serviceHealth === 'healthy' ? 'Connected' :
                            serviceHealth === 'error' ? 'Disconnected' : 'Checking...'}
       </span>
       {capabilities?.gpu_available && (
@@ -356,8 +356,8 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium">GPU Acceleration</label>
-                <Switch 
-                  checked={gpuAcceleration} 
+                <Switch
+                  checked={gpuAcceleration}
                   onCheckedChange={setGpuAcceleration}
                   disabled={!capabilities?.gpu_available}
                 />
@@ -365,8 +365,8 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
 
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium">Compute Centrality</label>
-                <Switch 
-                  checked={computeCentrality} 
+                <Switch
+                  checked={computeCentrality}
                   onCheckedChange={setComputeCentrality}
                 />
               </div>
@@ -375,7 +375,7 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
 
           {/* Action Buttons */}
           <div className="flex gap-2">
-            <Button 
+            <Button
               onClick={processWithLocalGPU}
               disabled={isProcessing || serviceHealth !== 'healthy'}
               className="flex-1"
@@ -405,7 +405,7 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
           <CardContent className="space-y-4">
             {/* Statistics */}
             <StatsDisplay stats={processedData.stats} />
-            
+
             {/* Visualization */}
             <div className="w-full h-96 border rounded-lg overflow-hidden">
               <div className="p-4 bg-blue-50 border-b">
@@ -430,4 +430,4 @@ export function LocalGPUViewer({ graphData, onError }: LocalGPUViewerProps) {
       )}
     </div>
   )
-} 
+}

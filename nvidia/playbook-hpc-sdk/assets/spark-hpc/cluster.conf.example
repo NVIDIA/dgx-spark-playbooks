@@ -1,0 +1,44 @@
+# spark-hpc configuration. Copy to cluster.conf and edit the [cluster] section.
+
+[cluster]
+# Management addresses of the four Sparks, in physical ring order:
+# node1 port 0 is cabled to node2 port 1, node2 port 0 to node3 port 1, and so on.
+# Run "spark-hpc check" to confirm the order from the cabling.
+mgmt = 192.0.2.11, 192.0.2.12, 192.0.2.13, 192.0.2.14
+
+# Names for the four nodes on the ring. They are added to /etc/hosts on every node.
+names = node1, node2, node3, node4
+
+# Login user, the same on every node. Defaults to the user running spark-hpc.
+# user = hpcuser
+
+# First two octets of the private /16 used for the ring. Change it if 10.20.0.0/16
+# is already in use on your site network.
+ring_prefix = 10.20
+
+# Shared directory for the HPC SDK, the environment and examples.
+shared = /srv/hpc-shared
+
+# storage = nfs       spark-hpc exports the shared directory from node1 over the ring.
+# storage = existing  the directory is already shared on all four nodes, leave it alone.
+storage = nfs
+
+# Management port name, used only to check that MPI traffic stays off it.
+mgmt_if = enP7s7
+
+# SSH key used between the nodes.
+ssh_key = ~/.ssh/id_ed25519
+
+# Extra ssh options, for example: -i ~/.ssh/other_key
+# ssh_options =
+
+[sdk]
+version = 26.9
+cuda = 13.3
+hpcx = 2.50
+# Defaults to the single-CUDA NVIDIA download URL for the versions above.
+# url = https://developer.download.nvidia.com/hpc-sdk/26.9/nvhpc_2026_269_Linux_aarch64_cuda_13.3.tar.gz
+
+[validate]
+osu_version = 7.5
+# osu_url = https://mvapich.cse.ohio-state.edu/download/mvapich/osu-micro-benchmarks-7.5.tar.gz

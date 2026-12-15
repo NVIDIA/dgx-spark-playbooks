@@ -29,7 +29,7 @@ You'll access DGX Dashboard on your hardware platform, launch a JupyterLab insta
 
 **Optional:**
 
-- NVIDIA Sync installed on your local machine for one-click remote dashboard access
+- NVIDIA Sync installed on your local machine for one-click remote dashboard access - see [Connect Remotely to Your AI Compute](https://build.nvidia.com/playbooks/connect-to-your-spark)
 
 ## Supported hardware platforms
 
@@ -71,7 +71,7 @@ All required assets can be found [in the playbook repository](https://github.com
 ## Instructions
 
 > [!TIP]
-> For remote access, NVIDIA Sync is the recommended path. Complete remote-access / NVIDIA Sync setup for your hardware platform before using Option B below. Option C covers manual SSH tunnels if you prefer not to use NVIDIA Sync.
+> For remote access, NVIDIA Sync is the recommended path. Complete [Connect Remotely to Your AI Compute](https://build.nvidia.com/playbooks/connect-to-your-spark) before using Option B below. Option C covers manual SSH tunnels if you prefer not to use NVIDIA Sync.
 
 ## Step 1. Access DGX Dashboard
 

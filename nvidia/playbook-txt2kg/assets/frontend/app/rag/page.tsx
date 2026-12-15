@@ -61,19 +61,19 @@ export default function RagPage() {
             'Content-Type': 'application/json',
           },
         });
-        
+
         if (!graphResponse.ok) {
           const errorData = await graphResponse.json();
           console.warn('Graph database connection warning:', errorData.error);
         }
-        
+
         // Check if vector search is available
         const vectorResponse = await fetch('/api/vector-db/stats');
         if (vectorResponse.ok) {
           const data = await vectorResponse.json();
           setVectorEnabled(data.totalVectorCount > 0);
         }
-        
+
         // Fetch basic metrics
         const metricsResponse = await fetch('/api/metrics');
         if (metricsResponse.ok) {
@@ -102,7 +102,7 @@ export default function RagPage() {
     let queryMode: 'pure-rag' | 'vector-search' | 'traditional' = 'traditional';
     let resultCount = 0;
     let relevanceScore = 0;
-    
+
     // Debug logging
     console.log('🔍 Query params:', {
       usePureRag: params.usePureRag,
@@ -110,7 +110,7 @@ export default function RagPage() {
       vectorEnabled,
       queryMode: params.queryMode
     });
-    
+
     try {
       // If using pure RAG (Qdrant + LangChain) without graph search
       if (params.usePureRag) {
@@ -125,13 +125,13 @@ export default function RagPage() {
               topK: params.topK
             })
           });
-          
+
           if (ragResponse.ok) {
             const data = await ragResponse.json();
-            console.log('📥 RAG Response data:', { 
-              hasAnswer: !!data.answer, 
+            console.log('📥 RAG Response data:', {
+              hasAnswer: !!data.answer,
               answerLength: data.answer?.length,
-              documentCount: data.documentCount 
+              documentCount: data.documentCount
             });
             // Handle the answer - we might need to display differently than triples
             if (data.answer) {
@@ -145,14 +145,14 @@ export default function RagPage() {
 
               resultCount = data.documentCount || 0;
               relevanceScore = data.relevanceScore || 0;
-              
+
               // Log the query with performance metrics
               logQuery(query, queryMode, {
                 executionTimeMs: Date.now() - startTime,
                 relevanceScore,
                 resultCount
               });
-              
+
               console.log(`✅ Pure RAG query completed. Retrieved ${resultCount} document chunks`);
               setIsLoading(false);
               return;
@@ -167,7 +167,7 @@ export default function RagPage() {
           // Continue to other query methods as fallback
         }
       }
-      
+
       // If we have vector embeddings AND explicitly selected vector search, use enhanced query with metadata
       if (vectorEnabled && params.useVectorSearch && !params.usePureRag) {
         queryMode = 'vector-search';
@@ -184,14 +184,14 @@ export default function RagPage() {
               topK: params.topK
             })
           });
-          
+
           if (enhancedResponse.ok) {
             const data = await enhancedResponse.json();
             // Update the results
             setResults(data.relevantTriples || []);
             resultCount = data.count || 0;
             relevanceScore = data.relevanceScore || 0;
-            
+
             // Log the query with performance metrics
             logQuery(query, queryMode, {
               executionTimeMs: Date.now() - startTime,
@@ -200,7 +200,7 @@ export default function RagPage() {
               precision: data.precision || 0,
               recall: data.recall || 0,
             });
-            
+
             // Log to console instead of showing alert
             let message = `Enhanced query completed. Found ${resultCount} relevant triples`;
             if (data.metadata?.entityMatches) {
@@ -215,11 +215,11 @@ export default function RagPage() {
           // Continue to traditional query as fallback
         }
       }
-      
+
       // Call the LLM-enhanced graph query API
       console.log('✅ Using Graph Search + LLM approach');
       queryMode = 'traditional';
-      
+
       // Get selected LLM model from localStorage
       let llmModel = undefined;
       let llmProvider = undefined;
@@ -234,7 +234,7 @@ export default function RagPage() {
       } catch (e) {
         console.warn("Could not load selected LLM model, using default");
       }
-      
+
       const response = await fetch(`/api/graph-query-llm`, {
         method: 'POST',
         headers: {
@@ -248,12 +248,12 @@ export default function RagPage() {
           llmProvider
         }),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to query with LLM');
       }
-      
+
       const data = await response.json();
 
       // Log sample of retrieved triples for debugging
@@ -267,12 +267,12 @@ export default function RagPage() {
         console.log('🔍 Has depth?', 'depth' in data.triples[0]);
         console.log('🔍 Has pathLength?', 'pathLength' in data.triples[0]);
       }
-      
+
       // Update the results with the triples (for display)
       setResults(data.triples || []);
       resultCount = data.count || 0;
       relevanceScore = 0; // No relevance score for traditional search
-      
+
       // Store the LLM answer for display
       if (data.answer) {
         console.log('✅ Setting llmAnswer state (length:', data.answer.length, 'chars)');
@@ -281,7 +281,7 @@ export default function RagPage() {
         console.log('⚠️ No answer in response');
         setLlmAnswer(null);
       }
-      
+
       // Log the query with performance metrics
       logQuery(query, queryMode, {
         executionTimeMs: Date.now() - startTime,
@@ -290,7 +290,7 @@ export default function RagPage() {
         precision: data.precision || 0,
         recall: data.recall || 0,
       });
-      
+
       // Log to console instead of showing alert
       let message = `Query completed. Found ${resultCount} relevant triples`;
       if (vectorEnabled && params.useVectorSearch) {
@@ -301,7 +301,7 @@ export default function RagPage() {
       console.error("RAG query error:", error);
       setErrorMessage(error instanceof Error ? error.message : "An unknown error occurred");
       setResults([]);
-      
+
       // Log failed query
       logQuery(query, queryMode, {
         executionTimeMs: Date.now() - startTime,
@@ -315,7 +315,7 @@ export default function RagPage() {
 
   // Helper function to log queries
   const logQuery = async (
-    query: string, 
+    query: string,
     queryMode: 'pure-rag' | 'vector-search' | 'traditional',
     metrics: {
       executionTimeMs: number;
@@ -370,7 +370,7 @@ export default function RagPage() {
             <div className="nvidia-build-card">
               <DatabaseConnection />
             </div>
-            
+
             {/* Performance Metrics Card */}
             {metrics && (
               <div className="nvidia-build-card">
@@ -385,7 +385,7 @@ export default function RagPage() {
                     View All
                   </Link>
                 </div>
-                
+
                 <div className="space-y-3 text-sm">
                   {/* Query times by mode */}
                   {metrics.queryTimesByMode && Object.keys(metrics.queryTimesByMode).length > 0 ? (
@@ -419,7 +419,7 @@ export default function RagPage() {
               </div>
             )}
           </div>
-          
+
           {/* Right Column - RAG Query Interface */}
           <div className="lg:col-span-3">
             <RagQuery
@@ -429,7 +429,7 @@ export default function RagPage() {
               error={errorMessage}
               vectorEnabled={vectorEnabled}
             />
-            
+
             {/* LLM Answer Section */}
             {llmAnswer && (
               <div className="mt-8 nvidia-build-card">
@@ -486,7 +486,7 @@ export default function RagPage() {
                 </div>
               </div>
             )}
-            
+
             {/* Results Section */}
             {results && results.length > 0 && !currentParams.usePureRag && (
               <div className="mt-8 nvidia-build-card">
@@ -571,7 +571,7 @@ export default function RagPage() {
                 </div>
               </div>
             )}
-            
+
             {results && results.length === 0 && !isLoading && !currentParams.usePureRag && (
               <div className="mt-8 nvidia-build-card border-dashed">
                 <div className="text-center py-8">
@@ -588,4 +588,4 @@ export default function RagPage() {
       </main>
     </div>
   );
-} 
+}

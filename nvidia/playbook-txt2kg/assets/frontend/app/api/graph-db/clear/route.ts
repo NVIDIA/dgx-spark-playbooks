@@ -28,10 +28,10 @@ export async function POST(request: NextRequest) {
     // Get the preferred database type from settings
     const graphDbType = getGraphDbType();
     console.log(`Using graph database for clearing: ${graphDbType}`);
-    
+
     // Get the appropriate service
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     // Clear the database based on type
     if (graphDbType === 'arangodb') {
       const arangoService = graphDbService as ArangoDBService;
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       neo4jService.initialize(uri, username, password);
       await neo4jService.clearDatabase();
     }
-    
+
     // Return success response
     return NextResponse.json({
       success: true,

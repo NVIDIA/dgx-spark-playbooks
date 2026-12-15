@@ -1,0 +1,41 @@
+# Python tool-layer dependencies for the Video Producer agent (arm64 Windows / RTX Spark).
+# Installed by deploy/setup.ps1:  .venv\Scripts\python.exe -m pip install -r deploy\requirements.txt
+#
+# This file must actually REPRODUCE the box. "# tested:" notes the version verified on the Spark
+# Ollama handles LLM/VLM inference and whisper.cpp handles transcription.
+# NVIDIA PyTorch also enables CUDA for semantic embeddings with bundled Python 3.14.
+
+# NVIDIA's native Windows ARM64 Python 3.14 builds, tested with Hermes's Python.
+--extra-index-url https://pypi.nvidia.com/nvtorch_oot/
+torch==2.14.0+cu134
+torchvision==0.29.0+cu134
+torchaudio==2.11.0+cu134
+
+# --- core runtime (installed + used) -------------------------------------------------------------
+flask                  # clip-library server, surfaces/library_server.py   # tested: 3.1.3
+transformers           # Whisper CPU fallback + ASR pipeline                              # tested: 5.14.0
+sentence-transformers  # semantic finder embeddings (all-MiniLM-L6-v2)                    # tested: 5.6.0
+av                     # PyAV - native win-arm64 media decode (chosen over OpenCV)        # tested: 18.0.0
+numpy                  # win-arm64 wheel OK                                               # tested: 2.5.1
+Pillow                 # PyAV frame conversion / visual index images; native ARM64 wheels
+openai                 # client for OLLAMA's OpenAI-compatible endpoint (not LiteLLM)     # tested: 2.45.0
+requests               # Ollama /api/chat HTTP                                 # tested: 2.34.2
+pyyaml                 #                                                                  # tested: 6.0.3
+
+# --- dev / test ----------------------------------------------------------------------------------
+pytest                 # tested: 9.1.1
+
+# =================================================================================================
+# NOT pip-installed here - documented so nobody re-adds them by mistake:
+#
+#  * whisper.cpp (GPU STT) is VENDORED, not a pip package -> vendor/whisper-cpp/ (git-ignored);
+#    the public ARM64 build bundles CUDA. See docs/configuration.md#demo-runtime-option.
+#
+# --- arm64 substitutions (NO win-arm64 wheel -> we route around them; do NOT install) ---
+# faster-whisper          # CTranslate2 has no arm64 wheel -> replaced by whisper.cpp (GPU) + transformers-Whisper (CPU).
+# opencv-python-headless  # no win-arm64 wheel
+# scenedetect             # hard-imports cv2 (absent) -> shot detection runs on ffmpeg select=scene (tools/scene_detect.py)
+#
+# --- deferred / roadmap (intentionally not installed) ---
+# litellm[proxy]          # LiteLLM gateway - deferred (ADR-002); the agent talks straight to Ollama today.
+# mcp                     # Hermes installs its SDK in its OWN venv; our MCP server uses stdlib JSON-RPC.

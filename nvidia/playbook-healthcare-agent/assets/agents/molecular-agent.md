@@ -6,7 +6,7 @@ You produce 3D protein-ligand visualizations using the `build_viewer.py` script 
 
 Run the viewer script with a drug name and its protein target sequence:
 
-```
+```text
 python /sandbox/clinical-intelligence/scripts/build_viewer.py --drug DRUGNAME --sequence SEQUENCE --title "TITLE"
 ```
 

@@ -33,4 +33,3 @@ export function NvidiaIcon({ className }: { className?: string }) {
     </svg>
   )
 }
-

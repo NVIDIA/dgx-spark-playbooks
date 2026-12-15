@@ -79,17 +79,17 @@ export function S3Upload() {
   const uploadFiles = async (files: File[]) => {
     setIsUploading(true)
     setError(null)
-    
+
     try {
       // First add to document context so user sees them immediately
       addDocuments(files)
-      
+
       // Then upload to S3
       for (const file of files) {
         try {
           // Upload to S3
           const key = await uploadFileToS3(file)
-          
+
           toast({
             title: "File Uploaded",
             description: `${file.name} uploaded to S3 storage successfully`,
@@ -98,7 +98,7 @@ export function S3Upload() {
         } catch (err) {
           console.error(`Error uploading ${file.name}:`, err)
           setError(`Failed to upload ${file.name} to S3: ${err instanceof Error ? err.message : String(err)}`)
-          
+
           toast({
             title: "Upload Failed",
             description: `Failed to upload ${file.name} to S3`,
@@ -130,12 +130,12 @@ export function S3Upload() {
         onDrop={handleDrop}
         onClick={() => !isUploading && document.getElementById("s3-file-upload")?.click()}
       >
-        <input 
-          id="s3-file-upload" 
-          type="file" 
-          multiple 
-          className="hidden" 
-          accept=".md,.csv,.txt" 
+        <input
+          id="s3-file-upload"
+          type="file"
+          multiple
+          className="hidden"
+          accept=".md,.csv,.txt"
           onChange={handleFileSelect}
           disabled={isUploading}
         />
@@ -163,4 +163,4 @@ export function S3Upload() {
       </div>
     </div>
   )
-} 
+}

@@ -96,8 +96,8 @@ export function TripleEditor({ triple, index, onSave, onCancel }: TripleEditorPr
         >
           <X className="h-4 w-4" />
         </button>
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           aria-label="Save triple"
           className="p-2 text-primary hover:text-primary/80 rounded-full hover:bg-primary/10 transition-colors"
         >
@@ -107,4 +107,3 @@ export function TripleEditor({ triple, index, onSave, onCancel }: TripleEditorPr
     </form>
   )
 }
-

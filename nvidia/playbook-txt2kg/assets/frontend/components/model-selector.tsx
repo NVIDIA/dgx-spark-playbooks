@@ -92,8 +92,8 @@ export function ModelSelector() {
 
     // Check vLLM first (port 8001)
     try {
-      const vllmResponse = await fetch('/api/vllm/models', { 
-        signal: AbortSignal.timeout(3000) 
+      const vllmResponse = await fetch('/api/vllm/models', {
+        signal: AbortSignal.timeout(3000)
       })
       if (vllmResponse.ok) {
         const data = await vllmResponse.json()
@@ -110,8 +110,8 @@ export function ModelSelector() {
 
     // Check Ollama (port 11434)
     try {
-      const ollamaResponse = await fetch('/api/ollama/tags', { 
-        signal: AbortSignal.timeout(3000) 
+      const ollamaResponse = await fetch('/api/ollama/tags', {
+        signal: AbortSignal.timeout(3000)
       })
       if (ollamaResponse.ok) {
         const data = await ollamaResponse.json()
@@ -130,7 +130,7 @@ export function ModelSelector() {
     availableModels.push(...NVIDIA_MODELS)
 
     setModels(availableModels)
-    
+
     // Set default selected model
     if (availableModels.length > 0) {
       // Try to restore saved selection
@@ -148,14 +148,14 @@ export function ModelSelector() {
       } catch (e) {
         // Ignore
       }
-      
+
       // Default to first available local model (vLLM or Ollama)
       const localModel = availableModels.find(m => m.provider === "vllm" || m.provider === "ollama")
       const defaultModel = localModel || availableModels[0]
       setSelectedModel(defaultModel)
       localStorage.setItem("selectedModel", JSON.stringify(defaultModel))
     }
-    
+
     setIsLoading(false)
   }
 
@@ -163,7 +163,7 @@ export function ModelSelector() {
   const updateSelectedModel = (model: Model) => {
     setSelectedModel(model)
     localStorage.setItem("selectedModel", JSON.stringify(model))
-    
+
     // Dispatch a custom event with the selected model data
     const event = new CustomEvent('modelSelected', {
       detail: { model }
@@ -207,7 +207,7 @@ export function ModelSelector() {
     }
 
     window.addEventListener('ollama-models-updated', handleOllamaUpdate)
-    
+
     return () => {
       window.removeEventListener('ollama-models-updated', handleOllamaUpdate)
     }
@@ -263,7 +263,7 @@ export function ModelSelector() {
       </button>
 
       {isOpen && mounted && (
-        <div 
+        <div
           className="absolute bg-card border border-border rounded-md shadow-md overflow-hidden max-h-96 overflow-y-auto z-50"
           style={{
             width: "320px",

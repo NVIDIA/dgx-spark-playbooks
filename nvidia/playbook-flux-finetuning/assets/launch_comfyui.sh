@@ -1,3 +1,4 @@
+#!/bin/sh
 #
 # SPDX-FileCopyrightText: Copyright (c) 1993-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
@@ -23,10 +24,10 @@ docker run -it \
     --net=host \
     --ulimit memlock=-1 \
     --ulimit stack=67108864 \
-    -v $(pwd)/models/vae:/workspace/ComfyUI/models/vae \
-    -v $(pwd)/models/loras:/workspace/ComfyUI/models/loras \
-    -v $(pwd)/models/diffusion_models:/workspace/ComfyUI/models/diffusion_models \
-    -v $(pwd)/models/text_encoders:/workspace/ComfyUI/models/text_encoders \
-    -v $(pwd)/workflows/:/workspace/ComfyUI/user/default/workflows/ \
+    -v "$(pwd)/models/vae:/workspace/ComfyUI/models/vae" \
+    -v "$(pwd)/models/loras:/workspace/ComfyUI/models/loras" \
+    -v "$(pwd)/models/diffusion_models:/workspace/ComfyUI/models/diffusion_models" \
+    -v "$(pwd)/models/text_encoders:/workspace/ComfyUI/models/text_encoders" \
+    -v "$(pwd)/workflows/:/workspace/ComfyUI/user/default/workflows/" \
     flux2-comfyui \
     python main.py

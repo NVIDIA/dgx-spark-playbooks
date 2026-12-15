@@ -29,7 +29,7 @@ export default function DocumentsList() {
     async function fetchTriplesAndEntities() {
       try {
         setLoading(true);
-        
+
         // Fetch triples from Neo4j
         const response = await fetch('/api/neo4j/triples', {
           method: 'GET',
@@ -37,24 +37,24 @@ export default function DocumentsList() {
             'Content-Type': 'application/json'
           }
         });
-        
+
         if (!response.ok) {
           throw new Error(`Failed to fetch triples: ${response.statusText}`);
         }
-        
+
         const data = await response.json();
-        
+
         // Extract unique entities
         const uniqueEntities = new Set<string>();
         data.triples.forEach((triple: Triple) => {
           uniqueEntities.add(triple.subject);
           uniqueEntities.add(triple.object);
         });
-        
+
         // Store data in local storage, overwriting previous data
         localStorage.setItem("graphTriples", JSON.stringify(data.triples));
         localStorage.setItem("graphDocumentName", "sample_data.csv");
-        
+
         // Update state
         setTriples(data.triples);
         setEntities(Array.from(uniqueEntities));
@@ -66,28 +66,28 @@ export default function DocumentsList() {
         setLoading(false);
       }
     }
-    
+
     fetchTriplesAndEntities();
   }, []);
-  
+
   return (
     <div className="p-4">
       <h2 className="text-xl font-bold mb-4">Document Data</h2>
-      
+
       {loading && (
         <div className="text-center py-8">
           <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto"></div>
           <p className="mt-2">Loading data from Neo4j...</p>
         </div>
       )}
-      
+
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
           <p className="font-bold">Error</p>
           <p>{error}</p>
         </div>
       )}
-      
+
       {!loading && !error && (
         <div>
           <div className="mb-6">
@@ -105,7 +105,7 @@ export default function DocumentsList() {
               )}
             </div>
           </div>
-          
+
           <div>
             <h3 className="text-lg font-semibold mb-2">Triples ({triples.length})</h3>
             <div className="border rounded-md overflow-hidden">
@@ -136,7 +136,7 @@ export default function DocumentsList() {
               )}
             </div>
           </div>
-          
+
           <div className="mt-6">
             <button
               onClick={() => {
@@ -153,4 +153,4 @@ export default function DocumentsList() {
       )}
     </div>
   );
-} 
+}

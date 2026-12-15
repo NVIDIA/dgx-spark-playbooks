@@ -43,10 +43,10 @@ export function OllamaConnection({ onConnectionChange }: OllamaConnectionProps) 
   useEffect(() => {
     const savedUrl = localStorage.getItem('ollama_base_url')
     const savedModel = localStorage.getItem('ollama_model')
-    
+
     if (savedUrl) setBaseUrl(savedUrl)
     if (savedModel) setSelectedModel(savedModel)
-    
+
     // Auto-test connection on load
     testConnection()
   }, [])
@@ -115,8 +115,8 @@ export function OllamaConnection({ onConnectionChange }: OllamaConnectionProps) 
               placeholder="http://localhost:11434"
               className="flex-1"
             />
-            <Button 
-              onClick={testConnection} 
+            <Button
+              onClick={testConnection}
               disabled={isConnecting}
               variant="outline"
             >
@@ -187,9 +187,9 @@ export function OllamaConnection({ onConnectionChange }: OllamaConnectionProps) 
             <OllamaIcon className="h-4 w-4" />
             <AlertDescription>
               Make sure Ollama is installed and running. Visit{" "}
-              <a 
-                href="https://ollama.com" 
-                target="_blank" 
+              <a
+                href="https://ollama.com"
+                target="_blank"
                 rel="noopener noreferrer"
                 className="underline"
               >

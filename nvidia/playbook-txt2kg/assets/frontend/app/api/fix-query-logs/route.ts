@@ -36,18 +36,18 @@ interface FixResults {
 export async function GET(request: NextRequest) {
   try {
     console.log('Checking and fixing query logs');
-    
+
     // Initialize logger if not already
     if (!queryLoggerService.isInitialized()) {
       await queryLoggerService.initialize();
     }
-    
+
     let results: FixResults = { fixed: 0, data: [] };
-    
+
     try {
       // Get the log file path
       const logFilePath = path.join(process.cwd(), 'data', 'query-logs.json');
-      
+
       // Check if log file exists
       if (!fs.existsSync(logFilePath)) {
         console.log('Log file does not exist, creating empty file');
@@ -59,30 +59,30 @@ export async function GET(request: NextRequest) {
           message: 'Created new empty log file'
         });
       }
-      
+
       // Read existing logs
       const logsRaw = await fsPromises.readFile(logFilePath, 'utf-8');
       let logs: QueryLogEntry[] = JSON.parse(logsRaw || '[]');
-      
+
       console.log(`Found ${logs.length} query log entries`);
-      
+
       // Create a summary of existing logs
       const querySummary = new Map<string, number>();
       logs.forEach(log => {
         const count = querySummary.get(log.query) || 0;
         querySummary.set(log.query, count + 1);
       });
-      
+
       // Convert to array for response
       results.data = Array.from(querySummary.entries()).map(([query, count]) => ({
         query,
         count
       }));
-      
+
       // If there are no logs, add a default test log
       if (logs.length === 0) {
         console.log('No logs found, adding a default test log');
-        
+
         const defaultLog: QueryLogEntry = {
           query: 'Test query for metrics',
           queryMode: 'traditional',
@@ -95,21 +95,21 @@ export async function GET(request: NextRequest) {
             resultCount: 0
           }
         };
-        
+
         logs.push(defaultLog);
         results.fixed++;
-        
+
         // Update results data
         results.data.push({
           query: defaultLog.query,
           count: 1
         });
-        
+
         // Write back to file
         await fsPromises.writeFile(logFilePath, JSON.stringify(logs, null, 2));
         console.log('Added default test log');
       }
-      
+
       // Return the fixed results
       return NextResponse.json({
         success: true,
@@ -130,4 +130,4 @@ export async function GET(request: NextRequest) {
       error: error instanceof Error ? error.message : String(error)
     }, { status: 500 });
   }
-} 
+}

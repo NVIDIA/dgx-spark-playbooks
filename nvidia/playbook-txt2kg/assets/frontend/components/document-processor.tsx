@@ -54,7 +54,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
       setError(null);
       setProgress(0);
       setProcessingStatus("");
-      
+
       // Show toast notification
       toast({
         title: "File Uploaded",
@@ -78,7 +78,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
 
       // Find the document ID for the file we're processing
       const docToProcess = documents.find(doc => doc.name === file.name);
-      
+
       if (!docToProcess) {
         throw new Error("Document not found in document list");
       }
@@ -91,17 +91,17 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
       });
       setProgress(100);
       setProcessingStatus("Processing complete!");
-      
+
       // Notify about completion
       toast({
         title: "Processing Complete",
         description: "Document has been processed successfully. You can now generate embeddings from the document table.",
         duration: 5000,
       });
-      
+
       // Reset the file input
       setFile(null);
-      
+
       // Call onComplete callback if provided
       if (onComplete) {
         onComplete({
@@ -112,7 +112,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
     } catch (err) {
       console.error("Error processing document:", err);
       setError(err instanceof Error ? err.message : "Unknown error processing document");
-      
+
       toast({
         title: "Processing Failed",
         description: err instanceof Error ? err.message : "Failed to process document",
@@ -129,7 +129,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
     setProcessingStatus("Extracting triples with LangChain...");
 
     let triples;
-    
+
     // If it's a CSV file, process each row as a document with LLM extraction
     if (filename.toLowerCase().endsWith('.csv')) {
       setProcessingStatus(`Processing CSV file rows as documents (${(text.length / 1024).toFixed(2)} KB)...`);
@@ -138,26 +138,26 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
         triples = await parseCSVToTriples(text);
         console.log(`🔥 DocumentProcessor: Extracted ${triples.length} triples from CSV file`);
         setProgress(60);
-        
+
         // For very large triple sets, limit what we send to the API
         const maxTriplesToProcess = 10000;
         let triplesToProcess = triples;
-        
+
         if (triples.length > maxTriplesToProcess) {
           console.log(`Limiting triples to ${maxTriplesToProcess} out of ${triples.length} total`);
           setProcessingStatus(`Processing ${maxTriplesToProcess} of ${triples.length} triples (limited for performance)...`);
           triplesToProcess = triples.slice(0, maxTriplesToProcess);
         }
-        
+
         setProcessingStatus(`Processing ${triplesToProcess.length} triples...`);
-        
+
         // Process document to create backend with embeddings
         // NOTE: This API no longer automatically stores triples in Neo4j.
         // Storage in Neo4j is now handled manually through the UI's "Store in Graph DB" button.
         const processingResponse = await fetch('/api/process-document', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
+          body: JSON.stringify({
             text: `CSV file with ${triples.length} triples`,  // Don't send the full CSV content
             filename,
             triples: triplesToProcess
@@ -188,14 +188,14 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
             filename
           });
         }
-        
+
         return; // Early return to skip the standard processing flow
       } catch (err) {
         console.error(`CSV processing error:`, err);
         throw new Error(`Failed to parse CSV file: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    
+
     // Standard processing for non-CSV files
     const extractResponse = await fetch('/api/extract-triples', {
       method: 'POST',
@@ -210,7 +210,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
     const extractData = await extractResponse.json();
     triples = extractData.triples;
     setProgress(60);
-    
+
     setProcessingStatus("Generating embeddings...");
 
     // Process document to create backend with embeddings
@@ -219,7 +219,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
     const processingResponse = await fetch('/api/process-document', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         text,
         filename,
         triples
@@ -255,7 +255,7 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
   const processSentenceEmbeddings = async (text: string, filename: string) => {
     // If it's a CSV file, we need to convert it to text first
     let processableText = text;
-    
+
     if (filename.toLowerCase().endsWith('.csv')) {
       setProcessingStatus("Preparing CSV data for embedding...");
       try {
@@ -269,16 +269,16 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
         throw new Error(`Failed to process CSV file: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    
+
     setProcessingStatus("Chunking text into sentences...");
 
     // Call sentence embeddings API
     const embeddingsResponse = await fetch('/api/sentence-embeddings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         text: processableText,
-        documentId: filename 
+        documentId: filename
       })
     });
 
@@ -314,13 +314,13 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
   const readFileContent = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       console.log(`Reading file: ${file.name}, size: ${(file.size / 1024).toFixed(2)} KB`);
-      
+
       const reader = new FileReader();
       reader.onload = (event) => {
         if (event.target?.result) {
           const content = event.target.result as string;
           console.log(`File content loaded, length: ${content.length} characters`);
-          
+
           // Special handling for CSV files
           if (file.name.toLowerCase().endsWith('.csv')) {
             try {
@@ -364,44 +364,44 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
     try {
       // Parse the JSON to validate it
       const jsonData = JSON.parse(jsonContent);
-      
+
       // Convert JSON to a readable text format that preserves structure and relationships
       const formatJsonObject = (obj: any, indent: number = 0): string => {
         const spaces = '  '.repeat(indent);
-        
+
         if (obj === null || obj === undefined) {
           return 'null';
         }
-        
+
         if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'boolean') {
           return String(obj);
         }
-        
+
         if (Array.isArray(obj)) {
           if (obj.length === 0) return '[]';
-          const items = obj.map((item, index) => 
+          const items = obj.map((item, index) =>
             `${spaces}  Item ${index + 1}: ${formatJsonObject(item, indent + 1)}`
           ).join('\n');
           return `[\n${items}\n${spaces}]`;
         }
-        
+
         if (typeof obj === 'object') {
           const entries = Object.entries(obj);
           if (entries.length === 0) return '{}';
-          
-          const props = entries.map(([key, value]) => 
+
+          const props = entries.map(([key, value]) =>
             `${spaces}  ${key}: ${formatJsonObject(value, indent + 1)}`
           ).join('\n');
           return `{\n${props}\n${spaces}}`;
         }
-        
+
         return String(obj);
       };
-      
+
       // Create a descriptive text representation
       let textContent = `JSON Document Content:\n\n`;
       textContent += formatJsonObject(jsonData);
-      
+
       return textContent;
     } catch (error) {
       console.warn('Failed to parse JSON, treating as plain text:', error);
@@ -413,36 +413,36 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
   // Parse CSV file and process each row as a document for LLM-based triple extraction
   const parseCSVToTriples = async (csvContent: string): Promise<any[]> => {
     console.log(`Processing CSV content as individual documents, length: ${csvContent.length} characters`);
-    
+
     // Split the CSV content into lines
     const lines = csvContent.split('\n').filter(line => line.trim().length > 0);
     console.log(`CSV has ${lines.length} non-empty lines`);
-    
+
     if (lines.length < 2) {
       throw new Error("CSV file must contain a header row and at least one data row");
     }
-    
+
     // Parse the header row
     const header = lines[0].split(',').map(h => h.trim().replace(/^"(.*)"$/, '$1'));
     console.log(`CSV headers: ${header.join(', ')}`);
-    
+
     // Get data rows (skip header)
     const dataRows = lines.slice(1);
     console.log(`Processing ${dataRows.length} data rows as individual documents`);
-    
+
     let allTriples: any[] = [];
-    
+
     // Process each row as a separate document
     for (let rowIdx = 0; rowIdx < dataRows.length; rowIdx++) {
       const line = dataRows[rowIdx];
       setProcessingStatus(`Processing CSV row ${rowIdx + 1}/${dataRows.length} with LLM...`);
-      
+
       try {
         // Parse CSV row into fields
         const fields: string[] = [];
         let fieldStart = 0;
         let inQuotes = false;
-        
+
         for (let i = 0; i < line.length; i++) {
           if (line[i] === '"') {
             inQuotes = !inQuotes;
@@ -451,10 +451,10 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
             fieldStart = i + 1;
           }
         }
-        
+
         // Add the last field
         fields.push(line.substring(fieldStart).trim().replace(/^"(.*)"$/, '$1'));
-        
+
         // Create document text from the row data
         let documentText = '';
         for (let i = 0; i < Math.min(header.length, fields.length); i++) {
@@ -462,21 +462,21 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
             documentText += `${header[i]}: ${fields[i]}\n`;
           }
         }
-        
+
         // Skip empty rows
         if (!documentText.trim()) {
           console.warn(`Skipping empty CSV row ${rowIdx + 1}`);
           continue;
         }
-        
+
         console.log(`Processing row ${rowIdx + 1} as document: ${documentText.substring(0, 100)}...`);
-        
+
         // Extract triples from this row's text using LLM
         try {
           const response = await fetch('/api/extract-triples', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
+            body: JSON.stringify({
               text: documentText,
               useLangChain: true // Use LLM-based extraction
             })
@@ -496,16 +496,16 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
           console.error(`Error processing row ${rowIdx + 1}:`, error);
           continue;
         }
-        
+
         // Update progress
         setProgress(20 + (rowIdx / dataRows.length) * 40);
-        
+
       } catch (parseError) {
         console.error(`Error parsing CSV row ${rowIdx + 1}:`, parseError);
         continue;
       }
     }
-    
+
     console.log(`Successfully extracted ${allTriples.length} triples from ${dataRows.length} CSV rows`);
     return allTriples;
   };
@@ -542,8 +542,8 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
             </div>
           </div>
 
-          <Tabs 
-            defaultValue="triples" 
+          <Tabs
+            defaultValue="triples"
             value={processingTab}
             onValueChange={setProcessingTab}
             className="w-full"
@@ -555,8 +555,8 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
             <TabsContent value="triples">
               <div className="space-y-4 py-4">
                 <div className="flex items-center space-x-2">
-                  <Switch 
-                    id="use-sentence-chunking" 
+                  <Switch
+                    id="use-sentence-chunking"
                     checked={useSentenceChunking}
                     onCheckedChange={setUseSentenceChunking}
                   />
@@ -613,4 +613,4 @@ export function DocumentProcessor({ onComplete, className }: DocumentProcessorPr
       </CardContent>
     </Card>
   );
-} 
+}

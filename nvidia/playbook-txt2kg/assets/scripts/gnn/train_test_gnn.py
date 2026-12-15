@@ -61,7 +61,7 @@ def parse_args():
         '--ENDPOINT_URL', type=str, default=DEFAULT_ENDPOINT_URL, help=
         "The URL hosting your model, in case you are not using the public NIM."
     )
-    
+
     parser.add_argument('--gnn_hidden_channels', type=int, default=GNN_HID_CHANNELS_DEFAULT, help="Hidden channels for GNN")
     parser.add_argument('--num_gnn_layers', type=int, default=GNN_LAYERS_DEFAULT, help="Number of GNN layers")
     parser.add_argument('--lr', type=float, default=LR_DEFAULT, help="Learning rate")
@@ -75,12 +75,12 @@ def parse_args():
     )
     parser.add_argument('--dont_save_model', action="store_true", help="Whether to skip model saving.")
     parser.add_argument('--eval_only', action="store_true", help="Skip training and only run evaluation")
-    
+
     # File path arguments
     parser.add_argument('--dataset_file', type=str, default=DATASET_FILE, help="Path to load dataset")
     parser.add_argument('--model_save_path', type=str, default=MODEL_SAVE_PATH, help="Path to save/load model")
     parser.add_argument('--output_dir', type=str, default=OUTPUT_DIR, help="Directory for output files")
-    
+
     return parser.parse_args()
 
 def load_params_dict(model, load_path):
@@ -110,7 +110,7 @@ def adjust_learning_rate(param_group, base_lr, progress, num_training_steps):
         # Cosine decay for remaining 90%
         progress = (progress - 0.1) / 0.9
         lr = base_lr * 0.5 * (1.0 + math.cos(math.pi * progress))
-    
+
     param_group["lr"] = lr
     return lr
 
@@ -138,11 +138,11 @@ def inference_step(model, batch):
 def train(args, data_lists):
     """
     Train the GNN model
-    
+
     Args:
         args: Command line arguments
         data_lists: Dictionary containing train, validation, and test datasets
-        
+
     Returns:
         Trained model and test dataloader
     """
@@ -150,17 +150,17 @@ def train(args, data_lists):
     eval_batch_size = args.eval_batch_size
     hidden_channels = args.gnn_hidden_channels
     num_gnn_layers = args.num_gnn_layers
-    
+
     train_loader = DataLoader(data_lists["train"], batch_size=batch_size,
                              drop_last=True, pin_memory=True, shuffle=True)
     val_loader = DataLoader(data_lists["validation"], batch_size=eval_batch_size,
                            drop_last=False, pin_memory=True, shuffle=False)
     test_loader = DataLoader(data_lists["test"], batch_size=eval_batch_size,
                             drop_last=False, pin_memory=True, shuffle=False)
-    
+
     gnn = GAT(in_channels=768, hidden_channels=hidden_channels,
              out_channels=1024, num_layers=num_gnn_layers, heads=4)
-    
+
     if args.llm_generator_mode == "full":
         llm = LLM(model_name=args.llm_generator_name)
         model = GRetriever(llm=llm, gnn=gnn)
@@ -172,30 +172,30 @@ def train(args, data_lists):
         for _, p in llm.named_parameters():
             p.requires_grad = False
         model = GRetriever(llm=llm, gnn=gnn)
-    
+
     # Use the path from arguments
     model_path = os.path.join(args.output_dir, args.model_save_path)
     if os.path.exists(model_path):
         print(f"Re-using saved G-retriever model from {model_path}...")
         model = load_params_dict(model, model_path)
-        
+
         if args.eval_only:
             print("Skipping training as --eval_only flag is set")
             return model, test_loader
-    
+
     if not args.eval_only:
         params = [p for _, p in model.named_parameters() if p.requires_grad]
         lr = args.lr
         optimizer = torch.optim.AdamW([{
             'params': params, 'lr': lr, 'weight_decay': 0.05
         }], betas=(0.9, 0.95))
-        
+
         for epoch in range(args.epochs):
             model.train()
             epoch_loss = 0
             epoch_str = f'Epoch: {epoch + 1}|{args.epochs}'
             loader = tqdm(train_loader, desc=epoch_str)
-            
+
             for step, batch in enumerate(loader):
                 new_qs = []
                 for i, q in enumerate(batch["question"]):
@@ -203,25 +203,25 @@ def train(args, data_lists):
                     new_qs.append(
                         prompt_template.format(question=q, context=batch.text_context[i]))
                 batch.question = new_qs
-                
+
                 optimizer.zero_grad()
                 loss = get_loss(model, batch)
                 loss.backward()
                 clip_grad_norm_(optimizer.param_groups[0]['params'], 0.1)
-                
+
                 if (step + 1) % 2 == 0:
                     adjust_learning_rate(optimizer.param_groups[0], lr,
                                         step / len(train_loader) + epoch, args.epochs)
-                
+
                 optimizer.step()
                 epoch_loss += float(loss)
-                
+
                 if (step + 1) % 2 == 0:
                     lr = optimizer.param_groups[0]['lr']
-            
+
             train_loss = epoch_loss / len(train_loader)
             print(epoch_str + f', Train Loss: {train_loss:4f}')
-            
+
             # Eval Step
             val_loss = 0
             model.eval()
@@ -233,41 +233,41 @@ def train(args, data_lists):
                         new_qs.append(
                             prompt_template.format(question=q, context=batch.text_context[i]))
                     batch.question = new_qs
-                    
+
                     loss = get_loss(model, batch)
                     val_loss += loss.item()
-            
+
             val_loss = val_loss / len(val_loader)
             print(epoch_str + f", Val Loss: {val_loss:4f}")
             torch.cuda.empty_cache()
             torch.cuda.reset_max_memory_allocated()
-        
+
         model.eval()
         if not args.dont_save_model:
             # Create output directory if it doesn't exist
             os.makedirs(args.output_dir, exist_ok=True)
             save_params_dict(model, save_path=model_path)
-    
+
     return model, test_loader
 
 def test(model, test_loader, args):
     """
     Test the GNN model and calculate evaluation metrics
-    
+
     Args:
         model: Trained GNN model
         test_loader: DataLoader for test dataset
         args: Command line arguments
     """
     llm_judge = LLMJudge(args.NV_NIM_MODEL, args.NV_NIM_KEY, args.ENDPOINT_URL)
-    
+
     def eval(question: str, pred: str, correct_answer: str):
         # calculate the score based on pred and correct answer
         return llm_judge.score(question, pred, correct_answer)
-    
+
     scores = []
     eval_tuples = []
-    
+
     for test_batch in tqdm(test_loader, desc="Testing"):
         new_qs = []
         for i, q in enumerate(test_batch["question"]):
@@ -275,17 +275,17 @@ def test(model, test_loader, args):
             new_qs.append(
                 prompt_template.format(question=q, context=test_batch.text_context[i]))
         test_batch.question = new_qs
-        
+
         preds = inference_step(model, test_batch)
         for question, pred, label in zip(test_batch.question, preds, test_batch.label):
             eval_tuples.append((question, pred, label))
-    
+
     for question, pred, label in tqdm(eval_tuples, desc="Evaluating"):
         scores.append(eval(question, pred, label))
-    
+
     avg_scores = sum(scores) / len(scores)
     print("Avg marlin accuracy =", avg_scores)
-    
+
     # Save results to file
     results_path = os.path.join(args.output_dir, "test_results.txt")
     with open(results_path, "w") as f:
@@ -297,7 +297,7 @@ def test(model, test_loader, args):
             f.write(f"Prediction: {pred}\n")
             f.write(f"Ground Truth: {label}\n")
             f.write(f"Score: {scores[i]}\n\n")
-    
+
     print(f"Test results saved to {results_path}")
 
 def load_dataset(args):
@@ -307,31 +307,31 @@ def load_dataset(args):
     dataset_path = os.path.join(args.output_dir, args.dataset_file)
     if not os.path.exists(dataset_path):
         raise FileNotFoundError(f"Dataset file not found at {dataset_path}. Please run preprocess_data.py first.")
-    
+
     print(f"Loading dataset from {dataset_path}...")
     data_lists = torch.load(dataset_path, weights_only=False)
     print("Dataset loaded successfully!")
     print(f"Train set size: {len(data_lists['train'])}")
     print(f"Validation set size: {len(data_lists['validation'])}")
     print(f"Test set size: {len(data_lists['test'])}")
-    
+
     return data_lists
 
 if __name__ == '__main__':
     import math
-    
+
     # for reproducibility
     seed_everything(50)
     args = parse_args()
-    
+
     # Create output directory
     os.makedirs(args.output_dir, exist_ok=True)
-    
+
     # Load preprocessed dataset
     data_lists = load_dataset(args)
-    
+
     # Train model
     model, test_loader = train(args, data_lists)
-    
+
     # Test model
-    test(model, test_loader, args) 
+    test(model, test_loader, args)

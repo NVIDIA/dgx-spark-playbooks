@@ -18,19 +18,19 @@
 
 /**
  * 3D Graph Visualization Page
- * 
+ *
  * This page provides a 3D visualization of knowledge graphs with multiple data source options:
- * 
+ *
  * Usage:
  * 1. Stored triples: /graph3d?source=stored - Uses triples from the graph database (ArangoDB/Neo4j)
  * 2. URL triples: /graph3d?triples=[...] - Uses triples passed directly in URL parameters
  * 3. localStorage: /graph3d?storageId=xyz - Uses triples from browser localStorage
  * 4. Sample data: /graph3d - Uses built-in sample data when no other source is available
- * 
+ *
  * Additional parameters:
  * - layout: force|hierarchical|radial - Sets the graph layout type
  * - highlightedNodes: JSON array of node names to highlight
- * 
+ *
  * Examples:
  * - /graph3d?source=stored&layout=force
  * - /graph3d?source=local&triples=[{"subject":"A","predicate":"relates_to","object":"B"}]
@@ -85,7 +85,7 @@ export default function Graph3DPage() {
   const [performanceMetrics, setPerformanceMetrics] = useState<PerformanceMetrics | null>(null)
   const [showClusteringControls, setShowClusteringControls] = useState<boolean>(false)
   const [clusteringOptionsExpanded, setClusteringOptionsExpanded] = useState<boolean>(false)
-  
+
   // Semantic clustering options
   const [clusteringMethod, setClusteringMethod] = useState<string>("hybrid")
   const [semanticAlgorithm, setSemanticAlgorithm] = useState<string>("hierarchical")
@@ -94,7 +94,7 @@ export default function Graph3DPage() {
   const [nameWeight, setNameWeight] = useState<number>(0.6)
   const [contentWeight, setContentWeight] = useState<number>(0.3)
   const [spatialWeight, setSpatialWeight] = useState<number>(0.1)
-  
+
   const { toast } = useToast()
 
   // Handle clustering performance updates
@@ -114,7 +114,7 @@ export default function Graph3DPage() {
       const nodeCount = graphData.nodes?.length || 0
       const linkCount = graphData.links?.length || 0
       const tripleCount = graphData.triples?.length || 0
-      
+
       if (nodeCount > 0 || tripleCount > 0) {
         setPerformanceMetrics({
           renderingTime: 0,
@@ -130,7 +130,7 @@ export default function Graph3DPage() {
     const fetchGraphData = async () => {
       try {
         setIsLoading(true)
-        
+
         // Check URL parameters
         const params = new URLSearchParams(window.location.search)
         const graphId = params.get("id")
@@ -139,13 +139,13 @@ export default function Graph3DPage() {
         const highlightedNodesParam = params.get("highlightedNodes")
         const storageId = params.get("storageId")
         const source = params.get("source")
-        
+
         // Set layout type from URL parameter
         if (layoutParam) {
           setLayoutType(layoutParam)
           console.log("Layout type set from URL:", layoutParam)
         }
-        
+
         // Set highlighted nodes from URL parameter
         if (highlightedNodesParam) {
           try {
@@ -158,9 +158,9 @@ export default function Graph3DPage() {
             console.error("Failed to parse highlightedNodes from URL:", parseError)
           }
         }
-        
-        console.log("URL parameters:", { 
-          graphId: graphId || "not provided", 
+
+        console.log("URL parameters:", {
+          graphId: graphId || "not provided",
           hasTriples: !!triplesParam,
           hasStorageId: !!storageId,
           layout: layoutParam || "default",
@@ -168,41 +168,41 @@ export default function Graph3DPage() {
           source: source || "auto",
           allParams: Object.fromEntries(params.entries())
         });
-        
+
         // Try to load from localStorage if storageId is provided
         if (storageId) {
           try {
             console.log("Found storageId in URL, attempting to retrieve data from localStorage:", storageId);
             const storedData = localStorage.getItem(storageId);
-            
+
             if (!storedData) {
               console.error("No data found in localStorage for storageId:", storageId);
               setError("Could not find the graph data in your browser storage. It may have expired.");
               setIsLoading(false);
               return;
             }
-            
+
             const triples = JSON.parse(storedData);
-            console.log("Successfully retrieved triples from localStorage:", { 
+            console.log("Successfully retrieved triples from localStorage:", {
               count: triples.length,
               sample: triples.slice(0, 2)
             });
-            
+
             setGraphData({ triples });
             // setDebugInfo(`Using ${triples.length} triples from browser storage (ID: ${storageId})`);
             setIsLoading(false);
-            
+
             // Clean up localStorage after retrieval to prevent buildup
             // Only do this for older IDs to prevent issues with multiple tabs/windows
             const currentTime = Date.now();
             const idTimestamp = parseInt(storageId.split('_')[1] || '0', 10);
-            
+
             // If the ID is older than 5 minutes, clean it up
             if (currentTime - idTimestamp > 5 * 60 * 1000) {
               console.log("Cleaning up old localStorage entry:", storageId);
               localStorage.removeItem(storageId);
             }
-            
+
             return;
           } catch (storageError) {
             console.error("Error retrieving data from localStorage:", storageError);
@@ -210,13 +210,13 @@ export default function Graph3DPage() {
             // Continue to other methods if parsing fails
           }
         }
-        
+
         // If we have triples passed directly in the URL param
         if (triplesParam) {
           try {
             console.log("Found triples data in URL parameter, attempting to parse")
             const triples = JSON.parse(decodeURIComponent(triplesParam))
-            console.log("Successfully parsed triples from URL:", { 
+            console.log("Successfully parsed triples from URL:", {
               count: triples.length,
               sample: triples.slice(0, 2)
             });
@@ -230,11 +230,11 @@ export default function Graph3DPage() {
             // Continue to other methods if parsing fails
           }
         }
-        
+
         // Determine data source based on URL parameters
         let endpoint: string;
         let useStoredTriples = false;
-        
+
         if (graphId) {
           endpoint = `/api/graph-data?id=${graphId}`;
         } else if (source === 'stored' || (!triplesParam && !storageId)) {
@@ -245,15 +245,15 @@ export default function Graph3DPage() {
           // Fall back to sample data
           endpoint = '/api/graph-data';
         }
-        
+
         console.log(`Fetching graph data from API: ${endpoint}`);
         setDebugInfo(`Fetching from ${endpoint}`)
-        
+
         const response = await fetch(endpoint)
-        
+
         if (!response.ok) {
           console.error(`API responded with status ${response.status}: ${response.statusText}`)
-          
+
           // If we were trying to fetch stored triples and it failed, fall back to sample data
           if (useStoredTriples) {
             console.log("Stored triples failed, falling back to sample graph data");
@@ -266,11 +266,11 @@ export default function Graph3DPage() {
               return;
             }
           }
-          
+
           setDebugInfo(`API error: ${response.status} ${response.statusText}`)
           throw new Error(`Error fetching graph data: ${response.statusText}`)
         }
-        
+
         const data = await response.json()
         console.log("API response received:", {
           dataExists: !!data,
@@ -284,13 +284,13 @@ export default function Graph3DPage() {
           keys: data ? Object.keys(data) : [],
           rawData: JSON.stringify(data).substring(0, 200) + "..."
         });
-        
+
         // Validate the data structure - can be either nodes/links or triples format
         if (!data) {
           setDebugInfo("API returned empty data")
           throw new Error('No data received from API');
         }
-        
+
         // Handle stored triples response format
         if (useStoredTriples && data.triples && Array.isArray(data.triples)) {
           console.log("Processing stored triples from graph database");
@@ -299,19 +299,19 @@ export default function Graph3DPage() {
           setIsLoading(false);
           return;
         }
-        
-        if ((!Array.isArray(data.nodes) || !Array.isArray(data.links)) && 
+
+        if ((!Array.isArray(data.nodes) || !Array.isArray(data.links)) &&
             !Array.isArray(data.triples)) {
           setDebugInfo(`Invalid data format: ${Object.keys(data).join(", ")}`)
           throw new Error('Invalid graph data structure: missing required data arrays');
         }
-        
+
         if (Array.isArray(data.triples)) {
           setDebugInfo(`Using triples data (${data.triples.length} triples) from API`)
         } else if (Array.isArray(data.nodes) && Array.isArray(data.links)) {
           setDebugInfo(`Using nodes/links data (${data.nodes.length} nodes, ${data.links.length} links) from API`)
         }
-        
+
         console.log("Setting graph data in state...");
         setGraphData(data)
         setIsLoading(false)
@@ -348,7 +348,7 @@ export default function Graph3DPage() {
             )}
           </div>
         )}
-        
+
         {error && (
           <div className="bg-black/80 border border-red-900 text-red-400 px-6 py-4 rounded-lg max-w-lg">
             <p>{error}</p>
@@ -356,13 +356,13 @@ export default function Graph3DPage() {
               <p className="mt-2 text-xs text-gray-500">{debugInfo}</p>
             )}
             <div className="mt-4 flex gap-2">
-              <button 
-                onClick={() => window.location.reload()} 
+              <button
+                onClick={() => window.location.reload()}
                 className="bg-red-900/50 hover:bg-red-900 text-white py-1 px-3 rounded text-sm"
               >
                 Retry
               </button>
-              <button 
+              <button
                 onClick={() => window.location.href = '/'}
                 className="bg-gray-800 hover:bg-gray-700 text-white py-1 px-3 rounded text-sm"
               >
@@ -393,7 +393,7 @@ export default function Graph3DPage() {
                   "Rendering graph data"
                 )}
               </div> */}
-              
+
               {/* WebGPU Mode Toggle */}
               {/* <button
                 onClick={() => setUseEnhancedWebGPU(!useEnhancedWebGPU)}
@@ -401,7 +401,7 @@ export default function Graph3DPage() {
               >
                 {useEnhancedWebGPU ? '🔧 Enhanced WebGPU' : '🎮 Standard 3D'}
               </button> */}
-              
+
               {/* Clustering Controls Toggle */}
               <button
                 onClick={() => setShowClusteringControls(!showClusteringControls)}
@@ -447,7 +447,7 @@ export default function Graph3DPage() {
                   {enableClustering && (
                     <>
                       <Separator className="bg-gray-600" />
-                      
+
                       {/* Collapsible Clustering Method Options */}
                       <Collapsible open={clusteringOptionsExpanded} onOpenChange={setClusteringOptionsExpanded}>
                         <CollapsibleTrigger className="flex items-center justify-between w-full p-2 rounded-lg hover:bg-gray-800/50 transition-colors">
@@ -461,7 +461,7 @@ export default function Graph3DPage() {
                             <ChevronRight className="w-4 h-4" />
                           )}
                         </CollapsibleTrigger>
-                        
+
                         <CollapsibleContent className="space-y-4 pt-2">
                           {/* Clustering Method Selection */}
                           <div className="space-y-2">
@@ -540,7 +540,7 @@ export default function Graph3DPage() {
                           {clusteringMethod === "hybrid" && (
                             <div className="space-y-3">
                               <Label className="text-sm font-medium">Feature Weights</Label>
-                              
+
                               <div className="space-y-2">
                                 <div className="flex justify-between text-xs">
                                   <span>Name Similarity</span>
@@ -555,7 +555,7 @@ export default function Graph3DPage() {
                                   className="w-full"
                                 />
                               </div>
-                              
+
                               <div className="space-y-2">
                                 <div className="flex justify-between text-xs">
                                   <span>Content Similarity</span>
@@ -570,7 +570,7 @@ export default function Graph3DPage() {
                                   className="w-full"
                                 />
                               </div>
-                              
+
                               <div className="space-y-2">
                                 <div className="flex justify-between text-xs">
                                   <span>Spatial Distance</span>
@@ -585,7 +585,7 @@ export default function Graph3DPage() {
                                   className="w-full"
                                 />
                               </div>
-                              
+
                               <p className="text-xs text-gray-400">
                                 Total: {(nameWeight + contentWeight + spatialWeight).toFixed(1)}
                               </p>
@@ -658,7 +658,7 @@ export default function Graph3DPage() {
               </Card>
             )}
           </div>
-          {((graphData.nodes && graphData.links && graphData.nodes.length > 0) || 
+          {((graphData.nodes && graphData.links && graphData.nodes.length > 0) ||
             (graphData.triples && graphData.triples.length > 0)) ? (
             useEnhancedWebGPU ? (
               <WebGPU3DViewer
@@ -676,8 +676,8 @@ export default function Graph3DPage() {
                 }}
               />
             ) : (
-              <ForceGraphWrapper 
-                jsonData={graphData} 
+              <ForceGraphWrapper
+                jsonData={graphData}
                 layoutType={layoutType}
                 highlightedNodes={highlightedNodes}
                 enableClustering={enableClustering}
@@ -714,4 +714,4 @@ export default function Graph3DPage() {
       )}
     </div>
   )
-} 
+}

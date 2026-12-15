@@ -30,8 +30,8 @@ function Skeleton({
     <div
       className={cn(
         "rounded-md",
-        shimmer 
-          ? "skeleton-shimmer" 
+        shimmer
+          ? "skeleton-shimmer"
           : "animate-pulse bg-muted",
         className
       )}

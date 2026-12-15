@@ -24,28 +24,28 @@ export async function GET() {
   try {
     // Initialize Qdrant service
     const qdrantService = QdrantService.getInstance();
-    
+
     // We can now directly call getStats() which handles initialization and error recovery
     const stats = await qdrantService.getStats();
-    
+
     return NextResponse.json({
       ...stats,
       timestamp: new Date().toISOString()
     });
   } catch (error) {
     console.error('Error getting Qdrant stats:', error);
-    
+
     // Return a successful response with error information
     // This prevents the UI from breaking when Qdrant is unavailable
     let errorMessage = error instanceof Error ? error.message : String(error);
-    
+
     // More specific error message for 404 errors
     if (errorMessage.includes('404')) {
       errorMessage = 'Qdrant server returned 404. The server may not be running or the collection does not exist.';
     }
-    
+
     return NextResponse.json(
-      { 
+      {
         error: `Failed to get Qdrant stats: ${errorMessage}`,
         totalVectorCount: 0,
         source: 'error',
@@ -56,4 +56,3 @@ export async function GET() {
     );
   }
 }
-

@@ -58,17 +58,17 @@ export function EnhancedGraphVisualization({
   onError
 }: EnhancedGraphVisualizationProps) {
   const [gpuPreferred, setGpuPreferred] = useState(false)
-  
+
   // Convert triples to graph data format if needed
   const processedGraphData = React.useMemo(() => {
     if (graphData) {
       return graphData
     }
-    
+
     if (triples && triples.length > 0) {
       const nodes = new Map<string, any>()
       const links: any[] = []
-      
+
       triples.forEach((triple, index) => {
         // Triple interface has simple string properties
         const subjectId = triple.subject
@@ -76,7 +76,7 @@ export function EnhancedGraphVisualization({
         const objectId = triple.object
         const objectName = triple.object
         const predicateName = triple.predicate
-        
+
         // Add nodes
         if (!nodes.has(subjectId)) {
           nodes.set(subjectId, {
@@ -85,7 +85,7 @@ export function EnhancedGraphVisualization({
             group: 'entity'
           })
         }
-        
+
         if (!nodes.has(objectId)) {
           nodes.set(objectId, {
             id: objectId,
@@ -93,7 +93,7 @@ export function EnhancedGraphVisualization({
             group: 'entity'
           })
         }
-        
+
         // Add link
         links.push({
           source: subjectId,
@@ -101,13 +101,13 @@ export function EnhancedGraphVisualization({
           name: predicateName
         })
       })
-      
+
       return {
         nodes: Array.from(nodes.values()),
         links: links
       }
     }
-    
+
     return null
   }, [graphData, triples])
 
@@ -162,4 +162,4 @@ export function EnhancedGraphVisualization({
       </Card>
     </div>
   )
-} 
+}

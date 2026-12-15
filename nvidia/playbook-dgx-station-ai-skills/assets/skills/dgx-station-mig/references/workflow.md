@@ -28,4 +28,3 @@ scripts/dgx-assist mig apply --plan-id PLAN_ID --yes --json
 
 If the plan is stale, create a new plan. If apply partially fails, perform no
 additional mutation and present the receipt's restoration commands.
-

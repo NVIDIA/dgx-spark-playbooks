@@ -24,21 +24,20 @@ import { QdrantService } from '@/lib/qdrant';
 export async function POST() {
   // Get the Qdrant service instance
   const qdrantService = QdrantService.getInstance();
-  
+
   // Clear all vectors from the database
   const deleteSuccess = await qdrantService.deleteAllEntities();
-  
+
   // Get updated stats after clearing
   const stats = await qdrantService.getStats();
-  
+
   // Return response based on operation success
   return NextResponse.json({
     success: deleteSuccess,
-    message: deleteSuccess 
+    message: deleteSuccess
       ? 'Successfully cleared all data from Qdrant vector database'
       : 'Failed to clear Qdrant database - service may not be available',
     totalVectorCount: stats.totalVectorCount || 0,
     httpHealthy: stats.httpHealthy || false
   });
 }
-

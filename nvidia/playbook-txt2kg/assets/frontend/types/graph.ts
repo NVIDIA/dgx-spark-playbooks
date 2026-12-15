@@ -31,4 +31,4 @@ export interface VectorDBStats {
   relationships: number;
   source: string;
   httpHealthy?: boolean;
-} 
+}

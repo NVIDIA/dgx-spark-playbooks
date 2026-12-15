@@ -4,4 +4,4 @@
 
 console.log('🌲 Pinecone setup running in container environment...');
 console.log('✅ Using container-provided Pinecone configuration');
-console.log('🌲 Pinecone setup complete!'); 
+console.log('🌲 Pinecone setup complete!');

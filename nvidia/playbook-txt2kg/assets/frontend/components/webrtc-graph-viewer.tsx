@@ -45,12 +45,12 @@ interface StreamingStats {
   processingTime: number | null
 }
 
-export function WebRTCGraphViewer({ 
-  graphData, 
+export function WebRTCGraphViewer({
+  graphData,
   remoteServiceUrl = 'http://localhost:8083',
   autoRefresh = true,
   refreshInterval = 1000,
-  onError 
+  onError
 }: WebRTCGraphViewerProps) {
   const [client, setClient] = useState<RemoteWebGPUClusteringClient | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
@@ -75,13 +75,13 @@ export function WebRTCGraphViewer({
       try {
         const remoteClient = new RemoteWebGPUClusteringClient(remoteServiceUrl, false) // Disable proxy mode for WebSocket
         const available = await remoteClient.checkAvailability()
-        
+
         if (available) {
           const caps = remoteClient.getCapabilities()
           setCapabilities(caps)
           setServiceAvailable(true)
           setClient(remoteClient)
-          
+
           // Set up event listeners
           remoteClient.on('connected', () => {
             setStreamingStats(prev => ({ ...prev, connectionStatus: 'connected' }))
@@ -90,27 +90,27 @@ export function WebRTCGraphViewer({
               description: "Connected to remote GPU service",
             })
           })
-          
+
           remoteClient.on('disconnected', () => {
             setStreamingStats(prev => ({ ...prev, connectionStatus: 'disconnected' }))
           })
-          
+
           remoteClient.on('error', (error: any) => {
             setStreamingStats(prev => ({ ...prev, connectionStatus: 'error' }))
             onError?.(`WebSocket error: ${error}`)
           })
-          
+
           remoteClient.on('clusteringComplete', (result: ClusteringResult) => {
-            setStreamingStats(prev => ({ 
-              ...prev, 
-              processingTime: result.processingTime 
+            setStreamingStats(prev => ({
+              ...prev,
+              processingTime: result.processingTime
             }))
           })
-          
+
           // Connect WebSocket
           remoteClient.connectWebSocket()
           setStreamingStats(prev => ({ ...prev, connectionStatus: 'connecting' }))
-          
+
         } else {
           setServiceAvailable(false)
           onError?.('Remote WebGPU service not available')
@@ -149,17 +149,17 @@ export function WebRTCGraphViewer({
 
     try {
       setStreamingStats(prev => ({ ...prev, isStreaming: true }))
-      
+
       const sessionId = await client.startWebRTCStreaming(graphData.nodes, graphData.links)
-      
+
       if (sessionId) {
-        setStreamingStats(prev => ({ 
-          ...prev, 
+        setStreamingStats(prev => ({
+          ...prev,
           sessionId,
           frameCount: 0,
           lastFrameTime: new Date()
         }))
-        
+
         // Start frame refreshing
         if (autoRefresh) {
           startFrameRefresh(sessionId)
@@ -167,7 +167,7 @@ export function WebRTCGraphViewer({
           // Load initial frame
           loadFrame(sessionId)
         }
-        
+
         toast({
           title: "Streaming Started",
           description: `WebRTC session ${sessionId.substring(0, 8)}... created`,
@@ -231,7 +231,7 @@ export function WebRTCGraphViewer({
 
     // Add timestamp to prevent caching
     const urlWithTimestamp = `${frameUrl}?t=${Date.now()}`
-    
+
     img.onload = () => {
       setStreamingStats(prev => ({
         ...prev,
@@ -316,21 +316,21 @@ export function WebRTCGraphViewer({
                 {streamingStats.connectionStatus}
               </Badge>
             </div>
-            
+
             <div className="space-y-1">
               <p className="text-sm font-medium">GPU Available</p>
               <Badge variant={capabilities?.gpuAcceleration?.rapidsAvailable ? 'default' : 'secondary'}>
                 {capabilities?.gpuAcceleration?.rapidsAvailable ? 'Yes' : 'CPU Only'}
               </Badge>
             </div>
-            
+
             <div className="space-y-1">
               <p className="text-sm font-medium">Streaming</p>
               <Badge variant={streamingStats.isStreaming ? 'default' : 'outline'}>
                 {streamingStats.isStreaming ? 'Active' : 'Inactive'}
               </Badge>
             </div>
-            
+
             <div className="space-y-1">
               <p className="text-sm font-medium">Frame Count</p>
               <Badge variant="outline">
@@ -364,7 +364,7 @@ export function WebRTCGraphViewer({
                 Stop Streaming
               </Button>
             )}
-            
+
             {streamingStats.isStreaming && !autoRefresh && (
               <Button
                 onClick={refreshFrame}
@@ -376,7 +376,7 @@ export function WebRTCGraphViewer({
               </Button>
             )}
           </div>
-          
+
           {streamingStats.lastFrameTime && (
             <p className="text-sm text-gray-600 mt-2">
               Last frame: {streamingStats.lastFrameTime.toLocaleTimeString()}
@@ -407,7 +407,7 @@ export function WebRTCGraphViewer({
                 className="w-full h-auto max-h-[600px] object-contain"
                 style={{ minHeight: '400px' }}
               />
-              
+
               {streamingStats.isStreaming && autoRefresh && (
                 <div className="absolute top-2 right-2">
                   <Badge variant="default" className="bg-green-600">
@@ -442,7 +442,7 @@ export function WebRTCGraphViewer({
                   ))}
                 </ul>
               </div>
-              
+
               <div>
                 <h4 className="font-medium mb-2">GPU Acceleration:</h4>
                 <ul className="space-y-1">
@@ -467,10 +467,10 @@ export function WebRTCGraphViewer({
                 </ul>
               </div>
             </div>
-            
+
             <div className="mt-4 pt-4 border-t">
               <p className="text-sm text-gray-600">
-                Cluster dimensions: {capabilities?.clusterDimensions?.join(' × ') || 'N/A'} 
+                Cluster dimensions: {capabilities?.clusterDimensions?.join(' × ') || 'N/A'}
                 ({capabilities?.maxClusterCount?.toLocaleString() || 'N/A'} total clusters)
               </p>
             </div>

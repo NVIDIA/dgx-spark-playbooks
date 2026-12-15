@@ -33,10 +33,10 @@ export function S3UploadContainer() {
 
       // Consider connected if all values are set and there's a successful connection flag
       setIsConnected(
-        !!savedEndpoint && 
-        !!savedBucket && 
-        !!savedAccessKey && 
-        !!savedSecretKey && 
+        !!savedEndpoint &&
+        !!savedBucket &&
+        !!savedAccessKey &&
+        !!savedSecretKey &&
         isConnectedStatus === "true"
       )
     }
@@ -50,7 +50,7 @@ export function S3UploadContainer() {
     }
 
     window.addEventListener('s3ConnectionChanged', handleS3ConnectionChange)
-    
+
     return () => {
       window.removeEventListener('s3ConnectionChanged', handleS3ConnectionChange)
     }
@@ -76,4 +76,4 @@ export function S3UploadContainer() {
       </div>
     </div>
   )
-} 
+}

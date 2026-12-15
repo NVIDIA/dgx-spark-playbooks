@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     // Initialize the backend service
     const backend = RemoteBackendService.getInstance();
-    
+
     // Prepare parameters with defaults
     const params = {
       kNeighbors: kNeighbors || 4096,
@@ -41,13 +41,13 @@ export async function POST(req: NextRequest) {
       numHops: numHops || 2,
       topK: topK || 5
     };
-    
+
     console.log(`Enhanced RAG query: "${query}" with params:`, params);
     console.log(`Query mode: ${queryMode}, useTraditional: ${useTraditional}`);
-    
+
     // Determine search method - if traditional is specified, use that
     const shouldUseTraditional = useTraditional || (queryMode === 'traditional');
-    
+
     if (shouldUseTraditional) {
       console.log('Using traditional search for enhanced query');
       // Call the regular query method with traditional flag
@@ -56,15 +56,15 @@ export async function POST(req: NextRequest) {
         params.kNeighbors,
         params.fanout,
         params.numHops,
-        { 
-          topk: params.topK, 
-          topk_e: params.topK, 
-          cost_e: 0.5, 
-          num_clusters: 2 
+        {
+          topk: params.topK,
+          topk_e: params.topK,
+          cost_e: 0.5,
+          num_clusters: 2
         },
         true // Use traditional search
       );
-      
+
       // Return the results
       return NextResponse.json({
         relevantTriples,
@@ -82,11 +82,11 @@ export async function POST(req: NextRequest) {
       params.kNeighbors,
       params.fanout,
       params.numHops,
-      { 
-        topk: params.topK, 
-        topk_e: params.topK, 
-        cost_e: 0.5, 
-        num_clusters: 2 
+      {
+        topk: params.topK,
+        topk_e: params.topK,
+        cost_e: 0.5,
+        num_clusters: 2
       }
     );
 
@@ -105,4 +105,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-} 
+}

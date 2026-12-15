@@ -322,7 +322,7 @@ Examples:
   # Run on worker node and report to primary at specific address:
   sudo python3 detect_all.py --report-to 10.0.0.1:9999
 
-  # Primary with custom port: 
+  # Primary with custom port:
   sudo python3 detect_all.py --primary --port 8888
 """
     )
@@ -379,7 +379,7 @@ def apply_netplan_yaml(netplan_yaml) -> bool:
 
 def main() -> bool:
     args = parse_args()
-    
+
     if os.geteuid() != 0:
         print("ERROR: This script must be run as root (raw sockets).")
         return False

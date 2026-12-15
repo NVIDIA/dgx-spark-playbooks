@@ -53,6 +53,7 @@ make status
 ```
 
 This starts:
+
 - **Ollama** (port `${OLLAMA_PORT:-11434}`) — LLM inference with nemotron-3-super:120b-a12b
 - **OpenFold3 NIM** (port `${OPENFOLD_PORT:-8000}`) — protein structure prediction (~3 min startup)
 
@@ -116,6 +117,7 @@ make setup
 ```
 
 Or for local access without SSH tunnel:
+
 ```bash
 make setup-local
 ```
@@ -130,12 +132,14 @@ make test-full      # L1-5: includes agent functional + E2E (~20 min)
 ## 8. Access the demo
 
 **Remote (SSH tunnel):**
+
 ```bash
 ssh -f -N -L 18789:localhost:18789 <user>@<dgx-ip>
 open http://localhost:18789/
 ```
 
 **Local:**
+
 ```bash
 open http://localhost:18789/
 ```
@@ -162,22 +166,26 @@ Canvas (charts + molecular viewers): `http://localhost:18789/__openclaw__/canvas
 ## Demo Prompts
 
 **Clinical cohort analysis:**
-```
+
+```text
 Find all diabetic patients, get their latest A1c and medications. Identify gap patients with A1c above 9% not on insulin or GLP-1. Show the A1c distribution as a histogram.
 ```
 
 **Patient case summary:**
-```
+
+```text
 Look up the first patient. Compile a case summary: demographics, conditions, recent labs (flag abnormal), and medications.
 ```
 
 **Molecular visualization:**
-```
+
+```text
 Show me the 3D protein structure of atorvastatin bound to its target
 ```
 
 **End-to-end investigation:**
-```
+
+```text
 Find all diabetic patients with poorly controlled A1c, identify what medications they are on, show me the distribution, and visualize the molecular target of the most common therapy.
 ```
 

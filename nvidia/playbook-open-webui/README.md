@@ -70,7 +70,7 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 - Docker available on the hardware platform (`docker ps`)
 - Web browser access to Open WebUI (port `8080` locally, or port `12000` via NVIDIA Sync)
 - Network access from the hardware platform to download the container image and models
-- Remotely with NVIDIA Sync path: NVIDIA Sync installed on your laptop and connected to your hardware platform
+- Remotely with NVIDIA Sync path: NVIDIA Sync installed on your laptop and connected to your hardware platform. If needed, complete [Connect Remotely to Your AI Compute](https://build.nvidia.com/playbooks/connect-to-your-spark) first.
 
 ## Find model recipes
 
@@ -100,7 +100,7 @@ Use the **Open WebUI Remotely** or **Open WebUI on Desktop** tab for the base wo
 
 ## Step 1. Use NVIDIA Sync to connect and open a terminal
 
-From your laptop:
+**On your client computer:**
 
 - Open NVIDIA Sync with the desktop icon or from the system tray or taskbar.
 - Select your hardware platform from the device dropdown.
@@ -108,6 +108,8 @@ From your laptop:
 - After the connection is established, select Terminal to open a terminal on the hardware platform.
 
 ## Step 2. Configure Docker permissions
+
+**On the DGX Spark (remote terminal opened through NVIDIA Sync):**
 
 You must first make sure that your user account can run Docker commands on the hardware platform without sudo.
 
@@ -135,6 +137,8 @@ docker ps > /dev/null
 
 ## Step 3. Download the Open WebUI container image
 
+**On the DGX Spark (same remote terminal):**
+
 Pull the container image onto your hardware platform with the command:
 
 ```bash
@@ -145,7 +149,9 @@ Wait for the image to download, then go to Step 4.
 
 ## Step 4. Add Open WebUI as a custom application through NVIDIA Sync
 
-A custom application lets NVIDIA Sync start Open WebUI and automatically forward its port.
+**On your client computer, in NVIDIA Sync:**
+
+A custom application lets NVIDIA Sync start Open WebUI and automatically forward its port. Paste the script below into the **Launch Script** field on your client; do not run it manually in a terminal. When you launch the custom application, NVIDIA Sync executes the script remotely on the DGX Spark over SSH.
 
 In the NVIDIA Sync device window:
 
@@ -204,11 +210,13 @@ while :; do sleep 86400; done
 
 ## Step 5. Launch Open WebUI and create an administrator account
 
+**On your client computer, in NVIDIA Sync and your browser:**
+
 Once the app is configured, you can launch it from NVIDIA Sync and connect to it with your browser.
 
 In the NVIDIA Sync application window for your hardware platform, select **Open WebUI** in the **Custom** section.
 
-The application should open in your web browser at the URL `http://localhost:12000`.
+The application should open in your client's web browser at the URL `http://localhost:12000`. NVIDIA Sync forwards this client-side port to Open WebUI running on the DGX Spark.
 
 If it does not, open your web browser and go to `http://localhost:12000`.
 
@@ -221,6 +229,8 @@ When the app opens in your browser, create your admin account as follows:
 - Select **Create Admin Account** to complete.
 
 ## Step 6. Select a model to download
+
+**On your client computer, in the Open WebUI browser interface:**
 
 > [!TIP]
 > The Open WebUI container doesn't come with a model, so you must download one before chat will work.
@@ -239,6 +249,8 @@ After the download completes, the model appears in the **Select a model** menu.
 
 ## Step 7. Load the model and submit a query
 
+**On your client computer, in the Open WebUI browser interface:**
+
 > [!TIP]
 > Selecting an available model loads it onto the GPU, which can take up to 30 seconds, depending on the model size.
 > This can delay server response to your initial query.
@@ -248,6 +260,8 @@ After the download completes, the model appears in the **Select a model** menu.
 
 ## Step 8. Stop Open WebUI with NVIDIA Sync
 
+**On your client computer, in NVIDIA Sync:**
+
 When you finish your session, you can stop the Open WebUI container from the NVIDIA Sync application window.
 
 - Click on the NVIDIA Sync icon in your system tray or taskbar to open the main application window.
@@ -255,6 +269,8 @@ When you finish your session, you can stop the Open WebUI container from the NVI
 - This closes the tunnel and stops the Open WebUI Docker container.
 
 ## Step 9. Next steps
+
+**On your client computer:**
 
 You can follow up with other playbooks or use different models.
 
@@ -264,48 +280,41 @@ You can follow up with other playbooks or use different models.
 
 ## Step 10. Cleanup
 
+**On your client computer and the DGX Spark, as indicated below:**
+
 Use these steps when you want to remove Open WebUI from your hardware platform. Cleanup is optional rollback—not required to finish the playbook.
 
 > [!WARNING]
 > These commands permanently delete all Open WebUI data and downloaded models on the hardware platform.
 
-1. Stop the Open WebUI application in the NVIDIA Sync device window (this will also stop the container).
+1. **On your client computer:** Stop the Open WebUI application in the NVIDIA Sync device window (this will also stop the container).
 
-2. Open a terminal on the hardware platform using the Terminal App in the NVIDIA Sync device window.
+2. **On your client computer:** Use the Terminal App in the NVIDIA Sync device window to open a remote terminal on the DGX Spark.
 
-3. Remove the container with the command:
+3. **On the DGX Spark (remote terminal):** Remove the container with the command:
 
 ```bash
 docker rm open-webui
 ```
 
-4. Remove the downloaded image with the command:
+4. **On the DGX Spark (remote terminal):** Remove the downloaded image with the command:
 
 ```bash
 docker rmi ghcr.io/open-webui/open-webui:ollama
 ```
 
-5. Remove the persistent data volumes with the command:
+5. **On the DGX Spark (remote terminal):** Remove the persistent data volumes with the command:
 
 ```bash
 docker volume rm open-webui open-webui-ollama
 ```
 
-6. Remove the custom application from NVIDIA Sync by opening the device window and deleting the **Open WebUI** entry from the **Custom** section.
+6. **On your client computer:** Remove the custom application from NVIDIA Sync by opening the device window and deleting the **Open WebUI** entry from the **Custom** section.
 
 ## Open WebUI on Desktop
 
 > [!TIP]
 > Use this tab when you are working on a local desktop session on the hardware platform, or when you want to run Docker commands directly. For remote laptop access through NVIDIA Sync, use the **Open WebUI Remotely** tab instead.
-
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/open-webui.md and complete this playbook on this machine: Chat with LLMs Using Open WebUI and Ollama. Fetch that .md URL directly; the non-.md page is a JavaScript shell. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
 
 ## Step 1. Configure Docker permissions
 
@@ -484,6 +493,7 @@ For agentic use, prefer a context window of **at least 32K tokens**. If your har
 
 > [!NOTE]
 > Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. If you hit memory pressure even when within rated capacity, manually flush the buffer cache with:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

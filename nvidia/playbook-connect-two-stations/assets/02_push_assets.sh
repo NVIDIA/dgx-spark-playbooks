@@ -44,7 +44,9 @@ push_one() {
   ) | ssh_plain "${host}" "bash -lc $(printf '%q' "${remote_script}")" 2>&1 | tee -a "${log}"
 }
 
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 push_one "${CX8_A_NAME}" "${remote_a}"
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 push_one "${CX8_B_NAME}" "${remote_b}"
 
 echo

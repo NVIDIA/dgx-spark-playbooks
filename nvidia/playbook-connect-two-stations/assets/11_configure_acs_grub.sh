@@ -104,7 +104,9 @@ configure_one() {
 }
 
 overall_rc=0
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 configure_one "${CX8_A_NAME}" "${remote_a}" || overall_rc=$?
+# shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
 configure_one "${CX8_B_NAME}" "${remote_b}" || overall_rc=$?
 
 if [[ "${apply}" == "1" && "${overall_rc}" == "0" ]]; then

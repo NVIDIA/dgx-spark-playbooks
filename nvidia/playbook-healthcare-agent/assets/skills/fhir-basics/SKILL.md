@@ -30,7 +30,7 @@ This is the SMART on FHIR public test server with synthetic (Synthea) patient da
 
 ### Patient
 
-```
+```text
 GET /Patient                              -- all patients (paginated)
 GET /Patient?name=Smith                   -- search by family or given name
 GET /Patient?name=John&name=Smith         -- search by given AND family name
@@ -43,7 +43,7 @@ GET /Patient?_count=50                    -- control page size
 
 ### Condition (Diagnoses)
 
-```
+```text
 GET /Condition?patient={id}                           -- all conditions for a patient
 GET /Condition?patient={id}&clinical-status=active     -- only active conditions
 GET /Condition?code={snomed_code}                      -- all patients with a condition (cohort query)
@@ -54,7 +54,7 @@ For the default test server (`r4.smarthealthit.org`), always use bare codes (e.g
 
 ### Observation (Labs and Vitals)
 
-```
+```text
 GET /Observation?patient={id}                            -- all observations
 GET /Observation?patient={id}&code={loinc}               -- specific lab by LOINC
 GET /Observation?patient={id}&code={loinc}&_sort=-date&_count=1  -- most recent only
@@ -65,7 +65,7 @@ GET /Observation?patient={id}&date=ge2023-01-01          -- after a date
 
 ### MedicationRequest (Prescriptions)
 
-```
+```text
 GET /MedicationRequest?patient={id}                  -- all prescriptions
 GET /MedicationRequest?patient={id}&status=active    -- current prescriptions only
 GET /MedicationRequest?patient={id}&_count=100       -- increase page size
@@ -73,7 +73,7 @@ GET /MedicationRequest?patient={id}&_count=100       -- increase page size
 
 ### Encounter (Visits)
 
-```
+```text
 GET /Encounter?patient={id}                          -- all encounters
 GET /Encounter?patient={id}&_sort=-date&_count=5     -- 5 most recent visits
 GET /Encounter?patient={id}&type=office              -- office visits only
@@ -81,7 +81,7 @@ GET /Encounter?patient={id}&type=office              -- office visits only
 
 ### DiagnosticReport (Lab Reports, Imaging)
 
-```
+```text
 GET /DiagnosticReport?patient={id}                   -- all reports
 GET /DiagnosticReport?patient={id}&category=LAB      -- lab reports
 GET /DiagnosticReport?patient={id}&category=imaging  -- imaging reports
@@ -116,6 +116,7 @@ GET /DiagnosticReport?patient={id}&category=imaging  -- imaging reports
 ### Bundle Structure
 
 Every search returns a Bundle:
+
 ```json
 {
   "resourceType": "Bundle",
@@ -179,6 +180,7 @@ verification = condition.get('verificationStatus', {}).get('coding', [{}])[0].ge
 ### Observation Resource -- Simple (single value)
 
 Most labs return a single value in `valueQuantity`:
+
 ```python
 obs = entry['resource']
 lab_name = obs['code']['coding'][0]['display']
@@ -319,7 +321,7 @@ For large cohorts, set `_count=200` to reduce the number of pages. The SMART tes
 
 Query Observation by code alone (no patient filter) to get results for ALL patients in one call:
 
-```
+```text
 GET /Observation?code={loinc}&_count=500&_sort=-date
 ```
 
@@ -344,7 +346,7 @@ def get_all_obs_for_code(loinc_code, count=500):
 
 Some FHIR servers accept comma-separated patient references:
 
-```
+```text
 GET /Observation?patient=Patient/X,Patient/Y,Patient/Z&code={loinc}&_count=500
 ```
 
@@ -397,10 +399,12 @@ For production population health workflows (not used in this demo, but important
 - Some fields may be missing -- use `.get()` with sensible defaults
 - Never fabricate data. If a field is absent, report "Not recorded"
 - Handle `OperationOutcome` responses (FHIR error format):
+
   ```python
   if response.json().get('resourceType') == 'OperationOutcome':
       issues = response.json().get('issue', [])
       error_msg = issues[0].get('diagnostics', 'Unknown FHIR error') if issues else 'Unknown error'
   ```
+
 - Rate limiting: The public SMART test server has no rate limits, but production endpoints may. Add a small delay (0.1-0.5s) between calls in tight loops
 - Timeout: Use `--max-time 30` with curl; FHIR servers can be slow under load

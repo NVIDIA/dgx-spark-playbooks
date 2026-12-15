@@ -56,26 +56,30 @@ docker compose -f deploy/compose/docker-compose.vllm.yml --profile vector-search
 ## Services Included
 
 ### Default Stack (ArangoDB + Ollama)
+
 - **Next.js App**: Web UI on port 3001
 - **ArangoDB**: Graph database on port 8529
 - **Ollama**: Local LLM inference on port 11434
 
 ### vLLM Stack (`--vllm` flag) - Neo4j + vLLM
+
 - **Next.js App**: Web UI on port 3001
 - **Neo4j**: Graph database on ports 7474 (HTTP) and 7687 (Bolt)
 - **vLLM**: GPU-accelerated LLM inference on port 8001
 
 ### Vector Search (`--vector-search` profile)
+
 - **Qdrant**: Vector database on port 6333
 - **Sentence Transformers**: Embedding generation on port 8000
 
 ### Optional Services (run separately)
+
 - **GPU-Viz Services**: See `services/gpu-viz/README.md` for GPU-accelerated visualization
 - **GNN Model Service**: See `services/gnn_model/README.md` for experimental GNN-based RAG
 
 ## Architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  Default Stack (./start.sh)          │  vLLM Stack (--vllm)     │
 ├──────────────────────────────────────┼──────────────────────────┤

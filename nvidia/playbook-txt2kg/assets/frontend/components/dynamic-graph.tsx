@@ -40,4 +40,3 @@ interface DynamicGraphProps {
 export function DynamicGraph({ triples }: DynamicGraphProps) {
   return <DynamicGraphVisualization triples={triples} />
 }
-

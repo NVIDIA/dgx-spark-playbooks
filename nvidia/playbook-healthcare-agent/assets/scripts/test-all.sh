@@ -32,6 +32,7 @@ fi
 MAX_LEVEL=3
 SINGLE_TEST=""
 
+# shellcheck disable=SC2034 # VERBOSE (set below) is read by test-lib.sh, sourced above
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --level) MAX_LEVEL="$2"; shift 2 ;;

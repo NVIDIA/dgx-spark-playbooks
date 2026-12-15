@@ -92,7 +92,7 @@ Use the matrix below to confirm your hardware platform, OS, memory, and multi-no
 - Supported hardware platform — see Supported hardware platforms matrix above
 - Keyboard and monitor attached, or SSH access
 - Sufficient storage for the model download, vLLM container, and temporary download space (large Express models can require hundreds of GB)
-- DGX Station multi-node setup: validated fabric connectivity between nodes (see the **Multi-node** tab)
+- DGX Station multi-node setup: validated fabric connectivity between nodes using [Connect Two Nodes for Distributed Workloads](https://build.nvidia.com/playbooks/connect-two-stations) (see the **Multi-node** tab)
 
 **Software requirements**
 
@@ -468,9 +468,11 @@ Express Install is supported on **DGX Spark** and **DGX Station**. It offers rec
 
 > [!NOTE]
 > On **DGX Station**, Express Install recommends **NVIDIA Nemotron 3 Ultra**. DeepSeek-V4-Flash is also supported. To keep the one-confirmation Express flow but use DeepSeek-V4-Flash, run:
+>
 > ```bash
 > curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash -s -- --station-deepseek
 > ```
+>
 > Or decline Express and choose DeepSeek-V4-Flash during custom onboarding.
 
 > [!NOTE]
@@ -532,6 +534,7 @@ When complete you will see output like:
 ```
 
 > [!NOTE]
+>
 > - If `nemoclaw` is not found after install, run `source ~/.bashrc` to reload your shell path.
 > - Time to finish **Onboarding** can vary, depending on the model choice and internet speed.
 
@@ -585,10 +588,12 @@ Now open the dashboard URL in your remote machine's browser.
 
 > [!NOTE]
 > If the Web UI fails to load and the port forward may be stale, restore it with `nemoclaw my-assistant recover`. NemoClaw manages the dashboard forward itself, so `openshell forward stop` and `openshell forward start` do not work on it.
+>
 > ```bash
 > nemoclaw my-assistant recover
 > nemoclaw my-assistant dashboard-url --quiet
 > ```
+>
 > Open the URL printed by `dashboard-url`.
 
 #### Option 2. Terminal UI
@@ -737,21 +742,22 @@ nemoclaw uninstall --yes --delete-models
 
 > [!NOTE]
 > If the `nemoclaw` CLI is not available (e.g. install failed partway), use the remote uninstaller as a fallback:
+>
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/NVIDIA/NemoClaw/refs/heads/main/uninstall.sh | bash -s -- --yes
 > ```
 
-The uninstaller runs up to 7 steps. Its progress counter shows only the steps enabled by the flags you pass (for example, steps 5 and 7 are skipped without `--delete-models` and `--destroy-user-data`), so it can print fewer than 7:
+The uninstaller runs six phases. Its progress counter always shows all six:
+
 1. Stop NemoClaw helper services and port-forward processes
 2. Delete all OpenShell sandboxes, the NemoClaw gateway, and providers
-3. Remove the global `nemoclaw` npm package
-4. Remove NemoClaw/OpenShell Docker containers, images, and volumes
-5. Remove downloaded model weights (only with `--delete-models`)
-6. Remove config/state directories (`~/.config/openshell`, `~/.config/nemoclaw`) and the OpenShell binary. If `~/.config/nemoclaw` contains a `portable` subdirectory, the uninstaller preserves it and removes only the other contents, so the directory itself can remain
-7. Remove preserved user data under `~/.nemoclaw/` (`rebuild-backups/`, `backups/`, `sandboxes.json`) — only with `--destroy-user-data`
+3. Remove NemoClaw/OpenShell Docker containers, images, and volumes
+4. Remove the NemoClaw CLI (global `nemoclaw` npm package)
+5. Remove model stores — host-shared Ollama models and the Hugging Face cache are reported but kept unless you pass `--delete-models`
+6. Remove config/state directories (`~/.config/openshell`, `~/.config/nemoclaw`) and the OpenShell binary. If `~/.config/nemoclaw` contains a `portable` subdirectory, the uninstaller preserves it and removes only the other contents, so the directory itself can remain. Preserved user data under `~/.nemoclaw/` (`rebuild-backups/`, `backups/`, `sandboxes.json`) is purged in this phase only if you pass `--destroy-user-data`
 
 > [!NOTE]
-> `~/.nemoclaw/` user data is preserved by default and only removed in step 7 with `--destroy-user-data`. If you have a local clone at `~/.nemoclaw/source` you want to keep, move or back it up before running the uninstaller with that flag.
+> `~/.nemoclaw/` user data is preserved by default and only removed with `--destroy-user-data`. If you have a local clone at `~/.nemoclaw/source` you want to keep, move or back it up before running the uninstaller with that flag.
 
 ## Useful commands
 
@@ -817,6 +823,7 @@ Open Telegram, find your bot, and send a message. The bot should forward traffic
 
 > [!NOTE]
 > If the bot does not respond:
+>
 > - Run `nemoclaw <sandbox-name> status` to confirm the sandbox is running and inference is healthy.
 > - Run `nemoclaw <sandbox-name> logs --follow` and look for Telegram-related errors.
 > - If Telegram egress is missing, run `nemoclaw <sandbox-name> policy-add` and select `telegram`.
@@ -868,7 +875,8 @@ Deploy **NVIDIA Nemotron 3 Ultra** across two DGX Station nodes, then point Nemo
 ## Phase 1: Prepare both nodes
 
 ### Step 1. Prerequisites
-- Complete the connectivity playbook for your DGX Station pair before starting this tab. Both high-speed fabric rails must be configured and validated.
+
+- Complete [Connect Two Nodes for Distributed Workloads](https://build.nvidia.com/playbooks/connect-two-stations) for your DGX Station pair before starting this tab. Both high-speed fabric rails must be configured and validated.
 - Hugging Face [Access Token](https://huggingface.co/docs/hub/en/security-tokens) for downloading the model.
 - The Hugging Face CLI (`hf`) on both nodes. It is not preinstalled on DGX Station. If `command -v hf` prints nothing, install it with [the standalone installer](https://huggingface.co/docs/huggingface_hub/main/en/guides/cli#standalone-installer-recommended) before Phase 1 Step 3.
 - Docker and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed on both nodes.

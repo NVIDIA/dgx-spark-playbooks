@@ -24,4 +24,3 @@ export function NvidiaLogo({ className }: { className?: string }) {
     </svg>
   )
 }
-

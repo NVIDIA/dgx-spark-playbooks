@@ -50,12 +50,12 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
 
   // UI state
   const [expandedSection, setExpandedSection] = useState<"graph" | "vector" | null>("graph")
-  
+
   // Check graph database connection status (Neo4j or ArangoDB)
   const checkGraphConnection = async () => {
     setGraphConnectionStatus("checking")
     setGraphError(null)
-    
+
     try {
       // Get database type from localStorage, fall back to fetching from server
       let graphDbType = localStorage.getItem("graph_db_type")
@@ -70,24 +70,24 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         }
       }
       setDbType(graphDbType === "arangodb" ? "ArangoDB" : "Neo4j")
-      
+
       if (graphDbType === "neo4j") {
         // Neo4j connection logic - use the unified graph-db endpoint
         const dbUrl = localStorage.getItem("NEO4J_URL")
         const dbUsername = localStorage.getItem("NEO4J_USERNAME")
         const dbPassword = localStorage.getItem("NEO4J_PASSWORD")
-        
+
         // Add query parameters with type=neo4j
         const queryParams = new URLSearchParams()
         queryParams.append("type", "neo4j")
         if (dbUrl) queryParams.append("url", dbUrl)
         if (dbUsername) queryParams.append("username", dbUsername)
         if (dbPassword) queryParams.append("password", dbPassword)
-        
+
         const endpoint = `/api/graph-db?${queryParams.toString()}`
-        
+
         const response = await fetch(endpoint)
-        
+
         if (!response.ok) {
           const errorData = await response.json()
           const errorMessage = errorData.error || 'Failed to connect to Neo4j'
@@ -96,11 +96,11 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
           setGraphError(errorMessage)
           return
         }
-        
+
         const data = await response.json()
         setNodeCount(data.nodes?.length || 0)
         setRelationshipCount(data.links?.length || 0)
-        
+
         // Use the connection URL from the API response
         if (data.connectionUrl) {
           setConnectionUrl(data.connectionUrl)
@@ -113,7 +113,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         const arangoDb = localStorage.getItem("arango_db") || "txt2kg"
         const arangoUser = localStorage.getItem("arango_user") || ""
         const arangoPassword = localStorage.getItem("arango_password") || ""
-        
+
         // Add query parameters with type=arangodb
         const queryParams = new URLSearchParams()
         queryParams.append("type", "arangodb")
@@ -121,11 +121,11 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         if (arangoDb) queryParams.append("dbName", arangoDb)
         if (arangoUser) queryParams.append("username", arangoUser)
         if (arangoPassword) queryParams.append("password", arangoPassword)
-        
+
         const endpoint = `/api/graph-db?${queryParams.toString()}`
-        
+
         const response = await fetch(endpoint)
-        
+
         if (!response.ok) {
           const errorData = await response.json()
           const errorMessage = errorData.error || 'Failed to connect to ArangoDB'
@@ -134,15 +134,15 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
           setGraphError(errorMessage)
           return
         }
-        
+
         const data = await response.json()
         setNodeCount(data.nodes?.length || 0)
         setRelationshipCount(data.links?.length || 0)
-        
+
         // Set ArangoDB connection URL
         setConnectionUrl(`${arangoUrl}/_db/${arangoDb}`)
       }
-      
+
       setGraphConnectionStatus("connected")
     } catch (err) {
       console.error('Graph database connection error:', err)
@@ -157,11 +157,11 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
       // Use current dbType state which was already determined from server/localStorage
       const graphDbType = dbType === "Neo4j" ? "neo4j" : "arangodb"
       const endpoint = graphDbType === "neo4j" ? '/api/neo4j/disconnect' : '/api/graph-db/disconnect'
-      
+
       const response = await fetch(endpoint, {
         method: 'POST',
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         const errorMessage = errorData.error || `Failed to disconnect from ${graphDbType}`
@@ -169,7 +169,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         setGraphError(errorMessage)
         return
       }
-      
+
       setGraphConnectionStatus("disconnected")
       setNodeCount(null)
       setRelationshipCount(null)
@@ -222,7 +222,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
   const checkVectorConnection = async () => {
     setVectorConnectionStatus("checking")
     setVectorError(null)
-    
+
     try {
       await fetchVectorStats();
     } catch (error) {
@@ -243,16 +243,16 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
     if (graphConnectionStatus !== "connected") {
       return
     }
-    
+
     setIsClearingDB(true)
     setGraphError(null)
-    
+
     try {
       // Call API to clear the database
       const response = await fetch('/api/graph-db/clear', {
         method: 'POST',
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         const errorMessage = errorData.error || 'Failed to clear database'
@@ -260,10 +260,10 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         setGraphError(errorMessage)
         return
       }
-      
+
       // Refresh graph connection to update stats
       await checkGraphConnection()
-      
+
       setShowClearDialog(false)
     } catch (err) {
       console.error('Graph database clear error:', err)
@@ -278,16 +278,16 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
     if (vectorConnectionStatus !== "connected") {
       return
     }
-    
+
     setIsClearingVectorDB(true)
     setVectorError(null)
-    
+
     try {
       // Call API to clear the database
       const response = await fetch('/api/vector-db/clear', {
         method: 'POST',
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         const errorMessage = errorData.error || 'Failed to clear vector database'
@@ -295,10 +295,10 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
         setVectorError(errorMessage)
         return
       }
-      
+
       // Refresh vector connection to update stats
       await checkVectorConnection()
-      
+
       setShowClearVectorDialog(false)
     } catch (err) {
       console.error('Vector database clear error:', err)
@@ -331,7 +331,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
             <Network className="h-3.5 w-3.5 text-primary" />
             <h3 className="text-xs md:text-sm font-medium">Graph DB</h3>
           </div>
-          
+
           <div className="flex items-center gap-2">
             {graphConnectionStatus === "checking" && (
               <RefreshCw className="h-3 w-3 animate-spin text-yellow-500" />
@@ -349,7 +349,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
             </CollapsibleTrigger>
           </div>
         </div>
-        
+
         <CollapsibleContent>
           <div className="p-3 space-y-2 bg-card/50">
             {graphConnectionStatus === "checking" && (
@@ -358,7 +358,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 <span>Checking connection...</span>
               </div>
             )}
-            
+
             {graphConnectionStatus === "connected" && (
               <>
                 <div className="flex items-center gap-2 text-xs md:text-sm">
@@ -369,7 +369,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                     {connectionUrl}
                   </span>
                 </div>
-                
+
                 {(nodeCount !== null || relationshipCount !== null) && (
                   <div className="text-xs md:text-sm text-muted-foreground">
                     <div className="flex items-center gap-2">
@@ -380,7 +380,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 )}
               </>
             )}
-            
+
             {graphConnectionStatus === "disconnected" && (
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-foreground font-mono text-[11px] bg-secondary/50 px-2 py-0.5 rounded">
@@ -388,20 +388,20 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 </span>
               </div>
             )}
-            
+
             {graphError && (
               <div className="text-xs md:text-sm text-red-600 bg-red-50 dark:bg-red-950/20 dark:text-red-400 p-2 rounded">
                 <p className="whitespace-normal wrap-break-word">Error: {graphError}</p>
               </div>
             )}
-            
+
             <div className="flex gap-2">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={checkGraphConnection}
                       disabled={graphConnectionStatus === "checking"}
                       className="flex-1 text-xs h-7 px-2"
@@ -414,15 +414,15 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
-              
+
               {graphConnectionStatus === "connected" ? (
                 <>
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={disconnectGraph}
                           className="flex-1 text-xs h-7 px-2"
                         >
@@ -434,15 +434,15 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
-                  
+
                   <Dialog open={showClearDialog} onOpenChange={setShowClearDialog}>
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <DialogTrigger asChild>
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
+                            <Button
+                              variant="destructive"
+                              size="sm"
                               className="flex-1 text-xs h-7 px-2"
                               disabled={isClearingDB}
                             >
@@ -473,8 +473,8 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                         <DialogClose asChild>
                           <Button variant="outline" size="sm">Cancel</Button>
                         </DialogClose>
-                        <Button 
-                          variant="destructive" 
+                        <Button
+                          variant="destructive"
                           size="sm"
                           onClick={clearGraphDatabase}
                           disabled={isClearingDB}
@@ -486,13 +486,13 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                   </Dialog>
                 </>
               ) : (
-                <Button 
-                  variant="outline" 
-                  size="sm" 
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     // Open Graph DB settings
-                    const event = new CustomEvent('open-settings', { 
-                      detail: { tab: 'graph' } 
+                    const event = new CustomEvent('open-settings', {
+                      detail: { tab: 'graph' }
                     });
                     window.dispatchEvent(event);
                   }}
@@ -505,7 +505,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
           </div>
         </CollapsibleContent>
       </Collapsible>
-      
+
       {/* Vector DB Section */}
       <Collapsible open={expandedSection === "vector"} onOpenChange={() => toggleSection("vector")}>
         <div className="p-3 cursor-pointer flex justify-between items-center" onClick={() => toggleSection("vector")}>
@@ -513,7 +513,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
             <Database className="h-3.5 w-3.5 text-primary" />
             <h3 className="text-xs md:text-sm font-medium">Vector DB</h3>
           </div>
-          
+
           <div className="flex items-center gap-2">
             {vectorConnectionStatus === "checking" && (
               <RefreshCw className="h-3 w-3 animate-spin text-yellow-500" />
@@ -531,7 +531,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
             </CollapsibleTrigger>
           </div>
         </div>
-        
+
         <CollapsibleContent>
           <div className="p-3 space-y-2 bg-card/50">
             {vectorConnectionStatus === "checking" && (
@@ -540,7 +540,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 <span>Checking connection...</span>
               </div>
             )}
-            
+
             {vectorConnectionStatus === "connected" && (
               <>
                 <div className="flex items-center gap-2 text-xs md:text-sm">
@@ -574,7 +574,7 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 </div>
               </>
             )}
-            
+
             {vectorConnectionStatus === "disconnected" && (
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-foreground font-mono text-[11px] bg-secondary/50 px-2 py-0.5 rounded">
@@ -582,13 +582,13 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
                 </span>
               </div>
             )}
-            
+
             {vectorError && (
               <div className="text-xs md:text-sm text-red-600 bg-red-50 dark:bg-red-950/20 dark:text-red-400 p-2 rounded">
                 <p className="whitespace-normal wrap-break-word">Error: {vectorError}</p>
               </div>
             )}
-            
+
             <div className="flex gap-2">
               <TooltipProvider>
                 <Tooltip>
@@ -701,4 +701,4 @@ export function DatabaseConnection({ className }: DatabaseConnectionProps) {
       </Collapsible>
     </div>
   );
-} 
+}

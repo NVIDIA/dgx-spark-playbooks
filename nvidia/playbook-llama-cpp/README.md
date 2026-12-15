@@ -91,15 +91,6 @@ Use the **Instructions** tab for the base build-and-serve workflow. For agentic 
 
 ## Instructions
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/llama-cpp.md and complete this playbook on this machine: Serve Models with llama.cpp. Fetch that .md URL directly; the non-.md page is a JavaScript shell. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 ## Step 1. Install the dependencies
 
 Update the package metadata and install the required dependencies:
@@ -168,7 +159,7 @@ To run with MTP speculative decoding, provide additional parameters as shown bel
 
 You should see log lines similar to:
 
-```
+```text
 0.14.322.968 I srv    load_model: speculative decoding context initialized
 0.14.322.970 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 262144
 0.14.322.972 I slot   load_model: id  1 | task -1 | new slot, n_ctx = 262144
@@ -339,6 +330,7 @@ After you launch the recipe above, confirm startup using **Step 5. Test the API*
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache (use with care on shared systems):
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

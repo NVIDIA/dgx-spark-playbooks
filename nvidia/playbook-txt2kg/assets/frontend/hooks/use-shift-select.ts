@@ -60,7 +60,7 @@ export function useShiftSelect<T>({
 
     const itemId = getItemId(item)
     const currentIndex = items.findIndex(i => getItemId(i) === itemId)
-    
+
     if (currentIndex === -1) return
 
     // Handle shift+click for range selection
@@ -68,13 +68,13 @@ export function useShiftSelect<T>({
       const lastIndex = lastClickedIndexRef.current
       const start = Math.min(currentIndex, lastIndex)
       const end = Math.max(currentIndex, lastIndex)
-      
+
       // Get all selectable items in the range
       const rangeItems = items.slice(start, end + 1)
       const selectableRangeIds = rangeItems
         .filter(canSelect)
         .map(getItemId)
-      
+
       // Add range to current selection (union)
       const newSelection = Array.from(new Set([...selectedItems, ...selectableRangeIds]))
       setSelectedItems(newSelection)
@@ -102,9 +102,9 @@ export function useShiftSelect<T>({
   const handleSelectAll = useCallback(() => {
     const selectableItems = items.filter(canSelect)
     const selectableIds = selectableItems.map(getItemId)
-    
+
     // If all selectable items are selected, deselect all
-    if (selectedItems.length === selectableIds.length && 
+    if (selectedItems.length === selectableIds.length &&
         selectableIds.every(id => selectedItems.includes(id))) {
       setSelectedItems([])
       lastClickedIndexRef.current = null

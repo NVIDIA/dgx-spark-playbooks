@@ -26,6 +26,7 @@ Local GPU processing service with WebSocket support for real-time updates.
 ## 🛠️ Setup
 
 ### Prerequisites
+
 - NVIDIA GPU with CUDA support (for GPU modes)
 - RAPIDS cuGraph (for local GPU processing)
 
@@ -49,6 +50,7 @@ pip install -r deploy/services/gpu-viz/requirements-remote-webgpu.txt
 ### Running Services
 
 #### Unified GPU Service
+
 ```bash
 cd deploy/services/gpu-viz
 python unified_gpu_service.py
@@ -57,6 +59,7 @@ python unified_gpu_service.py
 Service runs on: http://localhost:8080
 
 #### Remote GPU Rendering Service
+
 ```bash
 cd deploy/services/gpu-viz
 python remote_gpu_rendering_service.py
@@ -65,6 +68,7 @@ python remote_gpu_rendering_service.py
 Service runs on: http://localhost:8082
 
 #### Using Startup Script
+
 ```bash
 cd deploy/services/gpu-viz
 ./start_remote_gpu_services.sh
@@ -96,6 +100,7 @@ curl http://localhost:8080/api/capabilities
 ```
 
 Response:
+
 ```json
 {
   "processing_modes": {
@@ -117,6 +122,7 @@ The txt2kg frontend includes built-in components for GPU visualization:
 ### Using GPU Services in Frontend
 
 The frontend has API routes that can connect to these services:
+
 - `/api/unified-gpu/*`: Unified GPU service integration
 
 To use these services, ensure they are running separately and configure the frontend environment variables accordingly.
@@ -141,11 +147,13 @@ const response = await fetch('/api/unified-gpu/visualize', {
 ## 🔧 Configuration Options
 
 ### Local GPU Mode  
+
 - `layout_algorithm`: "force_atlas2", "spectral", "fruchterman_reingold"
 - `clustering_algorithm`: "leiden", "louvain", "spectral"
 - `compute_centrality`: true/false
 
 ### Local CPU Mode
+
 - Basic processing with NetworkX fallback
 - No additional configuration needed
 
@@ -173,6 +181,7 @@ const response = await fetch('/api/unified-gpu/visualize', {
 ## 🚀 Benefits of Unified Approach
 
 ### ✅ Advantages
+
 - **Single service** - One port, one deployment
 - **Mode switching** - Choose best processing per graph
 - **Fallback handling** - Graceful degradation if GPU unavailable  
@@ -180,12 +189,14 @@ const response = await fetch('/api/unified-gpu/visualize', {
 - **Better testing** - Easy comparison between modes
 
 ### 🎯 Use Cases
+
 - **Local GPU**: Private data, large-scale processing, custom algorithms
 - **Local CPU**: Development, testing, small graphs
 
 ## 🐛 Troubleshooting
 
 ### GPU Not Detected
+
 ```bash
 # Check GPU availability
 nvidia-smi
@@ -195,6 +206,7 @@ python -c "import cudf, cugraph; print('RAPIDS OK')"
 ```
 
 ### Service Health
+
 ```bash
 curl http://localhost:8080/api/health
 ```
@@ -203,4 +215,4 @@ curl http://localhost:8080/api/health
 
 1. **Large graphs (>100k nodes)**: Use `local_gpu` mode
 2. **Development**: Use `local_cpu` mode for speed
-3. **Mixed workloads**: Switch modes dynamically based on graph size 
+3. **Mixed workloads**: Switch modes dynamically based on graph size

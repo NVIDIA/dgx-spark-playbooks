@@ -172,6 +172,7 @@ Next steps:
 
 > [!NOTE]
 > To clear buffer cache after stopping ComfyUI (outside the container):
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```
@@ -255,6 +256,7 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

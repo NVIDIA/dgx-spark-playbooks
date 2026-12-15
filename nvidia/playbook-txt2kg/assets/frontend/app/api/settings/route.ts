@@ -47,21 +47,21 @@ export async function POST(request: NextRequest) {
   try {
     // Ensure settings are initialized from env vars first
     ensureSettingsInitialized();
-    
+
     const { settings } = await request.json();
-    
+
     if (!settings || typeof settings !== 'object') {
       return NextResponse.json({ error: 'Settings object is required' }, { status: 400 });
     }
-    
+
     // Update server settings (merge with existing)
     serverSettings = { ...serverSettings, ...settings };
-    
+
     // Log some important settings for debugging
     if (settings.graph_db_type) {
       console.log(`Setting graph database type to: ${settings.graph_db_type}`);
     }
-    
+
     return NextResponse.json({
       success: true,
       message: 'Settings updated successfully'
@@ -81,17 +81,17 @@ export async function GET(request: NextRequest) {
   try {
     // Ensure settings are initialized from env vars first
     ensureSettingsInitialized();
-    
+
     const url = new URL(request.url);
     const key = url.searchParams.get('key');
-    
+
     if (key) {
       // Return specific setting
       return NextResponse.json({
         [key]: serverSettings[key] || null
       });
     }
-    
+
     // Return all settings (may want to filter sensitive ones in production)
     return NextResponse.json({
       settings: serverSettings
@@ -119,21 +119,21 @@ export function getSetting(key: string): string | null {
 export function getGraphDbType(): GraphDBType {
   // Ensure settings are initialized from runtime environment variables
   ensureSettingsInitialized();
-  
+
   // Check serverSettings (initialized from env vars or updated by client)
   if (serverSettings.graph_db_type) {
     console.log(`[getGraphDbType] Returning: "${serverSettings.graph_db_type}"`);
     return serverSettings.graph_db_type as GraphDBType;
   }
-  
+
   // Direct fallback to runtime environment variable
   const envType = process.env.GRAPH_DB_TYPE;
   if (envType) {
     console.log(`[getGraphDbType] Returning from env: "${envType}"`);
     return envType as GraphDBType;
   }
-  
+
   // Default to arangodb for backwards compatibility
   console.log(`[getGraphDbType] Returning default: "arangodb"`);
   return 'arangodb';
-} 
+}

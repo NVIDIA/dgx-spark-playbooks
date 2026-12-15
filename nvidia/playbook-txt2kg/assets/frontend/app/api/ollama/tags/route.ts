@@ -12,16 +12,16 @@ export async function GET() {
   const ollamaUrl = process.env.OLLAMA_BASE_URL || 'http://ollama:11434/v1';
   // Convert /v1 URL to base URL for tags endpoint
   const baseUrl = ollamaUrl.replace('/v1', '');
-  
+
   try {
     const response = await fetch(`${baseUrl}/api/tags`, {
       signal: AbortSignal.timeout(5000),
     });
-    
+
     if (!response.ok) {
       return NextResponse.json({ models: [] }, { status: 200 });
     }
-    
+
     const data = await response.json();
     return NextResponse.json(data);
   } catch (error) {
@@ -29,4 +29,3 @@ export async function GET() {
     return NextResponse.json({ models: [] }, { status: 200 });
   }
 }
-

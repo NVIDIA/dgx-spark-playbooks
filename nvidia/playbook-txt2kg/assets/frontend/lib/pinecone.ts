@@ -35,19 +35,19 @@ export class PineconeService {
   private hostUrl: string;
   private apiKey: string;
   private isInitializing = false;
-  
+
   private constructor() {
     // Get environment variables with defaults
     const host = process.env.PINECONE_HOST || 'localhost';
     const port = process.env.PINECONE_PORT || '5081'; // Default to 5081 for pinecone-index
     const apiKey = process.env.PINECONE_API_KEY || 'pclocal';
-    
+
     this.hostUrl = `http://${host}:${port}`;
     this.apiKey = apiKey;
-    
+
     console.log(`Initializing Pinecone service with host: ${this.hostUrl}`);
   }
-  
+
   /**
    * Get singleton instance
    */
@@ -57,7 +57,7 @@ export class PineconeService {
     }
     return PineconeService.instance;
   }
-  
+
   /**
    * Check if the service is initialized
    */
@@ -72,9 +72,9 @@ export class PineconeService {
     try {
       // For the Docker container setup, Pinecone is a separate service
       const url = endpoint.startsWith('http') ? endpoint : `${this.hostUrl}${endpoint}`;
-      
+
       console.log(`Making Pinecone request to: ${url}`);
-      
+
       const options: RequestInit = {
         method,
         headers: {
@@ -82,24 +82,24 @@ export class PineconeService {
           'Api-Key': this.apiKey,
         }
       };
-      
+
       if (body) {
         options.body = JSON.stringify(body);
       }
-      
+
       const response = await fetch(url, options);
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.log(`Pinecone API error (${response.status}) for ${url}: ${errorText}`);
         return null;
       }
-      
+
       // For HEAD requests or empty responses
       if (method === 'HEAD' || response.headers.get('content-length') === '0') {
         return { status: response.status };
       }
-      
+
       return await response.json();
     } catch (error) {
       console.log(`Error in Pinecone API request to ${endpoint} - request failed`);
@@ -111,16 +111,16 @@ export class PineconeService {
    * Check if the Pinecone server is up and running
    */
   private isPineconeRunningCheck = false;
-  
+
   public async isPineconeRunning(): Promise<boolean> {
     // Prevent concurrent checks that could cause loops
     if (this.isPineconeRunningCheck) {
       console.log('Already checking if Pinecone is running, returning true to break cycle');
       return true;
     }
-    
+
     this.isPineconeRunningCheck = true;
-    
+
     try {
       // In Docker Compose setup, Pinecone might be available but need time to initialize
       // Try with simplified health checks first
@@ -132,7 +132,7 @@ export class PineconeService {
             'Api-Key': this.apiKey
           }
         });
-        
+
         // Even a 404 is fine - it means the server is responding
         if (response.status >= 200 && response.status < 500) {
           console.log(`Pinecone server is up (basic connectivity check)`);
@@ -142,7 +142,7 @@ export class PineconeService {
       } catch (e) {
         console.log(`Basic connectivity check failed:`, e);
       }
-      
+
       // Try multiple health check endpoints
       const healthEndpoints = [
         '/health',
@@ -153,7 +153,7 @@ export class PineconeService {
         '/collections',
         '/status'
       ];
-      
+
       for (const endpoint of healthEndpoints) {
         try {
           // Try with direct fetch without going through makeRequest
@@ -163,7 +163,7 @@ export class PineconeService {
               'Api-Key': this.apiKey
             }
           });
-          
+
           // Even a 404 might be fine - at least the server is responding
           if (response.status >= 200 && response.status < 500) {
             console.log(`Pinecone server is up (checked with ${endpoint}, status: ${response.status})`);
@@ -174,7 +174,7 @@ export class PineconeService {
           console.log(`Health check failed for ${endpoint}:`, e);
         }
       }
-      
+
       console.log('All Pinecone health checks failed - server might not be running');
       this.isPineconeRunningCheck = false;
       return false;
@@ -184,7 +184,7 @@ export class PineconeService {
       return false;
     }
   }
-  
+
   /**
    * Initialize Pinecone and create index if needed
    */
@@ -192,12 +192,12 @@ export class PineconeService {
     if ((this.initialized && !forceCreateIndex) || this.isInitializing) {
       return;
     }
-    
+
     this.isInitializing = true;
-    
+
     try {
       console.log('Pinecone service initializing...');
-      
+
       // Check if Pinecone server is running
       const isRunning = await this.isPineconeRunning();
       if (!isRunning) {
@@ -205,7 +205,7 @@ export class PineconeService {
         this.isInitializing = false;
         return; // Don't throw, just return
       }
-      
+
       // Check if we can access the index by getting stats
       const stats = await this.getStats();
       if (stats.httpHealthy) {
@@ -214,7 +214,7 @@ export class PineconeService {
       } else {
         console.log('Failed to access Pinecone index - continuing without initialization');
       }
-      
+
       this.isInitializing = false;
       console.log('Pinecone service initialization completed');
     } catch (error) {
@@ -223,12 +223,12 @@ export class PineconeService {
       // Don't throw error, just log and continue
     }
   }
-  
+
   /**
    * Store embeddings for entities
    */
   public async storeEmbeddings(
-    entityEmbeddings: Map<string, number[]>, 
+    entityEmbeddings: Map<string, number[]>,
     textContentMap?: Map<string, string>
   ): Promise<void> {
     if (!this.initialized) {
@@ -243,7 +243,7 @@ export class PineconeService {
 
     try {
       const records: PineconeRecord[] = [];
-      
+
       // Convert to Pinecone vector format
       for (const [entityName, embedding] of entityEmbeddings.entries()) {
         const record: PineconeRecord = {
@@ -256,12 +256,12 @@ export class PineconeService {
         };
         records.push(record);
       }
-      
+
       // Use batching for efficient upserts
       const batchSize = 100;
       for (let i = 0; i < records.length; i += batchSize) {
         const batch = records.slice(i, i + batchSize);
-        
+
         const success = await this.upsertVectors(batch);
         if (success) {
           console.log(`Upserted batch ${Math.floor(i/batchSize) + 1} of ${Math.ceil(records.length/batchSize)}`);
@@ -269,13 +269,13 @@ export class PineconeService {
           console.log(`Failed to upsert batch ${Math.floor(i/batchSize) + 1} - continuing`);
         }
       }
-      
+
       console.log(`Completed embedding storage attempt for ${records.length} embeddings`);
     } catch (error) {
       console.log('Error storing embeddings - continuing without storage');
     }
   }
-  
+
   /**
    * Upsert vectors to Pinecone
    */
@@ -291,7 +291,7 @@ export class PineconeService {
 
     try {
       console.log(`Upserting ${vectors.length} vectors to Pinecone`);
-      
+
       const response = await fetch(`${this.hostUrl}/vectors/upsert`, {
         method: 'POST',
         headers: {
@@ -303,13 +303,13 @@ export class PineconeService {
           namespace: this.namespace
         })
       });
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.log(`Pinecone upsert failed: ${response.status} - ${errorText}`);
         return false;
       }
-      
+
       console.log(`Successfully upserted ${vectors.length} vectors`);
       return true;
     } catch (error) {
@@ -317,7 +317,7 @@ export class PineconeService {
       return false;
     }
   }
-  
+
   /**
    * Store embeddings with metadata
    */
@@ -337,7 +337,7 @@ export class PineconeService {
 
     try {
       const records: PineconeRecord[] = [];
-      
+
       // Convert to Pinecone vector format
       for (const [key, embedding] of embeddings.entries()) {
         const record: PineconeRecord = {
@@ -350,12 +350,12 @@ export class PineconeService {
         };
         records.push(record);
       }
-      
+
       // Use batching for efficient upserts
       const batchSize = 100;
       for (let i = 0; i < records.length; i += batchSize) {
         const batch = records.slice(i, i + batchSize);
-        
+
         const success = await this.upsertVectors(batch);
         if (success) {
           console.log(`Upserted batch ${Math.floor(i/batchSize) + 1} of ${Math.ceil(records.length/batchSize)}`);
@@ -363,13 +363,13 @@ export class PineconeService {
           console.log(`Failed to upsert batch ${Math.floor(i/batchSize) + 1} - continuing`);
         }
       }
-      
+
       console.log(`Completed embedding storage attempt for ${records.length} embeddings with metadata`);
     } catch (error) {
       console.log('Error storing embeddings with metadata - continuing without storage');
     }
   }
-  
+
   /**
    * Find similar entities to a query embedding
    */
@@ -388,35 +388,35 @@ export class PineconeService {
 
     try {
       const queryResponse = await this.queryVectors(embedding, limit, true);
-      
+
       if (!queryResponse) {
         return { entities: [], metadata: new Map() };
       }
-      
+
       // Extract entities and metadata
       const entities = queryResponse.matches.map(match => match.id);
       const metadataMap = new Map<string, any>();
-      
+
       queryResponse.matches.forEach(match => {
         metadataMap.set(match.id, {
           ...match.metadata,
           score: match.score
         });
       });
-      
+
       return { entities, metadata: metadataMap };
     } catch (error) {
       console.log('Error finding similar entities - returning empty results');
       return { entities: [], metadata: new Map() };
     }
   }
-  
+
   /**
    * Query vectors in Pinecone
    */
   private async queryVectors(
-    vector: number[], 
-    topK: number = 10, 
+    vector: number[],
+    topK: number = 10,
     includeMetadata: boolean = false
   ): Promise<PineconeQueryResponse | null> {
     if (!this.initialized) {
@@ -442,20 +442,20 @@ export class PineconeService {
           namespace: this.namespace
         })
       });
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.log(`Pinecone query failed: ${response.status} - ${errorText}`);
         return null;
       }
-      
+
       return await response.json();
     } catch (error) {
       console.log('Error querying vectors from Pinecone - returning null');
       return null;
     }
   }
-  
+
   /**
    * Find similar entities to a query embedding
    */
@@ -480,7 +480,7 @@ export class PineconeService {
       return [];
     }
   }
-  
+
   /**
    * Get all entities in the index (up to limit)
    */
@@ -499,7 +499,7 @@ export class PineconeService {
       return [];
     }
   }
-  
+
   /**
    * Delete entities from the index
    */
@@ -515,7 +515,7 @@ export class PineconeService {
 
     try {
       console.log(`Deleting ${entityIds.length} entities from Pinecone`);
-      
+
       const response = await fetch(`${this.hostUrl}/vectors/delete`, {
         method: 'POST',
         headers: {
@@ -527,13 +527,13 @@ export class PineconeService {
           namespace: this.namespace
         })
       });
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.log(`Pinecone delete failed: ${response.status} - ${errorText}`);
         return false;
       }
-      
+
       console.log(`Successfully deleted ${entityIds.length} entities`);
       return true;
     } catch (error) {
@@ -541,7 +541,7 @@ export class PineconeService {
       return false;
     }
   }
-  
+
   /**
    * Get index statistics from Pinecone
    */
@@ -557,7 +557,7 @@ export class PineconeService {
             'Api-Key': this.apiKey
           }
         });
-        
+
         if (response.ok) {
           const statsData = await response.json();
           console.log('Successfully retrieved stats from Pinecone');
@@ -595,7 +595,7 @@ export class PineconeService {
       };
     }
   }
-  
+
   /**
    * Delete all entities in the index
    */
@@ -611,7 +611,7 @@ export class PineconeService {
 
     try {
       console.log('Deleting all entities from Pinecone');
-      
+
       const response = await fetch(`${this.hostUrl}/vectors/delete`, {
         method: 'POST',
         headers: {
@@ -623,13 +623,13 @@ export class PineconeService {
           namespace: this.namespace
         })
       });
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.log(`Pinecone delete all failed: ${response.status} - ${errorText}`);
         return false;
       }
-      
+
       console.log('Successfully deleted all entities from Pinecone');
       return true;
     } catch (error) {

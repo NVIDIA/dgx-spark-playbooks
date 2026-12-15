@@ -5,6 +5,7 @@ This service provides advanced GPU-accelerated LLM inference using vLLM with FP8
 ## Overview
 
 vLLM is an optional service that complements Ollama by providing:
+
 - Higher throughput for concurrent requests
 - Advanced quantization (FP8)
 - PagedAttention for efficient memory usage
@@ -105,6 +106,7 @@ docker compose -f deploy/compose/docker-compose.complete.yml restart vllm
 ## Troubleshooting
 
 ### Check Service Status
+
 ```bash
 # View logs
 docker compose -f deploy/compose/docker-compose.complete.yml logs -f vllm
@@ -114,6 +116,7 @@ curl http://localhost:8001/v1/models
 ```
 
 ### GPU Issues
+
 ```bash
 # Check GPU availability
 nvidia-smi
@@ -123,6 +126,7 @@ docker exec vllm-service nvidia-smi
 ```
 
 ### Model Loading Issues
+
 - Ensure sufficient VRAM for the model
 - Check HuggingFace cache: `ls ~/.cache/huggingface/hub`
 - For gated models, set HF_TOKEN environment variable
@@ -141,12 +145,14 @@ docker exec vllm-service nvidia-smi
 ## When to Use vLLM
 
 Use vLLM when:
+
 - Processing large batches of requests
 - Need maximum throughput
 - Using multiple GPUs
 - Deploying to production with high load
 
 Use Ollama when:
+
 - Getting started with the project
 - Single-user development
 - Simpler model management needed

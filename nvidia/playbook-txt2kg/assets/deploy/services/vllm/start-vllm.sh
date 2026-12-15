@@ -85,28 +85,31 @@ mkdir -p /app/models
 
 echo "Starting vLLM's built-in OpenAI API server"
 
-# Build vLLM command with NVFP4 optimizations
-VLLM_CMD="vllm serve $VLLM_MODEL \
-    --host $VLLM_HOST \
-    --port $VLLM_PORT \
-    --tensor-parallel-size $VLLM_TENSOR_PARALLEL_SIZE \
-    --max-model-len $VLLM_MAX_MODEL_LEN \
-    --max-num-seqs $VLLM_MAX_NUM_SEQS \
-    --max-num-batched-tokens $VLLM_MAX_NUM_BATCHED_TOKENS \
-    --gpu-memory-utilization $VLLM_GPU_MEMORY_UTILIZATION \
-    --kv-cache-dtype $VLLM_KV_CACHE_DTYPE \
-    --trust-remote-code \
-    --served-model-name $VLLM_MODEL"
+# Build vLLM command with NVFP4 optimizations (an array, so each argument,
+# including the JSON compilation config, reaches vLLM exactly as written)
+VLLM_CMD=(
+    vllm serve "$VLLM_MODEL"
+    --host "$VLLM_HOST"
+    --port "$VLLM_PORT"
+    --tensor-parallel-size "$VLLM_TENSOR_PARALLEL_SIZE"
+    --max-model-len "$VLLM_MAX_MODEL_LEN"
+    --max-num-seqs "$VLLM_MAX_NUM_SEQS"
+    --max-num-batched-tokens "$VLLM_MAX_NUM_BATCHED_TOKENS"
+    --gpu-memory-utilization "$VLLM_GPU_MEMORY_UTILIZATION"
+    --kv-cache-dtype "$VLLM_KV_CACHE_DTYPE"
+    --trust-remote-code
+    --served-model-name "$VLLM_MODEL"
+)
 
 # Add async scheduling if supported
 if [ -n "$ASYNC_SCHEDULING_FLAG" ]; then
-    VLLM_CMD="$VLLM_CMD $ASYNC_SCHEDULING_FLAG"
+    VLLM_CMD+=("$ASYNC_SCHEDULING_FLAG")
 fi
 
 # Add fusion optimizations if available
 if [ "$FUSION_FLAG" != "{}" ]; then
-    VLLM_CMD="$VLLM_CMD --compilation-config '$FUSION_FLAG'"
+    VLLM_CMD+=(--compilation-config "$FUSION_FLAG")
 fi
 
 # Start vLLM server
-exec $VLLM_CMD
+exec "${VLLM_CMD[@]}"

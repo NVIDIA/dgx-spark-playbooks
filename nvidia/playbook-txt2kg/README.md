@@ -190,7 +190,7 @@ To try a different Hugging Face checkpoint:
 
 Open your browser and navigate to:
 
-```
+```text
 http://localhost:3001
 ```
 
@@ -215,8 +215,9 @@ If the LLM backend is still loading, the UI may show an initializing banner unti
 
 #### 5.2. Knowledge graph generation
 
-- The system extracts subject–predicate–object triples using the selected LLM (Ollama or vLLM)
-- Triples are stored in the selected graph database: ArangoDB for the default stack, or Neo4j when started with `--neo4j` or `--vllm`
+- Select your model and click **Extract Triples** to extract subject–predicate–object triples using the selected LLM (Ollama or vLLM). Extraction alone does not store the triples in the graph database.
+- After extraction completes, open the **Edit Knowledge Graph** tab and review the extracted triples.
+- Click **Store All in Graph DB** to save the triples from all documents with extracted triples to the selected graph database: ArangoDB for the default stack, or Neo4j when started with `--neo4j` or `--vllm`. Wait for **All Documents Stored!** before continuing to visualization or graph-based queries.
 
 #### 5.3. Interactive visualization
 
@@ -231,9 +232,15 @@ If the LLM backend is still loading, the UI may show an initializing banner unti
 
 ## Step 6. Cleanup and rollback
 
-Stop services with the same stack flags you used to start:
+If you want to remove individual downloaded Ollama models, do so while `ollama-compose` is still running, before `./stop.sh`. The stop script removes the containers, so `docker exec` cannot run afterward. This optional model-removal step applies only to Ollama stacks.
+
+Then stop services with the same stack flags you used to start:
 
 ```bash
+## Remove an individual Ollama model before stopping services (optional)
+## Replace <model-name> with the downloaded model, for example llama3.1:8b
+## docker exec ollama-compose ollama rm <model-name>
+
 ## Stop services (match the stack you started)
 ./stop.sh
 ## If you started with Neo4j + Ollama: ./stop.sh --neo4j
@@ -246,9 +253,6 @@ Stop services with the same stack flags you used to start:
 ## docker compose -f deploy/compose/docker-compose.neo4j.yml down -v
 ## Neo4j + vLLM stack:
 ## docker compose -f deploy/compose/docker-compose.vllm.yml down -v
-
-## Remove downloaded Ollama models (Ollama stacks only, optional)
-## docker exec ollama-compose ollama rm <model-name>
 ```
 
 ## Step 7. Next steps
@@ -282,6 +286,7 @@ The 64 KB page-size rows above apply to affected DGX Station systems only; DGX S
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

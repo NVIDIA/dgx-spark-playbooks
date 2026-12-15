@@ -54,12 +54,12 @@ export class QueryLoggerService {
   private static instance: QueryLoggerService;
   private logFilePath: string;
   private initialized: boolean = false;
-  
+
   private constructor() {
     // Default path is in the data directory of the project
     this.logFilePath = path.join(process.cwd(), 'data', 'query-logs.json');
   }
-  
+
   /**
    * Get the singleton instance of the QueryLoggerService
    */
@@ -83,7 +83,7 @@ export class QueryLoggerService {
       // Ensure the directory exists
       const dir = path.dirname(this.logFilePath);
       await fsPromises.mkdir(dir, { recursive: true });
-      
+
       // Check if file exists, create it if it doesn't
       if (!fs.existsSync(this.logFilePath)) {
         await fsPromises.writeFile(this.logFilePath, JSON.stringify([]));
@@ -91,7 +91,7 @@ export class QueryLoggerService {
       } else {
         console.log(`[QueryLogger] Using existing log file at ${this.logFilePath}`);
       }
-      
+
       this.initialized = true;
     } catch (error) {
       console.error('[QueryLogger] Error initializing logger:', error);
@@ -118,12 +118,12 @@ export class QueryLoggerService {
     }
 
     console.log(`[QueryLogger] Logging query: "${query}" (${queryMode})`);
-    
+
     try {
       // Read existing logs
       const existingLogsRaw = await fsPromises.readFile(this.logFilePath, 'utf-8');
       const existingLogs: QueryLogEntry[] = JSON.parse(existingLogsRaw || '[]');
-      
+
       // Add new log entry
       const newEntry: QueryLogEntry = {
         query,
@@ -131,9 +131,9 @@ export class QueryLoggerService {
         timestamp: new Date().toISOString(),
         metrics
       };
-      
+
       existingLogs.push(newEntry);
-      
+
       // Write updated logs back to file
       await fsPromises.writeFile(this.logFilePath, JSON.stringify(existingLogs, null, 2));
       console.log(`[QueryLogger] Query logged successfully to file`);
@@ -154,12 +154,12 @@ export class QueryLoggerService {
     }
 
     console.log(`[QueryLogger] Getting query logs with limit: ${limit}`);
-    
+
     try {
       // Read logs from file
       const logsRaw = await fsPromises.readFile(this.logFilePath, 'utf-8');
       const logs: QueryLogEntry[] = JSON.parse(logsRaw || '[]');
-      
+
       if (logs.length === 0) {
         console.log('[QueryLogger] No query logs found');
         return [];
@@ -251,4 +251,4 @@ export class QueryLoggerService {
 
 // Create and export singleton instance
 const queryLoggerService = QueryLoggerService.getInstance();
-export default queryLoggerService; 
+export default queryLoggerService;

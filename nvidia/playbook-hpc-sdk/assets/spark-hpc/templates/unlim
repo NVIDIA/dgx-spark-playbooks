@@ -1,0 +1,4 @@
+#!/bin/bash
+# unlim: run a command with an unlimited stack. Usage: mpirun -np 4 unlim ./app
+ulimit -s unlimited 2>/dev/null
+exec "$@"

@@ -21,7 +21,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
     try {
       const response = await fetch('/api/pinecone-diag/stats');
       const data = await response.json();
-      
+
       if (response.ok) {
         setStats({
           nodes: typeof data.totalVectorCount === 'number' ? data.totalVectorCount : 0,
@@ -29,7 +29,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           source: data.source || 'unknown',
           httpHealthy: data.httpHealthy
         });
-        
+
         // If we have a healthy HTTP connection, we're connected
         if (data.httpHealthy) {
           setConnectionStatus("connected");
@@ -38,7 +38,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           setConnectionStatus("disconnected");
           setError(data.error || 'Connection failed');
         }
-        
+
         console.log('Vector DB stats:', data);
       } else {
         console.error('Failed to fetch vector DB stats:', data);
@@ -56,7 +56,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
   const checkConnection = async () => {
     setConnectionStatus("checking")
     setError(null)
-    
+
     try {
       await fetchStats(); // Fetch stats directly - our status is based on having embeddings
     } catch (error) {
@@ -92,7 +92,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           </Tooltip>
         </TooltipProvider>
       </div>
-      
+
       <div className="flex items-center space-x-2">
         <span className="text-sm">Status:</span>
         {connectionStatus === "connected" ? (
@@ -103,14 +103,14 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 border-red-200">Disconnected</Badge>
         )}
       </div>
-      
+
       {error && (
         <div className="text-sm text-red-600 bg-red-50 p-2 rounded w-full overflow-auto max-h-20">
           <p className="whitespace-normal wrap-break-word">Error: {error}</p>
           {error.includes('404') && (
             <p className="mt-1 text-xs">
-              The Pinecone server is running but the index doesn't exist yet. 
-              <button 
+              The Pinecone server is running but the index doesn't exist yet.
+              <button
                 onClick={async () => {
                   setConnectionStatus("checking");
                   setError(null);
@@ -141,7 +141,7 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           )}
         </div>
       )}
-      
+
       <div className="text-sm space-y-1 w-full">
         <div className="flex justify-between">
           <span className="text-muted-foreground">Vectors:</span>
@@ -152,21 +152,21 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
           <span>{stats.source} local</span>
         </div>
       </div>
-      
+
       <div className="flex space-x-2">
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           onClick={checkConnection}
           disabled={connectionStatus === "checking"}
         >
           {connectionStatus === "checking" ? "Checking..." : "Check Connection"}
         </Button>
-        
+
         {connectionStatus === "connected" && (
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={disconnect}
           >
             Disconnect
@@ -175,4 +175,4 @@ export function PineconeConnection({ className }: PineconeConnectionProps) {
       </div>
     </div>
   )
-} 
+}

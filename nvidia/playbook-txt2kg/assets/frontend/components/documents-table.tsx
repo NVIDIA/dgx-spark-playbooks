@@ -54,7 +54,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
   const [currentDocumentId, setCurrentDocumentId] = useState<string | null>(null)
   const [editableTriples, setEditableTriples] = useState<Triple[]>([])
   const [editingTripleIndex, setEditingTripleIndex] = useState<number | null>(null)
-  
+
   // Delete confirmation dialog state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'single' | 'multiple', docId?: string, docName?: string } | null>(null)
@@ -80,10 +80,10 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
     setDeleteTarget({ type: 'multiple' })
     setShowDeleteDialog(true)
   }
-  
+
   const handleConfirmDelete = () => {
     if (!deleteTarget) return
-    
+
     if (deleteTarget.type === 'multiple') {
       deleteDocuments(selectedDocuments)
       setSelectedDocuments([])
@@ -100,11 +100,11 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
         duration: 3000,
       })
     }
-    
+
     setShowDeleteDialog(false)
     setDeleteTarget(null)
   }
-  
+
   const openTriplesDialog = (documentId: string) => {
     const document = documents.find(doc => doc.id === documentId);
     if (document && document.triples) {
@@ -113,14 +113,14 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
       setShowTriplesDialog(true);
     }
   }
-  
+
   const saveTriples = () => {
     if (currentDocumentId) {
       updateTriples(currentDocumentId, editableTriples);
       setShowTriplesDialog(false);
     }
   }
-  
+
   const updateTriple = (index: number, field: 'subject' | 'predicate' | 'object', value: string) => {
     const newTriples = [...editableTriples];
     newTriples[index] = {
@@ -129,13 +129,13 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
     };
     setEditableTriples(newTriples);
   }
-  
+
   const deleteTriple = (index: number) => {
     const newTriples = [...editableTriples];
     newTriples.splice(index, 1);
     setEditableTriples(newTriples);
   }
-  
+
   const addNewTriple = () => {
     setEditableTriples([...editableTriples, { subject: '', predicate: '', object: '' }]);
     setEditingTripleIndex(editableTriples.length);
@@ -192,8 +192,8 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
 
         <div className="flex items-center gap-3">
           {selectedDocuments.length > 0 && (
-            <button 
-              onClick={handleDeleteSelected} 
+            <button
+              onClick={handleDeleteSelected}
               className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded-lg transition-colors"
             >
               <Trash2 className="h-4 w-4" />
@@ -278,7 +278,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                     {doc.status === "Processed" && doc.triples ? (
                       <div className="flex items-center justify-center gap-3">
                         <span className="text-xs font-bold text-nvidia-green bg-nvidia-green/15 px-2.5 py-1 rounded-full">{doc.triples.length}</span>
-                        <button 
+                        <button
                           onClick={(e) => {
                             e.stopPropagation();
                             openTriplesDialog(doc.id);
@@ -299,7 +299,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                 )}
                 <td className="py-4 pr-6">
                   <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button 
+                    <button
                       onClick={(e) => {
                         e.stopPropagation()
                         // Create a simple info modal or tooltip showing document details
@@ -310,7 +310,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                     >
                       <Info className="h-4 w-4" />
                     </button>
-                    <button 
+                    <button
                       onClick={(e) => {
                         e.stopPropagation()
                         try {
@@ -336,7 +336,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                     >
                       <Download className="h-4 w-4" />
                     </button>
-                    <button 
+                    <button
                       onClick={(e) => {
                         e.stopPropagation()
                         setDeleteTarget({ type: 'single', docId: doc.id, docName: doc.name })
@@ -356,7 +356,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
         </tbody>
         </table>
       </div>
-      
+
       <Dialog open={showTriplesDialog} onOpenChange={setShowTriplesDialog}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
@@ -365,7 +365,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
               View and edit the extracted triples before processing into your graph database
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="mt-6">
             <div className="flex justify-between items-center mb-6">
               <div>
@@ -377,7 +377,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                 Add Triple
               </Button>
             </div>
-            
+
             <div className="border rounded-md overflow-hidden">
               <table className="w-full">
                 <thead>
@@ -463,7 +463,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
                 </tbody>
               </table>
             </div>
-            
+
             <div className="flex justify-end mt-4">
               <Button onClick={saveTriples}>
                 Save Changes
@@ -472,7 +472,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
           </div>
         </DialogContent>
       </Dialog>
-      
+
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
@@ -484,12 +484,12 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
             <AlertDialogDescription>
               {deleteTarget?.type === 'multiple' ? (
                 <>
-                  Are you sure you want to delete <strong>{selectedDocuments.length}</strong> selected document{selectedDocuments.length !== 1 ? 's' : ''}? 
+                  Are you sure you want to delete <strong>{selectedDocuments.length}</strong> selected document{selectedDocuments.length !== 1 ? 's' : ''}?
                   This action cannot be undone.
                 </>
               ) : (
                 <>
-                  Are you sure you want to delete <strong>"{deleteTarget?.docName}"</strong>? 
+                  Are you sure you want to delete <strong>"{deleteTarget?.docName}"</strong>?
                   This action cannot be undone.
                 </>
               )}
@@ -497,7 +497,7 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setDeleteTarget(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -509,4 +509,3 @@ export function DocumentsTable({ onTabChange }: DocumentsTableProps) {
     </div>
   )
 }
-

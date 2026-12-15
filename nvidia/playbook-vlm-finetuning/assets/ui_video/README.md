@@ -1,6 +1,6 @@
-# Video VLM Fine-tuning with InternVL3
+# Video VLM Fine-tuning with InternVL3.5
 
-This project builds on top of the image VLM fine-tuning recipe to extend to the video modality. The notebook demonstrates how to fine-tuning the InternVL3 model for domain specific video analysis. For this prototype example, we have used driving dashcam footage from the [Nexar Scap Dataset](nexar-ai/nexar_collision_prediction) dataset to generate structured data which will be used for fine-tuning. 
+The notebook demonstrates how to fine-tune InternVL3.5 for domain-specific video analysis. The example uses dashcam footage from the [Nexar Collision Prediction Dataset](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction).
 
 ## Workflow Overview
 
@@ -10,12 +10,14 @@ This project builds on top of the image VLM fine-tuning recipe to extend to the 
 </figure>
 
 A typical workflow for a video fine-tuning includes the following:
-1. **Data Collection**: Collect raw footage/videos for a domain specific task. If the videos are very long, chunck them into reasonable sized files, for instance 5 sec duration. 
-2. **Generate Structured caption**: Collect structured caption for each video either using human generate dlabels or a larger VLM. 
-3. **Train InternVL3 Model**: Perform Supervised Finetuning on InternVL3-8B to extract structured metadata
-4. **Inference**: The fine-tuned model is noe ready for analysing domain specific videos. 
+
+1. **Data Collection**: Collect raw footage/videos for a domain specific task. If the videos are very long, chunk them into reasonable sized files, for instance 5 sec duration.
+2. **Generate Structured caption**: Collect structured caption for each video either using human-generated labels or a larger VLM.
+3. **Train InternVL3.5 Model**: Perform Supervised Finetuning on InternVL3.5-8B to extract structured metadata
+4. **Inference**: The fine-tuned model is now ready for analysing domain specific videos.
 
 ## Contents
+
 1. [Dataset Preparation](#2-dataset-preparation)
 2. [Model Download](#2-model-download)
 3. [Base Model Inference](#3-base-model-inference)
@@ -25,10 +27,12 @@ A typical workflow for a video fine-tuning includes the following:
 ## 1. Dataset Preparation
 
 ### 1.1 Data Source
-Identify a video data source which would benefit from structured data analysis. The videos can be either live footage or shorter video clips. In our case, we have chosen the [Nexar Scap Dataset](nexar-ai/nexar_collision_prediction). 
+Identify a video data source for structured analysis. The examples use short dashcam clips.
+
+The notebook can read the public Nexar training split directly. Follow Step 6.1 in the [playbook instructions](../../instructions.md) to request access and download it to the location the notebook detects automatically. This mode trains on the combined collision-or-near-miss label and scene, with unavailable fields represented as `null`. The preparation steps below apply to your own dense-caption dataset.
 
 ### 1.2 Caption Schema
-Based on the structured metedata that you would like to analyze from your video dataset, come up with a caption schema that can concisely capture your requirements. In our case, we have used the following schema. 
+Based on the structured metadata that you would like to analyze from your video dataset, come up with a caption schema that can concisely capture your requirements. In our case, we have used the following schema.
 
 ```json
 {
@@ -36,26 +40,28 @@ Based on the structured metedata that you would like to analyze from your video 
     "caption": "Description of the video events",
     "event_type": "collision" | "near_miss" | "no_incident",
     "rule_violations": choose relevant items from ["speeding", "failure_to_yield", "ignoring_traffic_signs"],
-    "intended_driving_action": "turn_left" | "turn_right" | "change_lanes",
+    "intended_action": "turn_left" | "turn_right" | "change_lanes",
     "traffic_density": "low" | "high",
+    "scene": "Urban" | "Sub-urban" | "Rural" | "Highway",
     "visibility": "good" | "bad"
 }
 ```
 
 ### 1.3 Caption Generation
-With the cpation schema decided, we must now generate groundtruth, structured caption for all our videos. This can be achieved either by leveraging a larger VLM for AI-assisted annotation or human labellers to manually caption. 
+With the caption schema decided, we must now generate groundtruth, structured caption for all our videos. This can be achieved either by leveraging a larger VLM for AI-assisted annotation or human labellers to manually caption.
 
-### 1.4 Dataset structure 
+### 1.4 Dataset structure
 
-```
+```text
 # Enter the correct directory
 cd ui_video
 ```
 
-Place all your videos in `dataset/videos`. Additionally, the captions should be placed inside the `metadata.jsonl`.
+Place your videos in `ui_video/dataset/videos`. Additionally, the captions should be placed inside the `metadata.jsonl`.
 
 Your dataset should be structured as follows:
-```
+
+```text
 dataset/
 ├── videos/
 │   ├── video1.mp4
@@ -64,29 +70,27 @@ dataset/
 └── metadata.jsonl
 ```
 
-Your `metadata.jsonl` should look like this.
+Use one JSON object per line. The `video` path is relative to the dataset directory.
 
-```
-{"video": ..., "caption": ..., "event_type": ...}
-{"video": ..., "caption": ..., "event_type": ...}
-{"video": ..., "caption": ..., "event_type": ...}
+```json
+{"video":"videos/video1.mp4","caption":"A car slows at an intersection","event_type":"no_incident","rule_violations":[],"intended_action":"turn_right","traffic_density":"low","scene":"Urban","visibility":"good"}
 ```
 
 ## 2. Model Download
 
-> **Note**: These instructions assume you are already inside the Docker container. For container setup, refer to the main project README at `vlm-finetuning/assets/README.md`.
+> **Note**: These instructions assume you are already inside the Docker container. Follow the [container setup instructions](../README.md) first.
 
 ### 2.1 Download the pre-trained model
 
 ```bash
-hf download OpenGVLab/InternVL3-8B
+hf download OpenGVLab/InternVL3_5-8B
 ```
 
 ### 2.2 (Optional) Download the fine-tuned model
 
-If you already have a fine-tuned checkpoint, place it in the `saved_model/` folder. Your directory structure should look something like this. Note that your checkpoint number can be different.
+If you already have a fine-tuned InternVL3.5-8B checkpoint, place it in the `saved_model/` folder. Move any InternVL3-8B checkpoints out of that folder before running the notebook, which automatically resumes the latest checkpoint. Your checkpoint number can differ from this example.
 
-```
+```text
 saved_model/
 └── checkpoint-3/
     ├── config.json
@@ -108,7 +112,7 @@ If you already have a finetuned checkpoint that you would like to just use for a
 
 ## 3. Base Model Inference
 
-Before going ahead to finetune our video VLM for this task, let's see how the base InternVL3-8B does.
+Before going ahead to finetune our video VLM for this task, let's see how the base InternVL3.5-8B does.
 
 ### 3.1 Spin up the Streamlit demo
 
@@ -138,11 +142,6 @@ As you can see, the base model is incapable of identifying the right events for 
 
 If you are proceeding to train a finetuned model, ensure that the streamlit demo UI is brought down before proceeding to train. You can bring it by interrupting the terminal with `Ctrl+C` keystroke.
 
-> **Note**: To clear out any extra occupied memory from your system, execute the following command outside the container after interrupting the ComfyUI server.
-```bash
-sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-```
-
 ## 4. SFT Finetuning
 
 We will perform SFT finetuning to improve the quality of the base model and generate schema-adhering structured output.
@@ -155,22 +154,18 @@ cd train
 jupyter notebook video_vlm.ipynb
 ```
 
-### 4.2 Train the model 
+### 4.2 Train the model
 
-Follow the instructions in the jupyter notebook to perform SFT finetuning on a video VLM. Ensure that you set the path to your dataset correctly in the appropriate cell.
-
-```python
-dataset_path = "/path/to/your/dataset"
-```
+Run the notebook cells in order. The notebook looks for `ui_video/dataset/metadata.jsonl` first, then the Nexar download. Set `dataset_path` only for a different location.
 
 ### 4.3 Training Configuration
 
-Here are some of the key training parameters that are configurable. Please note that for reasonable quality, you will need to train your video VLM for atleast 24 hours given the complexity of processing spatio-temporal video sequences.
+Here are some of the key training parameters that are configurable. Please note that for reasonable quality, you will need to train your video VLM for at least 24 hours given the complexity of processing spatio-temporal video sequences.
 
-- **Model**: InternVL3-8B
+- **Model**: InternVL3.5-8B
 - **Video Frames**: 12 to 16 frames per video
 - **Sampling Mode**: Uniform temporal sampling
-- **LoRA Configuration**: Efficient parameter updates for large-scale fine-tuning
+- **Training method**: Supervised fine-tuning of the full model
 - **Hyperparameters**: Exhaustive suite of hyperparameters to tune for video VLM finetuning
 
 ### 4.4 Monitor Training
@@ -181,14 +176,9 @@ You can monitor and evaluate the training progress and metrics, as they will be 
 
 After training, ensure that you shutdown the jupyter kernel in the notebook and kill the jupyter server in the terminal with a `Ctrl+C` keystroke.
 
-> **Note**: To clear out any extra occupied memory from your system, execute the following command outside the container after interrupting the ComfyUI server.
-```bash
-sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-```
-
 ## 5. Finetuned Model Inference
 
-Now we are ready to perform a comparative analysis between the base model and the finetuned model. 
+Now we are ready to perform a comparative analysis between the base model and the finetuned model.
 
 ### 5.1 (Optional) Spin up the Streamlit demo
 
@@ -210,7 +200,7 @@ Scroll down to the `Video Inference` section, and enter your prompt in the provi
 
 `Analyze the dashcam footage for unsafe driver behavior`
 
-If you trained your model sufficiently enough, you should see that the finetuned model is able to identify the salient events from the video and generate a structured output. 
+If you trained your model sufficiently enough, you should see that the finetuned model is able to identify the salient events from the video and generate a structured output.
 
 ### 5.4 Further analysis
 
@@ -221,11 +211,11 @@ Since the model's output adheres to the schema we trained, we can directly expor
   <figcaption>Finetuned model inference on the UI</figcaption>
 </figure>
 
-Feel free to play around with additional videos available in the gallery. 
+Feel free to play around with additional videos available in the gallery.
 
 ## File Structure
 
-```
+```text
 ui_video/
 ├── README.md                 # This file
 ├── Video_VLM.py             # Streamlit web interface for inference
@@ -242,21 +232,9 @@ ui_video/
 # Root directory also contains:
 ├── Dockerfile               # Multi-stage Docker build with FFmpeg/Decord
 └── launch.sh               # Docker launch script
-```
                # Training checkpoints directory (update config to point here)
 ```
 
 ## Troubleshooting
 
-If you are facing VRAM issues where the model fails to load or offloads to cpu/meta device, ensure you bring down all docker containers and flush out dangling memory.
-
-```bash
-docker ps
-
-docker rm <CONTAINER_ID_1>
-docker rm <CONTAINER_ID_2>
-
-docker system prune
-
-sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-```
+If the model fails to load because of memory pressure, stop the playbook’s running Streamlit or Jupyter processes before switching workflows. Use `nvidia-smi` to check for active GPU workloads.

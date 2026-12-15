@@ -21,7 +21,7 @@ const PYGRAPHISTRY_SERVICE_URL = process.env.PYGRAPHISTRY_SERVICE_URL || 'http:/
 export async function GET(request: NextRequest, { params }: { params: { taskId: string } }) {
   try {
     const { taskId } = params
-    
+
     // Forward the request to the PyGraphistry service
     const response = await fetch(`${PYGRAPHISTRY_SERVICE_URL}/api/generate/${taskId}`, {
       method: 'GET',
@@ -34,9 +34,9 @@ export async function GET(request: NextRequest, { params }: { params: { taskId: 
       const errorText = await response.text()
       console.error('PyGraphistry service error:', errorText)
       return NextResponse.json(
-        { 
-          error: 'PyGraphistry service error', 
-          details: errorText 
+        {
+          error: 'PyGraphistry service error',
+          details: errorText
         },
         { status: response.status }
       )
@@ -44,15 +44,15 @@ export async function GET(request: NextRequest, { params }: { params: { taskId: 
 
     const data = await response.json()
     return NextResponse.json(data)
-    
+
   } catch (error) {
     console.error('Error forwarding to PyGraphistry service:', error)
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to connect to PyGraphistry service',
         details: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }
     )
   }
-} 
+}

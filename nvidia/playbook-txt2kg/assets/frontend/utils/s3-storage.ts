@@ -46,20 +46,20 @@ const getS3Client = () => {
 export const uploadFileToS3 = async (file: File, path: string = ''): Promise<string> => {
   const s3Client = getS3Client();
   const config = getS3Config();
-  
+
   // Create a readable stream from file
   const buffer = await file.arrayBuffer();
-  
+
   // Create key path
   const key = path ? `${path}/${file.name}` : file.name;
-  
+
   const params = {
     Bucket: config.bucket,
     Key: key,
     Body: Buffer.from(buffer),
     ContentType: file.type || 'application/octet-stream'
   };
-  
+
   try {
     await s3Client.send(new PutObjectCommand(params));
     return key;
@@ -73,20 +73,20 @@ export const uploadFileToS3 = async (file: File, path: string = ''): Promise<str
 export const getFileFromS3 = async (key: string): Promise<Blob> => {
   const s3Client = getS3Client();
   const config = getS3Config();
-  
+
   const params = {
     Bucket: config.bucket,
     Key: key
   };
-  
+
   try {
     const response = await s3Client.send(new GetObjectCommand(params));
     const responseBody = await response.Body?.transformToByteArray();
-    
+
     if (!responseBody) {
       throw new Error('Empty response body');
     }
-    
+
     return new Blob([responseBody], { type: response.ContentType || 'application/octet-stream' });
   } catch (error) {
     console.error('Error downloading file from S3:', error);
@@ -98,12 +98,12 @@ export const getFileFromS3 = async (key: string): Promise<Blob> => {
 export const listFilesInS3 = async (prefix: string = ''): Promise<Array<{ key: string, size: number, lastModified: Date }>> => {
   const s3Client = getS3Client();
   const config = getS3Config();
-  
+
   const params = {
     Bucket: config.bucket,
     Prefix: prefix
   };
-  
+
   try {
     const response = await s3Client.send(new ListObjectsV2Command(params));
     return (response.Contents || []).map((item: _Object) => ({
@@ -121,12 +121,12 @@ export const listFilesInS3 = async (prefix: string = ''): Promise<Array<{ key: s
 export const deleteFileFromS3 = async (key: string): Promise<void> => {
   const s3Client = getS3Client();
   const config = getS3Config();
-  
+
   const params = {
     Bucket: config.bucket,
     Key: key
   };
-  
+
   try {
     await s3Client.send(new DeleteObjectCommand(params));
   } catch (error) {
@@ -139,16 +139,16 @@ export const deleteFileFromS3 = async (key: string): Promise<void> => {
 export const getSignedUrlForS3File = async (key: string, expiresIn: number = 3600): Promise<string> => {
   const s3Client = getS3Client();
   const config = getS3Config();
-  
+
   const params = {
     Bucket: config.bucket,
     Key: key
   };
-  
+
   try {
     return await getSignedUrl(s3Client, new GetObjectCommand(params), { expiresIn });
   } catch (error) {
     console.error('Error generating signed URL for S3 file:', error);
     throw new Error(`Failed to generate signed URL: ${error instanceof Error ? error.message : String(error)}`);
   }
-}; 
+};

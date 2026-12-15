@@ -117,7 +117,9 @@ ssh_mux_tty() {
 
 cleanup_mux() {
   [[ "${ssh_mux_enabled}" == "1" ]] || return 0
+  # shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
   ssh -O exit "${SSH_OPTS[@]}" -o ControlPath="$(control_path_for_host "${remote_a}")" "${remote_a}" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2154 # remote_a/remote_b are set in 00_env.sh, sourced via lib_pair.sh
   ssh -O exit "${SSH_OPTS[@]}" -o ControlPath="$(control_path_for_host "${remote_b}")" "${remote_b}" >/dev/null 2>&1 || true
   [[ -n "${control_dir}" && -d "${control_dir}" ]] && rm -rf "${control_dir}"
 }

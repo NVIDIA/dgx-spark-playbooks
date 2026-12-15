@@ -15,18 +15,25 @@
 # limitations under the License.
 #
 
+import os
+
+# The cuDNN v8 path cannot run Qwen3.5's BF16 vision patch convolution on Spark.
+os.environ.setdefault("TORCH_CUDNN_V8_API_DISABLED", "1")
+
 from unsloth import FastVisionModel
 
 import re
-import sys
 import yaml
 import shutil
-import signal
+from functools import partial, update_wrapper
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import ImageFile
 from datasets import load_dataset
 from trl import GRPOConfig, GRPOTrainer
-from transformers.trainer_utils import get_last_checkpoint
+
+from checkpoints import has_complete_weights
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -38,10 +45,14 @@ SOLUTION_END = "</SOLUTION>"
 
 
 def load_model_for_train(config):
+    if not config["model"].get("use_lora", True):
+        raise ValueError("Image GRPO requires LoRA. Set use_lora to true or remove the legacy setting.")
+
     model, tokenizer = FastVisionModel.from_pretrained(
         model_name=config["model"]["model_id"],
         max_seq_length=config["model"]["max_seq_length"],
         load_in_4bit=False,
+        attn_implementation="sdpa",
     )
 
     model = FastVisionModel.get_peft_model(
@@ -111,13 +122,14 @@ def load_wildfire_dataset(config, tokenizer):
                 sample["prompt"],
                 tokenize=False,
                 add_generation_prompt=True,
+                enable_thinking=False,
             )
         }, num_proc=8)
 
     return train_dataset
 
 
-def format_reward_func(completions, **kwargs):
+def format_reward_func(completions, *, max_reward=2.0, **kwargs):
     thinking_pattern = f'{REASONING_START}(.*?){REASONING_END}'
     answer_pattern = f'{SOLUTION_START}(.*?){SOLUTION_END}'
 
@@ -137,12 +149,12 @@ def format_reward_func(completions, **kwargs):
             if (len(completion)-len(removal))/len(completion) >= 0.5:
                 score -= 1.0
 
-        scores.append(score)
+        scores.append(score * max_reward / 2)
 
     return scores
 
 
-def correctness_reward_func(prompts, completions, answer, **kwargs) -> list[float]:
+def correctness_reward_func(prompts, completions, answer, *, max_reward=5.0, **kwargs) -> list[float]:
     answer_pattern = f'{SOLUTION_START}(.*?){SOLUTION_END}'
 
     responses = [re.findall(answer_pattern, completion, re.DOTALL) for completion in completions]
@@ -150,7 +162,7 @@ def correctness_reward_func(prompts, completions, answer, **kwargs) -> list[floa
     print("----------------------------------")
     print(f"Question:\n{q}", f"\nAnswer:\n{answer[0]}", f"\nResponse:\n{completions[0]}")
     return [
-        5.0 if len(r)==1 and a == r[0].replace('\n','') else 0.0
+        max_reward if len(r)==1 and a == r[0].replace('\n','') else 0.0
         for r, a in zip(responses, answer)
     ]
 
@@ -168,11 +180,11 @@ def start_train(config):
         weight_decay=0.1,
         warmup_ratio=0.1,
         lr_scheduler_type="cosine",
-        optim="adamw_torch",
+        optim=config["hyperparameters"]["optimizer"],
         logging_steps=1,
         log_completions=False,
         per_device_train_batch_size=config["hyperparameters"]["batch_size"],
-        gradient_accumulation_steps=1, 
+        gradient_accumulation_steps=1,
         num_generations=config["hyperparameters"]["num_generations"],
         max_prompt_length=config["model"]["max_seq_length"],
         max_completion_length=config["model"]["max_seq_length"],
@@ -193,29 +205,33 @@ def start_train(config):
         processing_class=tokenizer,
         train_dataset=train_dataset,
         reward_funcs=[
-            format_reward_func,
-            correctness_reward_func,
+            update_wrapper(
+                partial(format_reward_func, max_reward=config["hyperparameters"]["format_reward"]),
+                format_reward_func,
+            ),
+            update_wrapper(
+                partial(correctness_reward_func, max_reward=config["hyperparameters"]["correctness_reward"]),
+                correctness_reward_func,
+            ),
         ],
         args=training_args,
     )
     trainer.train()
 
-    handle_termination(None, None)
+    checkpoint = Path(training_args.output_dir) / f"checkpoint-{trainer.state.global_step}"
+    export_checkpoint(model, tokenizer, checkpoint)
 
 
-def handle_termination(signum, frame):
-    latest_checkpoint = get_last_checkpoint(config["hyperparameters"]["output_dir"])
-    if latest_checkpoint:
-        if config["model"]["use_lora"]:
-            print("Merging LoRA weights and saving the model")
-            shutil.rmtree(latest_checkpoint)
-            model.save_pretrained_merged(latest_checkpoint, tokenizer, save_method="merged_16bit")
-
-    sys.exit(0)
-
-
-signal.signal(signal.SIGTERM, handle_termination)
-signal.signal(signal.SIGINT, handle_termination)
+def export_checkpoint(model, tokenizer, checkpoint):
+    print("Merging LoRA weights and saving the model")
+    with TemporaryDirectory(prefix=".merge-", dir=checkpoint.parent) as temp_dir:
+        merged = Path(temp_dir) / "model"
+        model.save_pretrained_merged(str(merged), tokenizer, save_method="merged_16bit")
+        if not (merged / "config.json").is_file() or not has_complete_weights(merged):
+            raise RuntimeError(f"LoRA merge did not produce a complete model for {checkpoint}")
+        if checkpoint.is_dir():
+            shutil.rmtree(checkpoint)
+        merged.replace(checkpoint)
 
 
 if __name__ == "__main__":

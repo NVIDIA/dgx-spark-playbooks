@@ -36,10 +36,10 @@ export function UploadTab({ onTabChange }: UploadTabProps) {
             <h2 className="text-lg font-semibold text-foreground">Upload Documents</h2>
           </div>
           <UploadDocuments />
-          
+
           <S3UploadContainer />
         </div>
-        
+
         <div className="nvidia-build-card">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-8 h-8 rounded-lg bg-nvidia-green/15 flex items-center justify-center">
@@ -52,7 +52,7 @@ export function UploadTab({ onTabChange }: UploadTabProps) {
           </div>
         </div>
       </div>
-      
+
       <div className="w-full lg:w-2/3">
         <div className="nvidia-build-card p-0 overflow-hidden">
           <div className="p-6 border-b border-border/10">
@@ -71,4 +71,4 @@ export function UploadTab({ onTabChange }: UploadTabProps) {
       </div>
     </div>
   )
-} 
+}

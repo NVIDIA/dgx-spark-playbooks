@@ -8,6 +8,9 @@
 - [Instructions](#instructions)
   - [Option A — vLLM (recommended on large-memory Linux hardware platforms)](#option-a-vllm-recommended-on-large-memory-linux-hardware-platforms)
   - [Option B — Ollama](#option-b-ollama)
+  - [vLLM model registration](#vllm-model-registration)
+  - [Ollama model registration](#ollama-model-registration)
+  - [Select the model and start the Gateway](#select-the-model-and-start-the-gateway)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -105,15 +108,6 @@ This playbook is an **agent** workflow, not a general inference-serving guide. S
 > [!CAUTION]
 > **Before proceeding, review the security risks in the Overview tab.** OpenClaw is an AI agent that can access your files, execute commands, and connect to external services. Data exposure and malicious code execution are real risks. **Strongly recommended:** Run OpenClaw on an isolated system or VM, use dedicated accounts (not your main accounts), and never expose the dashboard to the public internet without authentication.
 
-## Install with an agent
-
-```text
-Use https://build.nvidia.com/playbooks/openclaw.md and complete this playbook on this machine: Run OpenClaw with a Local LLM. Fetch that .md URL directly; the non-.md page is a JavaScript shell. When finished, state clearly whether the playbook succeeded, and give the evidence: what you installed, where, and the output of a command proving it works (a version string, a container listing, or an HTTP status).
-```
-
-> [!NOTE]
-> This has been tested using OpenCode and [Qwen3.6 35B A3B NVFP4](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.6-35b-a3b&os=linux&backend=vllm&memory=64&precision=nvfp4-w4a16&variant=mtp&memoryConfig=64). Performance and outcome may vary based on agent and model selection.
-
 ## Step 1. Prepare your environment (Windows / WSL only)
 
 > [!NOTE]
@@ -152,21 +146,37 @@ curl -fsSL https://openclaw.ai/install.sh | bash
 
 On native Windows, follow the install options documented at [openclaw.ai](https://openclaw.ai) if the curl install path does not apply.
 
-After dependencies are downloaded, read the **security disclaimer** and accept any confirmation if you agree to proceed.
+The installer normally starts onboarding automatically. If it returns to the shell without starting onboarding, run `openclaw onboard`. Read the **security disclaimer** and accept any confirmation only if you agree to proceed.
+
+Check your installed version with `openclaw --version`. The installer follows the current release, so its prompts can differ from the OpenClaw 2026.5.18 flow reported in bug 6195834.
 
 ## Step 3. Complete the OpenClaw onboarding
 
-Work through the prompts as follows.
+Use the local-model path below. Prompt labels and order depend on the installed version, existing configuration, and optional features you select. Refer to the [OpenClaw onboarding guide](https://docs.openclaw.ai/start/wizard) for your version's setup modes.
 
-1. **How would you like to start?** Choose **Quick start (recommended)**.
+- **Setup mode:** Choose **Quick start** or **QuickStart (recommended)** when offered. If asked what to create, choose **One agent**.
+- **Model/auth provider:** Choose **Skip for now** to configure the local backend in Steps 4–5. If a separate default-model picker offers **Enter model manually**, **Browse catalog**, or **Skip for now**, choose **Skip for now** there too.
+- **Continue according to your wizard:** Newer guided onboarding can return to the shell after model setup is skipped. Older/full wizard flows, including the reported 2026.5.18 flow, can continue through the choices below. Skipping a model does not mean those remaining prompts should be abandoned.
 
-2. **What would you like to create?** Choose **One agent**.
+For the remaining prompts, use these choices for a minimal local setup. Only answer prompts that your version displays; some entries are informational notices rather than questions.
 
-3. **Model/auth provider**:
-   - **Recommended for a local model:** If your backend is not listed yet (or you will configure it after the server is up), go to the bottom of the list and select **Skip for now**—you’ll configure the model in a later step.
-   - If your inference backend appears in the list (for example Ollama or vLLM), you can select it now and fill in API key (leave blank or use a dummy value), Base URL (default is usually fine), and Model ID (must match the exact handle served by the backend).
+| Prompt or notice | What to do |
+| --- | --- |
+| Security disclaimer or reminder | Read each notice, including a repeated notice near the end. Confirm only if you accept the risks. |
+| How channels work / channel selection | Read the introduction, then skip channel setup for this local Control UI walkthrough. |
+| Channel tokens, scopes, and access | These appear if you select a channel. Go back and skip it for this walkthrough, or follow that channel's [setup documentation](https://docs.openclaw.ai/channels) using your own credentials and access rules. |
+| Web search provider | Skip for now; web search is optional. If asked again later, keep it skipped. |
+| Skills and dependency installation | Skip optional skills and dependencies for the initial setup. |
+| Hooks | Skip for now. The available hooks are discovered dynamically; do not select a fixed number. The reported wizard offered `boot-md`, `bootstrap-extra-files`, `command-logger`, `compaction-notifier`, and `session-memory`. Enable individual hooks later only as needed. |
+| Systemd lingering (Linux) | Allow it if you want the Gateway user service to keep running after logout. The wizard may request `sudo` authorization. If unavailable, use a foreground Gateway in Step 5. |
+| Install Gateway service / Gateway service runtime | Install the service if you want background operation. Choose **Node (recommended)** if offered a Node/Bun choice; QuickStart may select Node automatically. |
+| Control UI | Note the local URL, normally `http://127.0.0.1:18789/`, and retain the access token privately if provided. A model reply is not expected until Steps 4–5 are complete. |
+| Optional apps (macOS/iOS/Android nodes) | These companion apps are optional; continue without them for the Spark setup. |
+| How do you want to hatch your agent? | Choose **Hatch later** while the local model remains unconfigured. |
+| Workspace backup | Read the backup guidance; it does not require setting up a backup service to complete this walkthrough. |
+| Shell completion | Optional. Decline for the minimal setup, or enable it for your shell if desired. |
 
-After selecting **Skip for now**, onboarding returns to the shell. Continue with **Step 4** to start the model server and **Step 5** to configure OpenClaw and start the Gateway. You can add channels, skills, and hooks later.
+Once onboarding returns to the shell, continue with **Step 4** to start the model server and **Step 5** to register the model and start the Gateway. Entering a model name in the wizard alone does not guarantee that a local provider's model entry is configured.
 
 ## Step 4. Serve a local model
 
@@ -203,7 +213,7 @@ Inside the Ollama session (or via your usual Ollama config), set context high en
 
 ## Step 5. Configure OpenClaw to use the local server
 
-If you already selected a provider during onboarding and chat works, you can skip to **Step 6**.
+If you already selected a provider during onboarding and chat works, you can skip to **Step 6**. Otherwise, complete the provider configuration below even if you entered a model name in the wizard.
 
 Otherwise, open the OpenClaw config file:
 
@@ -217,7 +227,11 @@ Example with nano:
 nano ~/.openclaw/openclaw.json
 ```
 
-Add or update the `models` section so it includes your provider. Example for a vLLM server (no API key required—any non-empty placeholder works):
+Use the registration section for the backend you started in Step 4.
+
+### vLLM model registration
+
+Add or update the `models` section so it includes your vLLM provider (no API key required—any non-empty placeholder works):
 
 ```json
 "models": {
@@ -255,11 +269,54 @@ Replace `id`, `name`, `baseUrl`, and `contextWindow` to match the model and back
 >
 > If OpenClaw runs in WSL and cannot reach a server on the Windows host, replace `127.0.0.1` / `localhost` with the Windows host IP as seen from WSL.
 
-If the OpenClaw gateway is already running, restart it so it reloads `~/.openclaw/openclaw.json`.
+### Ollama model registration
+
+For the Ollama option in Step 4, add or update `models.providers.ollama.models[]` explicitly. Merge this example into the existing configuration rather than replacing unrelated settings. The native Ollama API uses port 11434 without a `/v1` suffix:
+
+```json
+{
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "ollama": {
+        "baseUrl": "http://127.0.0.1:11434",
+        "apiKey": "ollama-local",
+        "api": "ollama",
+        "models": [
+          {
+            "id": "qwen3.6:27b",
+            "name": "qwen3.6:27b",
+            "contextWindow": 65536,
+            "maxTokens": 8192
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+Use the exact tag from `ollama list`, and match the context window to your model server settings. See the [OpenClaw Ollama configuration reference](https://docs.openclaw.ai/providers/ollama) for discovery and manual-registration options.
+
+### Select the model and start the Gateway
+
+Set the default model using the provider-qualified ID for your chosen backend. For vLLM, replace the model ID with the one returned by `/v1/models`:
+
+```bash
+openclaw models set vllm/nvidia/Qwen3.6-35B-A3B-NVFP4
+```
+
+For the Ollama example instead, use:
+
+```bash
+openclaw models set ollama/qwen3.6:27b
+```
+
+If the Gateway service is already running, run `openclaw gateway restart` to reload the configuration. If no service was installed, run `openclaw gateway` in a separate terminal and leave it running. Use `openclaw gateway status` to check a service installation before continuing.
 
 ## Step 6. Verify the setup
 
-1. In a browser, open the **OpenClaw dashboard URL** (and use the access token if required).
+1. Run `openclaw dashboard --no-open` to display the **Control UI** URL. Open it in a browser on the Gateway host, or use an SSH tunnel when browsing from your client computer. Use the access token if required; keep tokenized URLs private. See [remote access](https://docs.openclaw.ai/gateway/remote) for tunneling instructions.
 2. Start a **new** conversation and send a short message.
 3. If you get a reply from the agent, the setup is working.
 

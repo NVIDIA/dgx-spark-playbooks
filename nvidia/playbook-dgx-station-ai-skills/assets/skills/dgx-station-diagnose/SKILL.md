@@ -9,6 +9,8 @@ Diagnose first. Do not mutate as part of diagnosis.
 
 ## Workflow
 
+On native Windows, `scripts/dgx-assist` is a POSIX shell launcher and does not run from PowerShell or Command Prompt. Wherever this skill shows `scripts/dgx-assist <arguments>`, run `python .dgx-station/bin/dgx-assist <arguments>` from the project root instead.
+
 1. Run `scripts/dgx-assist diagnose run --json`.
 2. Report the detected compatibility profile, then findings in severity order with their stable IDs and evidence. Preserve `unknown` states. On Software 1.0, do not reinterpret intentionally skipped Software 2.0 service checks as faults.
 3. Search the pinned playbooks for each high or critical finding; cite the relevant URL, heading, lines, and commit.

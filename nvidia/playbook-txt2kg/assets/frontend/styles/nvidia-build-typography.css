@@ -126,12 +126,12 @@
     font-size: clamp(2rem, 8vw, 2.5rem);
     line-height: 1.2;
   }
-  
+
   .nvidia-build-h2 {
     font-size: clamp(1.5rem, 6vw, 2rem);
     line-height: 1.3;
   }
-  
+
   .nvidia-build-body-large {
     font-size: 1rem;
     line-height: 1.6;
@@ -172,11 +172,11 @@
   .nvidia-build-tabs {
     @apply flex-col w-full p-1.5 gap-1;
   }
-  
+
   .nvidia-build-tab {
     @apply w-full justify-start px-4 py-2.5;
   }
-  
+
   .nvidia-build-tab-icon {
     @apply w-5 h-5;
   }
@@ -188,19 +188,18 @@
     background: hsl(var(--card) / 0.8);
     backdrop-filter: blur(12px);
   }
-  
+
   .nvidia-build-card:hover {
     background: hsl(var(--card) / 0.9);
   }
-  
+
   .nvidia-build-tabs {
     @apply bg-muted/15 border-border/10;
     backdrop-filter: blur(16px);
   }
-  
+
   .nvidia-build-tab-active {
     background: linear-gradient(135deg, hsl(var(--background) / 0.9) 0%, hsl(var(--background) / 0.8) 100%);
     @apply border-border/30;
   }
 }
-

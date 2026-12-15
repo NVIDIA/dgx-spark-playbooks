@@ -21,6 +21,7 @@ import json
 import yaml
 import glob
 import time
+import ast
 import base64
 import random
 import requests
@@ -28,7 +29,8 @@ import subprocess
 
 import pandas as pd
 import streamlit as st
-from transformers.trainer_utils import get_last_checkpoint
+
+from checkpoints import get_complete_checkpoint
 
 
 REASONING_START = "<REASONING>"
@@ -55,6 +57,7 @@ def start_vllm_server(model_id, model_type, max_seq_length, port):
     return subprocess.Popen([
         "docker", "run",
         "--rm",
+        "--label", "com.nvidia.playbook=vlm-finetuning",
         "--gpus=all",
         "--ipc=host",
         "--net=host",
@@ -62,13 +65,15 @@ def start_vllm_server(model_id, model_type, max_seq_length, port):
         "--ulimit", "stack=67108864",
         "-v", f"{os.environ.get('HOST_HOME')}/.cache/huggingface:/root/.cache/huggingface",
         "-v", f"{os.environ.get('HOST_PWD')}/ui_image/saved_model:/workspace/saved_model",
-        "nvcr.io/nvidia/vllm:25.09-py3",
+        "nvcr.io/nvidia/vllm:26.11-py3",
         "vllm", "serve",
         model_id,
         "--port", str(port),
         "--served-model-name", model_type,
         "--max-model-len", str(max_seq_length),
-        "--gpu-memory-utilization", "0.45",
+        "--gpu-memory-utilization", "0.25",
+        "--kv-cache-memory-bytes", str(2 * 1024**3),
+        "--max-num-seqs", "16",
         "--async-scheduling",
         "--enable_prefix_caching"
     ])
@@ -78,7 +83,8 @@ def check_vllm_health(model_type, port):
     try :
         output = json.loads(subprocess.check_output(
             ["curl", "-s", f"http://localhost:{port}/v1/models"],
-            text=True
+            text=True,
+            timeout=5,
         ))
 
         return output["data"][0]["id"] == model_type
@@ -106,6 +112,7 @@ def invoke_vllm_server(model_type, prompt, image, port):
                 ]
             }
         ],
+        "chat_template_kwargs": {"enable_thinking": False},
         "max_tokens": 1024,
         "temperature": 0,
         "top_p": 1,
@@ -116,6 +123,20 @@ def invoke_vllm_server(model_type, prompt, image, port):
         headers={"Content-Type": "application/json"},
         data=payload
     ).json()["choices"][0]["message"]["content"]
+
+
+def wait_for_vllm(model_type, server):
+    deadline = time.monotonic() + 15 * 60
+    with st.spinner(f"Loading vLLM server for {model_type} model..."):
+        while not check_vllm_health(model_type, server["port"]):
+            exit_code = server["process"].poll()
+            if exit_code is not None:
+                st.error(f"vLLM for the {model_type} model exited with status {exit_code}. Check the container log.")
+                st.stop()
+            if time.monotonic() >= deadline:
+                st.error(f"vLLM for the {model_type} model did not become ready in 15 minutes.")
+                st.stop()
+            time.sleep(1)
 
 
 def initialize_state(config):
@@ -130,27 +151,14 @@ def initialize_state(config):
     if st.session_state["mode"] == "inference":
         st.session_state["base"]["process"] = start_vllm_server(
             config["model_id"], "base", config["max_seq_length"], st.session_state["base"]["port"])
-        finetuned_model_path = (
-            get_last_checkpoint(config["finetuned_model_id"])
-            if os.path.isdir(config["finetuned_model_id"])
-            else None
-        )
+        finetuned_model_path = get_complete_checkpoint(config["finetuned_model_id"])
         if finetuned_model_path is not None:
             st.session_state["finetuned"]["process"] = start_vllm_server(
                 finetuned_model_path, "finetuned", config["max_seq_length"], st.session_state["finetuned"]["port"])
 
-        if not check_vllm_health("base", st.session_state["base"]["port"]):
-            with st.spinner("Loading vLLM server for base model..."):
-                while not check_vllm_health("base", st.session_state["base"]["port"]):
-                    time.sleep(1)
-            st.toast("Base model loaded", icon="✅", duration="short")
-
+        wait_for_vllm("base", st.session_state["base"])
         if finetuned_model_path is not None:
-            if not check_vllm_health("finetuned", st.session_state["finetuned"]["port"]):
-                with st.spinner("Loading vLLM server for finetuned model..."):
-                    while not check_vllm_health("finetuned", st.session_state["finetuned"]["port"]):
-                        time.sleep(1)
-                st.toast("Finetuned model loaded", icon="✅", duration="short")
+            wait_for_vllm("finetuned", st.session_state["finetuned"])
 
     st.session_state["current_image"] = st.session_state.get("current_image", glob.glob("assets/image_vlm/images/*/*")[-1])
     st.session_state["train_process"] = st.session_state.get("train_process", None)
@@ -182,42 +190,17 @@ def main():
 def train_section():
     st.header("GRPO Training")
 
-    column_1, column_2, column_3 = st.columns(3, gap="large")
+    lora_config = st.session_state["config"]["train"]["model"]["lora_config"]
+    column_1, column_2 = st.columns(2, gap="large")
+
     with column_1:
-        finetuning_method = st.selectbox(
-        "Finetuning Method:",
-            ["LoRA", "Full Fine-tuning"],
+        lora_config["rank"] = st.slider(
+            "LoRA Rank", min_value=8, max_value=64, value=lora_config["rank"], step=8
         )
-
-    # update lora config
-    if finetuning_method == "LoRA":
-        lora_config = st.session_state["config"]["train"]["model"]["lora_config"]
-
-        with column_2:
-            lora_rank = st.slider(
-                "LoRA Rank", 
-                min_value=8,
-                max_value=64, 
-                value=lora_config["rank"], 
-                step=8,
-            )
-
-        with column_3:
-            lora_alpha = st.slider(
-                "LoRA Alpha", 
-                min_value=8,
-                max_value=64, 
-                value=lora_config["alpha"], 
-                step=8,
-            )
-
-        st.session_state["config"]["train"]["model"]["lora_config"].update({
-            'rank': lora_rank,
-            'alpha': lora_alpha,
-        })
-
-    # update model config based on selection
-    st.session_state["config"]["train"]["model"]["use_lora"] = finetuning_method == "LoRA"
+    with column_2:
+        lora_config["alpha"] = st.slider(
+            "LoRA Alpha", min_value=8, max_value=64, value=lora_config["alpha"], step=8
+        )
 
     # update train config
     st.write("")
@@ -246,16 +229,16 @@ def train_section():
     column_1, column_2, column_3, column_4 = st.columns(4, gap="large")
     with column_1:
         steps = st.slider(
-            "Steps", 
+            "Steps",
             min_value=1,
-            max_value=1000, 
+            max_value=1000,
             value=st.session_state["config"]["train"]["hyperparameters"]["steps"])
 
     with column_2:
         batch_size = st.select_slider(
             "Batch Size",
-            options=[1, 2, 4, 8, 16],
-            value=st.session_state["config"]["train"]["hyperparameters"]["batch_size"])
+            options=[2, 4, 8, 16],
+            value=max(2, st.session_state["config"]["train"]["hyperparameters"]["batch_size"]))
 
     with column_3:
         learning_rate = st.number_input(
@@ -309,11 +292,19 @@ def train_section():
             format="%.2f")
 
     with column_4:
-        num_generations = st.number_input(
+        generation_options = [count for count in range(2, batch_size + 1) if batch_size % count == 0]
+        configured_generations = st.session_state["config"]["train"]["hyperparameters"]["num_generations"]
+        num_generations = st.selectbox(
             "Number of generations",
-            min_value=1,
-            max_value=16,
-            value=st.session_state["config"]["train"]["hyperparameters"]["num_generations"])
+            options=generation_options,
+            index=generation_options.index(configured_generations) if configured_generations in generation_options else 0,
+        )
+
+    st.session_state["config"]["train"]["hyperparameters"].update({
+        "format_reward": format_reward,
+        "correctness_reward": correctness_reward,
+        "num_generations": num_generations,
+    })
 
     # Training control
     st.write("")
@@ -323,13 +314,11 @@ def train_section():
         button_type = "secondary" if st.session_state["train_process"] else "primary"
         if st.button("▶️ Start Finetuning", type=button_type, width="stretch", disabled=bool(st.session_state["train_process"])):
             if st.session_state["train_process"] is None:
-                st.session_state["base"]["process"].terminate()
-                st.session_state["base"]["process"].wait()
-                st.session_state["base"]["process"] = None
-                if "finetuned" in st.session_state and "process" in st.session_state["finetuned"]:
-                    st.session_state["finetuned"]["process"].terminate()
-                    st.session_state["finetuned"]["process"].wait()
-                    st.session_state["finetuned"]["process"] = None
+                for model_type in ("base", "finetuned"):
+                    process = st.session_state[model_type].pop("process", None)
+                    if process is not None and process.poll() is None:
+                        process.terminate()
+                        process.wait()
                 st.session_state["mode"] = "train"
                 st.cache_resource.clear()
 
@@ -387,7 +376,10 @@ def train_section():
                 if "{" in line and "}" in line:
                     dict_match = re.search(r"\{[^}]+\}", line)
                     if dict_match:
-                        log_dict = eval(dict_match.group())
+                        try:
+                            log_dict = ast.literal_eval(dict_match.group())
+                        except (ValueError, SyntaxError):
+                            continue
                         if isinstance(log_dict, dict) and any(k in log_dict for k in [
                             "rewards/format_reward_func/mean",
                             "rewards/correctness_reward_func/mean",
@@ -398,9 +390,9 @@ def train_section():
             df = pd.DataFrame(logs)
             if "reward" in df.columns:
                 steps_holder.metric("Steps", f"{len(df)}" if len(df) > 0 else "N/A")
-                format_reward_holder.metric("Format Reward", f"{df['rewards/format_reward_func/mean'].iloc[-1]:.4f}" if len(df) > 0 else "N/A")
-                correctness_reward_holder.metric("Correctness Reward", f"{df['rewards/correctness_reward_func/mean'].iloc[-1]:.4f}" if len(df) > 0 else "N/A")
-                total_reward_holder.metric("Total Reward", f"{df['reward'].iloc[-1]:.4f}" if len(df) > 0 else "N/A")
+                format_reward_holder.metric("Format Reward", f"{float(df['rewards/format_reward_func/mean'].iloc[-1]):.4f}" if len(df) > 0 else "N/A")
+                correctness_reward_holder.metric("Correctness Reward", f"{float(df['rewards/correctness_reward_func/mean'].iloc[-1]):.4f}" if len(df) > 0 else "N/A")
+                total_reward_holder.metric("Total Reward", f"{float(df['reward'].iloc[-1]):.4f}" if len(df) > 0 else "N/A")
 
                 badge_holder.badge("Running", icon=":material/hourglass_arrow_up:", color="green", width="stretch")
             else:
@@ -409,12 +401,14 @@ def train_section():
             df_holder.dataframe(df, width="stretch", hide_index=True)
             time.sleep(1)
 
-            if st.session_state["train_process"] is None or st.session_state["train_process"].poll() is not None:
-                st.session_state["train_process"].terminate()
-                st.session_state["train_process"].wait()
+            returncode = st.session_state["train_process"].poll()
+            if returncode is not None:
                 st.session_state["train_process"] = None
                 st.session_state["mode"] = "inference"
-                st.toast("Training stopped", icon="✅", duration="short")
+                if returncode == 0:
+                    st.toast("Training completed", icon="✅", duration="short")
+                else:
+                    st.toast("Training failed. See /tmp/logs.txt in the container.", duration="long")
                 st.rerun()
 
     else:
@@ -442,13 +436,13 @@ def inference_section():
     columns = st.columns(2, gap="small")
     with columns[0]:
         with st.container(border=True):
-            st.write("##### :green[Base Qwen2.5-VL-7B]")
+            st.write("##### :green[Base Qwen3.5-9B]")
             base_generation = st.empty()
             base_generation.write("...")
 
     with columns[1]:
         with st.container(border=True):
-            st.write("##### :green[Finetuned Qwen2.5-VL-7B]")
+            st.write("##### :green[Finetuned Qwen3.5-9B]")
             finetuned_generation = st.empty()
             finetuned_generation.write("...")
 
@@ -470,7 +464,8 @@ def inference_section():
                     response = start_inference("base")
                 base_generation.markdown(response)
 
-                if "finetuned" in st.session_state and "process" in st.session_state["finetuned"]:
+                process = st.session_state["finetuned"].get("process")
+                if process is not None and process.poll() is None:
                     with st.spinner("Running..."):
                         response = start_inference("finetuned")
                     finetuned_generation.markdown(response)
@@ -498,7 +493,7 @@ def start_inference(model_type):
     if model_type == "finetuned":
         response = response.replace(REASONING_START, "```")
         response = response.replace(REASONING_END, "```")
-        
+
         # Handle solution formatting with proper newline handling
         solution_pattern = f'{re.escape(SOLUTION_START)}(.*?){re.escape(SOLUTION_END)}'
         solution_match = re.search(solution_pattern, response, re.DOTALL)

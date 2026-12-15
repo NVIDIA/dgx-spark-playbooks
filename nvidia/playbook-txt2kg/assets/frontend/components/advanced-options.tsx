@@ -54,7 +54,7 @@ export function AdvancedOptions({
 
   return (
     <div className={cn("border rounded-md overflow-hidden", className)}>
-      <button 
+      <button
         type="button"
         className="w-full flex items-center justify-between p-3 bg-muted/30 cursor-pointer hover:bg-muted/50 transition-colors focus-visible:ring-2 focus-visible:ring-nvidia-green focus-visible:ring-inset"
         onClick={() => setIsOpen(!isOpen)}
@@ -62,17 +62,17 @@ export function AdvancedOptions({
         aria-controls="advanced-options-content"
       >
         <h3 className="text-sm font-medium flex items-center">
-          <ChevronDown 
+          <ChevronDown
             className={cn(
               "h-4 w-4 mr-2 transition-transform duration-200",
               !isOpen && "-rotate-90"
-            )} 
+            )}
           />
           {title}
         </h3>
       </button>
-      
-      <div 
+
+      <div
         id="advanced-options-content"
         ref={contentRef}
         className="overflow-hidden transition-all duration-200 ease-out"
@@ -85,4 +85,4 @@ export function AdvancedOptions({
       </div>
     </div>
   );
-} 
+}

@@ -32,7 +32,7 @@ If you physically cable two or more Sparks with [QSFP](https://en.wikipedia.org/
 This playbook shows you two paths to configure the ConnectX-7 network across two to four DGX Spark devices.
 
 - **Beginner:** Follow the Configure with NVIDIA Sync tab to set up and test the ConnectX-7 network ([see demo video](https://www.youtube.com/watch?v=MehBUQtb9qM)).
-- **Advanced:** Experienced users can do things manually with the NVIDIA provided scripts in the Configure Manually tab.
+- **Advanced:** Experienced users can use the external `setup-cluster.sh` helper from [spark-vllm-docker](https://github.com/eugr/spark-vllm-docker) in the Configure Manually tab.
 
 Both paths start with following the Cable the Devices tab to make sure the devices are appropriately connected.
 
@@ -73,12 +73,11 @@ Check the table below to see if this playbook is for your hardware.
 - You must have a user name and password with `sudo` privileges on each device.
 - Each Spark is updated to the [April 2026 DGX OS release](https://docs.nvidia.com/dgx/dgx-spark/release-notes.html#april-2026-release) or later.
 
-## Ancillary files
+## Manual setup helper
 
-These files are only needed for the manual path.
-You can find them in [this playbook's assets folder](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/playbook-connect-multiple-sparks/assets).
+The manual path uses [`setup-cluster.sh`](https://github.com/eugr/spark-vllm-docker/blob/main/setup-cluster.sh) and its Python helpers from the external spark-vllm-docker repository. Follow **Configure Manually** to download the repository on a head node, preview the changes with `--dry-run`, and run setup.
 
-- [`spark_cluster_setup`](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/playbook-connect-multiple-sparks/assets/spark_cluster_setup) — network and SSH setup for the manual path
+If NVIDIA Sync has already configured your cluster successfully, continue to your workload playbook. Keep the working Sync configuration as your baseline; you do not need to run the manual helper to verify prerequisites.
 
 ## Time & risk
 
@@ -533,7 +532,11 @@ For more Cluster Assistant help, see the [NVIDIA Sync troubleshooting guide](htt
 
 ## Manual setup issues
 
+These commands use the external `setup-cluster.sh` helper described in **Configure Manually**. Run them from its repository folder on the head node, as your normal login user. If NVIDIA Sync has already configured the cluster successfully, continue to your workload playbook; do not run manual setup just to check prerequisites.
+
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The manual pre-check fails | A management IP, SSH login, password, or `sudo` setting is wrong | Fix the value in `config/my-cluster.json`, test SSH to each management IP, and run `--pre-validate-only` again. |
+| The manual dry run fails | A management IP, SSH login, password, `sudo` setting, or required package is wrong or missing | Check the requirements in **Configure Manually**, test SSH to each management IP, and rerun the command for your layout with `--dry-run`. Supply the management IPs directly to `./setup-cluster.sh`, with the head node first and the documented `--topology` and `--mtu`. |
 | No ConnectX-7 interface is up | A cable or port is not active | Reseat the cables, confirm the layout, reboot the devices, and run `ibdev2netdev` again. |
+| Verification fails after manual setup | A saved file, address, route, MTU, link, SSH setting, or Docker permission differs from the expected configuration | Open a new login session on each device, then run `./setup-cluster.sh --doctor --dry-run` from the head node to inspect the issues. Review the proposed repairs before running `./setup-cluster.sh --doctor`. |
+| You need to undo manual setup or change the layout | The helper's changes must be reversed before a new setup | Run `./setup-cluster.sh --restore` on the same head node as the same user. Keep the head node's restore manifest and every device's backups available, and ensure all devices are reachable over the management LAN. This restore uses backups from the manual helper; it does not undo an NVIDIA Sync setup. |

@@ -96,7 +96,7 @@ const generateUUID = (): string => {
       console.warn('crypto.randomUUID failed, using fallback:', error);
     }
   }
-  
+
   // Fallback UUID generation
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
     const r = Math.random() * 16 | 0;
@@ -127,7 +127,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
         const savedDocuments = localStorage.getItem('txt2kg_documents')
         if (savedDocuments) {
           const parsedDocuments = JSON.parse(savedDocuments)
-          
+
           // Reconstruct documents with placeholder File objects
           const reconstructedDocs = parsedDocuments.map((doc: any) => {
             // Create a blob from the content if available
@@ -140,20 +140,20 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
               // Create an empty placeholder if no content is available
               file = new File([], doc.name, { type: 'text/plain' });
             }
-            
+
             return {
               ...doc,
               file
             };
           });
-          
+
           console.log(`Restored ${reconstructedDocs.length} documents from localStorage`);
           setDocuments(reconstructedDocs);
         }
       } catch (error) {
         console.error('Error loading documents from localStorage:', error);
       }
-      
+
       setIsInitialized(true);
     }
   }, [isInitialized]);
@@ -170,7 +170,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             // Don't save content for very large documents to avoid localStorage limits
             // But keep it for smaller ones to avoid reprocessing
             const shouldSaveContent = !doc.content || doc.content.length < 100000;
-            
+
             return {
               ...doc,
               // Omit the actual File object as it can't be serialized
@@ -183,7 +183,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
               content: shouldSaveContent ? doc.content : undefined
             };
           });
-          
+
           localStorage.setItem('txt2kg_documents', JSON.stringify(documentsToSave));
           console.log(`Saved ${documents.length} documents to localStorage`);
         } else {
@@ -222,21 +222,21 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     console.log(`Updating document ${id} status to: ${status}`);
     setDocuments((prev) => {
       const updated = prev.map((doc) => (doc.id === id ? { ...doc, status, ...updates } : doc));
-      
+
       // Force UI refresh by adding timestamp to document state
       // This ensures React detects the change and re-renders components
       const timestamped = updated.map(doc => ({
         ...doc,
         _lastUpdated: Date.now() // Adding timestamp helps React detect changes
       }));
-      
+
       return timestamped;
     });
-    
+
     // Trigger a custom event for components that need to refresh
     if (typeof window !== 'undefined') {
       console.log('Dispatching document-status-changed event');
-      window.dispatchEvent(new CustomEvent('document-status-changed', { 
+      window.dispatchEvent(new CustomEvent('document-status-changed', {
         detail: { documentId: id, status }
       }));
     }
@@ -341,14 +341,14 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
         reject(new Error('File is empty (0 bytes)'));
         return;
       }
-      
+
       // If the file isn't a real file (like from localStorage), handle that case
       if (!(file instanceof Blob) || (file.size === 0 && file.type === '')) {
         console.warn(`File ${file.name} appears to be a placeholder or invalid`);
         reject(new Error('Invalid file reference - likely a placeholder'));
         return;
       }
-      
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const content = e.target?.result as string;
@@ -369,12 +369,12 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
 
   const extractTriplesFromChunk = async (chunk: string, systemPrompt?: string): Promise<Triple[]> => {
     console.log(`Extracting triples from chunk of length: ${chunk.length}`)
-    
+
     // Create headers with API key if available
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     }
-    
+
     // Add API key to headers if available
     if (apiKey) {
       headers["X-API-Key"] = apiKey
@@ -437,7 +437,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
 
   // New processDocuments method with better options structure
   const processDocuments = async (
-    selectedDocIds?: string[], 
+    selectedDocIds?: string[],
     options?: ProcessingOptions
   ) => {
     console.log('🔍 processDocuments called with:', {
@@ -445,7 +445,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       selectedCount: selectedDocIds?.length || 0,
       options
     });
-    
+
     const {
       useLangChain = false,
       useGraphTransformer = false,
@@ -474,8 +474,8 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
 
   // Legacy method for backward compatibility
   const processDocumentsLegacy = async (
-    useLangChain: boolean, 
-    selectedDocIds?: string[], 
+    useLangChain: boolean,
+    selectedDocIds?: string[],
     useGraphTransformer?: boolean,
     promptConfigs?: PromptConfigurations
   ) => {
@@ -483,8 +483,8 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   };
 
   const processDocumentsImpl = async (
-    useLangChain: boolean, 
-    selectedDocIds?: string[], 
+    useLangChain: boolean,
+    selectedDocIds?: string[],
     useGraphTransformer?: boolean,
     promptConfigs?: PromptConfigurations,
     llmOptions?: {
@@ -505,16 +505,16 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       useGraphTransformer,
       totalDocuments: documents.length
     });
-    
+
     // If selectedDocIds is explicitly provided, use it
     // If not provided, don't process anything (instead of processing all docs)
     const docIdsToProcess = selectedDocIds || [];
-    
+
     console.log('🔍 Document IDs to process:', docIdsToProcess);
-    
+
     // Get selected documents - filter by the provided selectedDocIds array
     const docsToProcess = documents.filter(
-      (doc) => docIdsToProcess.includes(doc.id) && 
+      (doc) => docIdsToProcess.includes(doc.id) &&
       (doc.status === "New" || doc.status === "Processed" || doc.status === "Error")
     );
 
@@ -526,12 +526,12 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     }
 
     setIsProcessing(true);
-    
+
     try {
       // Check which documents are already processed in ArangoDB
       console.log('🔍 Checking which documents are already processed in ArangoDB...');
       let alreadyProcessedDocs: Set<string> = new Set();
-      
+
       try {
         const response = await fetch('/api/graph-db/check-document', {
           method: 'POST',
@@ -540,7 +540,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             documentNames: docsToProcess.map(d => d.name)
           })
         });
-        
+
         if (response.ok) {
           const result = await response.json();
           if (result.processedDocuments) {
@@ -575,7 +575,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
         }
         // Update status to Processing before we begin
         updateDocumentStatus(doc.id, "Processing");
-        
+
         try {
           // Read file content if not already available
           let content = doc.content;
@@ -584,20 +584,20 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           }
 
           console.log(`🚀 Processing document ${doc.name}, useLangChain: ${useLangChain}, isCSV: ${doc.name.toLowerCase().endsWith('.csv')}`);
-          
+
           // Handle CSV files specially - always use row-as-document processing regardless of LangChain setting
           if (doc.name.toLowerCase().endsWith('.csv')) {
             console.log('📊 Processing CSV file with row-as-document approach:', doc.name);
-            
+
             try {
               const triples = await parseCSVContent(content);
               console.log(`✅ CSV processing complete: ${triples.length} triples extracted`);
-              
+
               // Send to process-document API
               const response = await fetch('/api/process-document', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                   text: content,
                   filename: doc.name,
                   triples: triples,
@@ -608,13 +608,13 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
                   graphTransformerPrompt: promptConfigs?.graphTransformerPrompt
                 })
               });
-              
+
               if (!response.ok) {
                 throw new Error(`Document processing failed: ${response.statusText}`);
               }
-              
+
               const result = await response.json();
-              
+
               // Update the document with triples and graph
               updateDocumentStatus(doc.id, "Processed", {
                 triples: triples,
@@ -626,20 +626,20 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
                   graphTransformerUsed: useGraphTransformer
                 }
               });
-              
+
               console.log(`✅ Document ${doc.name} processed successfully with ${triples.length} triples`);
             } catch (error) {
               console.error(`❌ Error processing CSV file ${doc.name}:`, error);
               updateDocumentStatus(doc.id, "Error", undefined, error instanceof Error ? error.message : 'Unknown error');
             }
-            
+
             continue; // Skip the rest of the processing for CSV files
           }
-          
+
           if (useLangChain) {
             // Use process-document endpoint with useLangChain flag
             console.log(`Processing document ${doc.name} with LangChain via process-document API...`);
-            
+
             // Extract triples using the default method first (for fallback)
             let triples: Triple[] = [];
             try {
@@ -648,28 +648,28 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
               if (doc.name.toLowerCase().endsWith('.json')) {
                 processedContent = convertJsonToText(content);
               }
-              
+
               // Pass the custom system prompt if available
               const systemPrompt = promptConfigs?.systemPrompt;
               triples = await processTextWithChunking(
-                processedContent, 
+                processedContent,
                 (chunk) => extractTriplesFromChunk(chunk, systemPrompt)
               );
-              
+
               // Call the process-document API endpoint with useLangChain flag
               // NOTE: This no longer automatically stores triples in Neo4j.
               // Storage in Neo4j is now handled manually through the UI's "Store in Graph DB" button.
               console.log(`Sending ${triples.length} triples to process-document API with useLangChain=true ${useGraphTransformer ? 'using GraphTransformer' : ''}`);
-              
+
               // Include prompt configurations in the request body
-              const requestBody: any = { 
+              const requestBody: any = {
                 text: doc.name.toLowerCase().endsWith('.json') ? convertJsonToText(content) : content,
                 filename: doc.name,
                 triples: triples,
                 useLangChain: true,
                 useGraphTransformer: useGraphTransformer
               };
-              
+
               // Add LLM provider options if available
               if (llmOptions) {
                 if (llmOptions.llmProvider) {
@@ -688,7 +688,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
                   requestBody.vllmBaseUrl = llmOptions.vllmBaseUrl;
                 }
               }
-              
+
               // Add prompt configs if available
               if (promptConfigs) {
                 if (useGraphTransformer && promptConfigs.graphTransformerPrompt) {
@@ -697,7 +697,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
                   requestBody.extractionPrompt = promptConfigs.defaultExtractionPrompt;
                 }
               }
-              
+
               const response = await fetch('/api/process-document', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -712,7 +712,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
 
               const result = await response.json();
               console.log(`Received response from process-document API with ${result.triples?.length || 0} triples`);
-              
+
               // Update the document with triples and graph
               const resultTriples = result.triples || triples; // Fall back to original triples if none returned
               console.log(`Updating document status to "Processed" with ${resultTriples.length} triples`);
@@ -725,7 +725,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
               });
             } catch (processingError) {
               console.error(`Error in LangChain processing for ${doc.name}:`, processingError);
-              
+
               // If we have fallback triples, still mark as processed but include the error
               if (triples.length > 0) {
                 console.log(`Using ${triples.length} fallback triples despite processing error`);
@@ -745,32 +745,32 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           } else {
             // Use default processing (original implementation)
             console.log(`Processing document ${doc.name} using default processor...`);
-            
+
             // Note: CSV files are handled above, so this only processes non-CSV files
             {
               // For non-CSV files, use the text chunking approach
               console.log(`Processing text document with chunking: ${doc.name}`);
-              
+
               // Convert JSON to text if it's a JSON file
               let processedContent = content;
               if (doc.name.toLowerCase().endsWith('.json')) {
                 processedContent = convertJsonToText(content);
                 console.log(`Converted JSON file ${doc.name} to text format for processing`);
               }
-              
+
               // Use custom system prompt if available
               const systemPrompt = promptConfigs?.systemPrompt;
               const chunkSize = llmOptions?.chunkSize || 512;
               const overlapSize = llmOptions?.overlapSize || 0;
               const chunkingMethod = llmOptions?.chunkingMethod || 'pyg';
-              
+
               let triples: Triple[];
               if (chunkingMethod === 'pyg') {
                 // Use PyTorch Geometric's exact chunking method with configurable chunk size and overlap
                 const pygChunkSize = chunkSize || 512; // Use configured chunk size or default to 512
                 const pygOverlapSize = overlapSize || 0; // Use configured overlap or default to 0 (original PyG behavior)
                 triples = await processTextWithChunkingPyG(
-                  processedContent, 
+                  processedContent,
                   (chunk) => extractTriplesFromChunk(chunk, systemPrompt),
                   pygChunkSize,
                   pygOverlapSize
@@ -778,37 +778,37 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
               } else {
                 // Use optimized chunking with overlap
                 triples = await processTextWithChunking(
-                  processedContent, 
+                  processedContent,
                   (chunk) => extractTriplesFromChunk(chunk, systemPrompt),
                   chunkSize,
                   overlapSize
                 );
               }
-              
+
               // Send to process-document API - no longer automatically stores in Neo4j
               // Storage in Neo4j is now handled manually through the UI's "Store in Graph DB" button
-              const requestBody: any = { 
+              const requestBody: any = {
                 text: processedContent,
                 filename: doc.name,
                 triples: triples,
                 useLangChain: false
               };
-              
+
               // Add system prompt if available
               if (promptConfigs?.systemPrompt) {
                 requestBody.systemPrompt = promptConfigs.systemPrompt;
               }
-              
+
               const response = await fetch('/api/process-document', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
               });
-              
+
               if (!response.ok) {
                 throw new Error(`Document processing failed: ${response.statusText}`);
               }
-              
+
               // Update the document with triples and graph
               updateDocumentStatus(doc.id, "Processed", {
                 content,
@@ -830,13 +830,13 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       // Add a small delay before turning off the processing state
       // This gives time for all UI updates to complete
       console.log("Processing complete, finalizing UI updates...");
-      
+
       // Force a final UI refresh by dispatching an event immediately
       if (typeof window !== 'undefined') {
         console.log("Dispatching processing-complete event");
         window.dispatchEvent(new CustomEvent('processing-complete'));
       }
-      
+
       // Reset the processing state
       setIsProcessing(false);
       console.log("Processing state reset, UI should be updated");
@@ -847,37 +847,37 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   const parseCSVContent = async (csvContent: string): Promise<Triple[]> => {
     console.log('🔍 parseCSVContent called with content length:', csvContent.length);
     console.log('Processing CSV content with row-as-document approach');
-    
+
     // Split the CSV content into lines
     const lines = csvContent.split('\n').filter(line => line.trim().length > 0);
-    
+
     if (lines.length < 2) {
       throw new Error("CSV file must contain a header row and at least one data row");
     }
-    
+
     // Parse the header row
     const header = lines[0].split(',').map(h => h.trim().replace(/^"(.*)"$/, '$1'));
     console.log(`CSV headers: ${header.join(', ')}`);
-    
+
     // Get data rows (skip header)
     const dataRows = lines.slice(1);
     console.log(`Processing ${dataRows.length} data rows as individual documents`);
-    
+
     let allTriples: Triple[] = [];
     const BATCH_SIZE = 50; // Store every 50 rows
     let currentBatch: Triple[] = [];
     let storedTriples = 0;
-    
+
     // Process each row as a separate document
     for (let rowIdx = 0; rowIdx < dataRows.length; rowIdx++) {
       const line = dataRows[rowIdx];
-      
+
       try {
         // Parse CSV row into fields
         const fields: string[] = [];
         let fieldStart = 0;
         let inQuotes = false;
-        
+
         for (let i = 0; i < line.length; i++) {
           if (line[i] === '"') {
             inQuotes = !inQuotes;
@@ -886,10 +886,10 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             fieldStart = i + 1;
           }
         }
-        
+
         // Add the last field
         fields.push(line.substring(fieldStart).trim().replace(/^"(.*)"$/, '$1'));
-        
+
         // Create document text from the row data
         let documentText = '';
         for (let i = 0; i < Math.min(header.length, fields.length); i++) {
@@ -897,43 +897,43 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             documentText += `${header[i]}: ${fields[i]}\n`;
           }
         }
-        
+
         // Skip empty rows
         if (!documentText.trim()) {
           console.warn(`Skipping empty CSV row ${rowIdx + 1}`);
           continue;
         }
-        
+
         console.log(`Processing row ${rowIdx + 1} as document: ${documentText.substring(0, 100)}...`);
-        
+
         // Extract triples from this row's text using the existing extraction function
         try {
           console.log(`🔄 Calling extractTriplesFromChunk for row ${rowIdx + 1}`);
           // Note: promptConfigs is not available in this scope, so we'll pass undefined for now
           const rowTriples = await extractTriplesFromChunk(documentText, undefined);
-          
+
           console.log(`📥 extractTriplesFromChunk returned:`, rowTriples);
-          
+
           if (rowTriples && Array.isArray(rowTriples)) {
             console.log(`✅ Extracted ${rowTriples.length} triples from row ${rowIdx + 1}`);
             allTriples = allTriples.concat(rowTriples);
             currentBatch = currentBatch.concat(rowTriples);
-            
+
             // Store batch every BATCH_SIZE rows or on last row
             if (currentBatch.length >= BATCH_SIZE || rowIdx === dataRows.length - 1) {
               try {
                 console.log(`💾 Storing batch: ${currentBatch.length} triples (rows ${storedTriples + 1}-${rowIdx + 1})`);
-                
+
                 // Store batch to database via API
                 const batchResponse = await fetch('/api/graph-db/triples', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ 
+                  body: JSON.stringify({
                     triples: currentBatch,
                     source: `CSV batch ${Math.floor(storedTriples / BATCH_SIZE) + 1}`
                   })
                 });
-                
+
                 if (batchResponse.ok) {
                   storedTriples += currentBatch.length;
                   console.log(`✅ Batch stored successfully! Progress: ${storedTriples} total triples stored`);
@@ -941,7 +941,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
                   console.error(`❌ Failed to store batch: ${batchResponse.statusText}`);
                   // Continue processing even if storage fails
                 }
-                
+
                 currentBatch = []; // Reset batch
               } catch (batchError) {
                 console.error(`❌ Error storing batch at row ${rowIdx + 1}:`, batchError);
@@ -955,13 +955,13 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           console.error(`❌ Error extracting triples from row ${rowIdx + 1}:`, error);
           continue;
         }
-        
+
       } catch (parseError) {
         console.error(`Error parsing CSV row ${rowIdx + 1}:`, parseError);
         continue;
       }
     }
-    
+
     console.log(`🏁 Successfully extracted ${allTriples.length} triples from ${dataRows.length} CSV rows`);
     console.log('Final triples array:', allTriples);
     return allTriples;
@@ -972,44 +972,44 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     try {
       // Parse the JSON to validate it
       const jsonData = JSON.parse(jsonContent);
-      
+
       // Convert JSON to a readable text format that preserves structure and relationships
       const formatJsonObject = (obj: any, indent: number = 0): string => {
         const spaces = '  '.repeat(indent);
-        
+
         if (obj === null || obj === undefined) {
           return 'null';
         }
-        
+
         if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'boolean') {
           return String(obj);
         }
-        
+
         if (Array.isArray(obj)) {
           if (obj.length === 0) return '[]';
-          const items = obj.map((item, index) => 
+          const items = obj.map((item, index) =>
             `${spaces}  Item ${index + 1}: ${formatJsonObject(item, indent + 1)}`
           ).join('\n');
           return `[\n${items}\n${spaces}]`;
         }
-        
+
         if (typeof obj === 'object') {
           const entries = Object.entries(obj);
           if (entries.length === 0) return '{}';
-          
-          const props = entries.map(([key, value]) => 
+
+          const props = entries.map(([key, value]) =>
             `${spaces}  ${key}: ${formatJsonObject(value, indent + 1)}`
           ).join('\n');
           return `{\n${props}\n${spaces}}`;
         }
-        
+
         return String(obj);
       };
-      
+
       // Create a descriptive text representation
       let textContent = `JSON Document Content:\n\n`;
       textContent += formatJsonObject(jsonData);
-      
+
       return textContent;
     } catch (error) {
       console.warn('Failed to parse JSON, treating as plain text:', error);
@@ -1032,17 +1032,17 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     try {
       // Create a timestamp to ensure we have unique localStorage keys that don't conflict
       const timestamp = Date.now();
-      
+
       // Always store in localStorage as a backup with a timestamp suffix
       try {
         // Store with both the old keys (for backward compatibility) and new timestamped keys
         localStorage.setItem("graphTriples", JSON.stringify(doc.triples))
         localStorage.setItem("graphDocumentName", doc.name)
-        
+
         // Also store with timestamp for uniqueness
         localStorage.setItem(`graphTriples_${timestamp}`, JSON.stringify(doc.triples))
         localStorage.setItem(`graphDocumentName_${timestamp}`, doc.name)
-        
+
         console.log(`Stored ${doc.triples.length} triples in localStorage for document: ${doc.name}`)
       } catch (localStorageError) {
         console.error("LocalStorage error:", localStorageError);
@@ -1088,7 +1088,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   const generateEmbeddings = async (documentId: string) => {
     // Add more detailed diagnostics
     const doc = documents.find(d => d.id === documentId);
-    
+
     if (!doc) {
       toast({
         title: "Document Not Found",
@@ -1098,20 +1098,20 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       });
       return;
     }
-    
+
     // If content already exists, use it right away
     if (doc.content && doc.content.trim() !== '') {
       await processEmbeddings(doc.id, doc.name, doc.content);
       return;
     }
-    
+
     // Document exists but content is not loaded - log debug info
     console.log(`Attempting to load content for document: ${doc.name}`);
     console.log(`File info: size=${doc.file.size}, type=${doc.file.type}`);
-    
+
     // Check if the document was loaded from localStorage and might have a corrupted file reference
     const isLikelyFromLocalStorage = doc.file.size === 0 || !(doc.file instanceof Blob);
-    
+
     if (isLikelyFromLocalStorage) {
       toast({
         title: "File Reference Issue",
@@ -1121,13 +1121,13 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       });
       return;
     }
-    
+
     try {
       // Document exists but content might not be loaded - try to load it
       const content = await readFileContent(doc.file);
       if (content && content.trim() !== '') {
         // Update the document with content first
-        setDocuments(prevDocs => 
+        setDocuments(prevDocs =>
           prevDocs.map(d => {
             if (d.id === documentId) {
               return {
@@ -1138,7 +1138,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             return d;
           })
         );
-        
+
         // Continue with the loaded content
         await processEmbeddings(doc.id, doc.name, content);
       } else {
@@ -1164,9 +1164,9 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     setIsGeneratingEmbeddings(true);
     try {
       console.log(`Generating embeddings for document: ${documentName}`);
-      
+
       // Update embeddings status to show it's processing, without changing main document status
-      setDocuments(prevDocs => 
+      setDocuments(prevDocs =>
         prevDocs.map(d => {
           if (d.id === documentId) {
             return {
@@ -1181,7 +1181,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           return d;
         })
       );
-      
+
       const response = await fetch('/api/embeddings', {
         method: 'POST',
         headers: {
@@ -1193,16 +1193,16 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           documentName: documentName
         })
       });
-      
+
       if (!response.ok) {
         throw new Error(`Failed to generate embeddings: ${await response.text()}`);
       }
-      
+
       const result = await response.json();
       console.log('Embeddings generation result:', result);
-      
+
       // Update embeddings status to show it's processed
-      setDocuments(prevDocs => 
+      setDocuments(prevDocs =>
         prevDocs.map(d => {
           if (d.id === documentId) {
             return {
@@ -1217,19 +1217,19 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           return d;
         })
       );
-      
+
       // Show a toast notification
       toast({
         title: "Embeddings Generated",
         description: `Successfully generated ${result.embeddings} embeddings for "${documentName}"`,
         duration: 5000,
       });
-      
+
     } catch (error) {
       console.error('Error generating embeddings:', error);
-      
+
       // Update embeddings status to show there was an error
-      setDocuments(prevDocs => 
+      setDocuments(prevDocs =>
         prevDocs.map(d => {
           if (d.id === documentId) {
             return {
@@ -1245,7 +1245,7 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           return d;
         })
       );
-      
+
       toast({
         title: "Embeddings Generation Failed",
         description: `Failed to generate embeddings: ${error instanceof Error ? error.message : String(error)}`,

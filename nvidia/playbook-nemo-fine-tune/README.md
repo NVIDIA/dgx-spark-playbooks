@@ -283,6 +283,7 @@ hf upload my-cool-model checkpoints/LATEST/model
 > [!TIP]
 > The above command can fail if you don't have write permissions to the Hugging Face Hub with the `HF_TOKEN` you used.
 > Sample error message:
+>
 > ```bash
 > user@host:/opt/Automodel$ hf upload my-cool-model checkpoints/LATEST/model
 > Traceback (most recent call last):
@@ -292,6 +293,7 @@ hf upload my-cool-model checkpoints/LATEST/model
 >     raise HTTPError(http_error_msg, response=self)
 > requests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://huggingface.co/api/repos/create
 > ```
+>
 > To fix this, create an access token with *write* permissions. See the Hugging Face guide [here](https://huggingface.co/docs/hub/en/security-tokens).
 
 ## Step 10. Next steps
@@ -322,6 +324,7 @@ Explore the [NeMo AutoModel GitHub repository](https://github.com/NVIDIA-NeMo/Au
 
 > [!NOTE]
 > Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. If you hit memory pressure even when within rated capacity, manually flush the buffer cache with:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

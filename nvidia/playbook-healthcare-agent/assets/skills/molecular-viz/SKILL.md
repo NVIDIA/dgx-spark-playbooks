@@ -19,12 +19,14 @@ Generate 3D protein-ligand visualizations using the `build_viewer.py` script. Th
 ## Usage
 
 Simplest form (target auto-resolved):
-```
+
+```text
 python /sandbox/clinical-intelligence/scripts/build_viewer.py --drug metformin
 ```
 
 With explicit sequence (for drugs not in the built-in table):
-```
+
+```text
 python /sandbox/clinical-intelligence/scripts/build_viewer.py --drug drugname --sequence AMINOACIDSEQ --title "Custom Title"
 ```
 
@@ -67,13 +69,15 @@ Biologics, enzyme mixtures, or complex formulations that PubChem cannot resolve 
 ## Output
 
 The script saves an HTML viewer to canvas. Link it in your response as a markdown hyperlink:
-```
+
+```text
 [View 3D structure](http://localhost:18789/__openclaw__/canvas/metformin_complex.html)
 ```
 
 ## Confidence Scores
 
 The viewer header displays OpenFold3 scores:
+
 - **Confidence** -- overall prediction confidence (higher = better)
 - **pLDDT** -- per-residue local confidence (0-100, >70 is good)
 - **pTM** -- predicted template modeling score (0-1)

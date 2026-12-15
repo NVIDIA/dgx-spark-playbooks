@@ -1,0 +1,2085 @@
+#!/usr/bin/env python3
+"""spark-hpc: set up, validate and remove the NVIDIA HPC SDK on a four-node DGX Spark ring.
+
+Run it on node1. It reaches all four nodes, node1 included, over SSH on their management
+addresses, so passwordless SSH from node1 to those four addresses must work before you start.
+It uses only the Python 3 standard library.
+
+Typical use:
+    spark-hpc check                 read-only checks, including the cabling
+    spark-hpc setup                 every setup step in order, with a confirmation before each
+    spark-hpc validate              compile, launch and communication tests
+    spark-hpc rollback              undo the setup, keeping the software and the SSH keys
+
+Every command that changes a node prints what it will do and asks first. Add --dry-run to see
+the exact scripts without running them, and --yes to skip the questions.
+"""
+
+import argparse
+import base64
+import configparser
+import datetime
+import getpass
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import textwrap
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "0.7.0"
+HERE = Path(__file__).resolve().parent
+TEMPLATES = HERE / "templates"
+EXAMPLES = HERE / "examples"
+
+# Interface names are identical on every DGX Spark. Each QSFP port has two PCIe functions.
+PORT0 = ("enp1s0f0np0", "enP2p1s0f0np0")
+PORT1 = ("enp1s0f1np1", "enP2p1s0f1np1")
+NETDEVS = ("enp1s0f0np0", "enp1s0f1np1", "enP2p1s0f0np0", "enP2p1s0f1np1")
+ROCE = ("rocep1s0f0", "rocep1s0f1", "roceP2p1s0f0", "roceP2p1s0f1")
+PCI_FUNCS = ("0000:01:00.0", "0000:01:00.1", "0002:01:00.0", "0002:01:00.1")
+PEER_IF = {"enp1s0f0np0": "enp1s0f1np1", "enP2p1s0f0np0": "enP2p1s0f1np1",
+           "enp1s0f1np1": "enp1s0f0np0", "enP2p1s0f1np1": "enP2p1s0f0np0"}
+
+MARK_BEGIN = "# >>> spark-hpc >>>"
+MARK_END = "# <<< spark-hpc <<<"
+BASHRC_TAG = "# spark-hpc"
+NETPLAN_FILE = "/etc/netplan/60-spark-ring.yaml"
+SYSCTL_FILE = "/etc/sysctl.d/90-spark-ring.conf"
+FORWARD_UNIT = "spark-ring-forward.service"
+MRR_UNIT = "cx7-maxreadreq.service"
+LIMITS_FILE = "/etc/security/limits.d/90-spark-hpc-limits.conf"
+EXPORTS_FILE = "/etc/exports.d/hpc-shared.exports"
+DISABLED_SUFFIX = ".spark-hpc-disabled"
+BACKUP_ROOT = "/var/backups/spark-hpc"
+SDK_FREE_GB = 70
+
+# Exit status. 0: every check passed. 1: a check failed. 3: a person has to act before spark-hpc can
+# continue, for example to move a cable, restart a node, fix an account, set up SSH or sudo, or answer
+# a question. argparse already uses 2 for a command line error.
+EXIT_OK, EXIT_FAIL, EXIT_PERSON = 0, 1, 3
+
+# Checks whose fix is outside spark-hpc: cabling, restarts, accounts, access and disk space.
+PERSON_CHECKS = {"ssh", "uid and gid", "QSFP links", "cabling", "NIC hotplug", "disk space", "GPU and driver",
+                 "HPC SDK download", "pair neighbor", "sudo"}
+NEEDS_PERSON = False
+
+# --non-interactive or SPARK_HPC_NONINTERACTIVE=1: never prompt. A question without --yes, or a sudo
+# password, ends the command with EXIT_PERSON instead. For agents and scripts.
+NON_INTERACTIVE = False
+
+# --dry-run: nothing runs, so result sets carry no results.
+DRY_RUN = False
+
+
+# ----------------------------------------------------------------------------------------------
+# Output helpers
+#
+# Results print as a grid with one row per check and one column per node, then the problems with a
+# suggested fix, then a one-line verdict. Colors are used only on a terminal, and never when NO_COLOR
+# is set. With --json, each result set is written to standard output as one JSON object per line and
+# all other messages go to standard error.
+
+JSON_MODE = False
+NODE_ORDER = []
+STYLE = {"PASS": "32", "WARN": "33", "FAIL": "1;31", "INFO": "36", "bold": "1", "dim": "2", "head": "1;32"}
+
+FIX = {
+    "ssh": "From node1, run ssh-copy-id for that management address.",
+    "uid and gid": "Create the user with the same numeric user ID and group ID on every node.",
+    "QSFP links": "Reseat or replace the QSFP cable on the listed ports.",
+    "cabling": "Move the cable as described, then restart the nodes whose cables moved.",
+    "NIC hotplug": "Restart the node with all cables attached.",
+    "disk space": "Free space on node1 under the shared directory.",
+    "HPC SDK download": "Check internet access from node1 and the [sdk] url in cluster.conf.",
+    "GPU and driver": "Check nvidia-smi on that node.",
+    "network apply": "Read the log for the failing node, fix the cause and run the command again.",
+    "9000-byte ping": "Run 'spark-hpc network apply', then 'spark-hpc check' to confirm the cabling.",
+    "diagonal route": "Run 'spark-hpc network apply'. A route dropped by a neighbor restart returns with its link.",
+    "MTU": "Run 'spark-hpc network apply' and check for other Netplan files on the QSFP ports.",
+    "IP forwarding": "Run 'spark-hpc network apply'.",
+    "RDMA ports": "Check 'ibv_devinfo' on that node. A port that is not active usually has a cable problem.",
+    "ssh over the ring": "Run 'spark-hpc ssh apply'.",
+    "shared read and write": "Run 'spark-hpc storage apply', or check that node1 is up.",
+    "NFS over the ring": "Check the ring names in /etc/hosts and the fstab entry on that node.",
+    "HPC SDK compilers": "Run 'spark-hpc sdk install'.",
+    "loaded by the shell": "Run 'spark-hpc env apply'. The ring-env.sh line must be the first line of ~/.bashrc.",
+    "tools": "Run 'spark-hpc env apply' and check that the shared directory is mounted.",
+    "UCX transports": "Check 'ucx_info -d'. tcp and cuda_copy must be listed.",
+    "UCX ring settings": "Run 'spark-hpc env apply'.",
+    "MPI config files": "Run 'spark-hpc env apply'.",
+    "UCC ring settings": "Run 'spark-hpc env apply'. The radix lines must be the first block of "
+                         "<hpcx>/ucc/share/ucc.conf, before any [section] header.",
+    "UCC selected": "Check 'ompi_info --param coll ucc --level 9' for coll_ucc_enable 1, and that no "
+                    "OMPI_MCA_coll setting in the environment excludes ucc.",
+    "UCC radix": "Check the first block of <hpcx>/ucc/share/ucc.conf with 'ucc_info -c | grep KN_RADIX', "
+                 "then run 'spark-hpc env apply'.",
+    "UCX start-up wait": "Run 'spark-hpc env apply'.",
+    "stack size": "Run 'spark-hpc limits apply', then log in again.",
+    "locked memory": "Run 'spark-hpc limits apply', then log in again.",
+    "OpenACC on the GPU": "Check that nvc is the HPC SDK compiler and that the GPU is idle.",
+    "rank order from node2": "Run 'spark-hpc env apply' to restore the seq placement and the ring hostfile.",
+    "pair neighbor": "About 3.3 GB/s means a NIC came up after a cable was plugged into a running node. "
+                     "Restart the nodes with all cables attached.",
+    "pair diagonal": "Run 'spark-hpc network verify' to check the diagonal routes.",
+    "transport": "Check 'ucx_info -c' for the ring UCX settings.",
+    "management port": "Check UCX_NET_DEVICES with 'ucx_info -c' and the ring names in /etc/hosts.",
+    "MPI_Accumulate": "Check that 'ucx_info -c' shows UCX_FENCE_MODE=weak.",
+    "MaxReadReq": "Run 'spark-hpc tune maxreadreq apply'.",
+    "sudo": "The steps that change the nodes need root. Allow passwordless sudo for this user on every node "
+            "for the duration of the setup, or have a person run those steps in a terminal.",
+}
+
+
+def use_color():
+    return (not JSON_MODE and sys.stdout.isatty() and "NO_COLOR" not in os.environ
+            and os.environ.get("TERM") != "dumb")
+
+
+def paint(text, style, color=None):
+    color = use_color() if color is None else color
+    return f"\033[{STYLE[style]}m{text}\033[0m" if color else text
+
+
+def term_width():
+    return max(72, min(140, shutil.get_terminal_size((100, 24)).columns))
+
+
+def say(msg=""):
+    print(msg, file=sys.stderr if JSON_MODE else sys.stdout, flush=True)
+
+
+def step(msg):
+    """A progress line for a long command."""
+    say(paint(f"  > {msg}", "dim"))
+
+
+def can_prompt():
+    """True when getpass can ask for a password: a terminal on stdin or a controlling terminal."""
+    if sys.stdin.isatty():
+        return True
+    try:
+        with open("/dev/tty"):
+            return True
+    except OSError:
+        return False
+
+
+def die(msg, code=1):
+    print(f"spark-hpc: {msg}", file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+VERBOSE = False
+
+
+class Results:
+    """Collects PASS, WARN, FAIL and INFO results and prints them as a grid with a short summary."""
+
+    def __init__(self, title, verbose=None):
+        self.title = title
+        self.rows = []
+        self.verbose = VERBOSE if verbose is None else verbose
+
+    def add(self, tag, check, node, detail="", fix=None, person=None):
+        """person marks a problem that spark-hpc cannot fix itself. It defaults to PERSON_CHECKS."""
+        global NEEDS_PERSON
+        if person is None:
+            person = check in PERSON_CHECKS
+        person = bool(person) and tag in ("FAIL", "WARN")
+        if person and tag == "FAIL":
+            NEEDS_PERSON = True
+        self.rows.append(dict(tag=tag, check=check, node=node, detail=str(detail).strip(),
+                              fix=fix or FIX.get(check, ""), person=person))
+
+    def ok(self):
+        return not any(r["tag"] == "FAIL" for r in self.rows)
+
+    def needs_person(self):
+        return any(r["person"] and r["tag"] == "FAIL" for r in self.rows)
+
+    def counts(self):
+        return {t: sum(1 for r in self.rows if r["tag"] == t) for t in ("PASS", "WARN", "FAIL", "INFO")}
+
+    def render(self, color=False):
+        width = term_width()
+        out = [paint(self.title, "head", color)]
+        checks = list(dict.fromkeys(r["check"] for r in self.rows if r["tag"] != "INFO"))
+        nodes = [n for n in NODE_ORDER if any(r["node"] == n for r in self.rows)]
+        grid = [c for c in checks if all(r["node"] in NODE_ORDER for r in self.rows if r["check"] == c)
+                and len({r["node"] for r in self.rows if r["check"] == c}) > 1]
+        cw = max([len("Check")] + [len(c) for c in checks]) + 2
+        if grid and nodes:
+            nw = max(6, max(len(n) for n in nodes) + 2)
+            out.append("  " + paint("Check".ljust(cw), "bold", color)
+                       + "".join(paint(n.ljust(nw), "bold", color) for n in nodes))
+            for c in grid:
+                cells = []
+                for n in nodes:
+                    tags = [r["tag"] for r in self.rows if r["check"] == c and r["node"] == n]
+                    tag = "FAIL" if "FAIL" in tags else "WARN" if "WARN" in tags else tags[0] if tags else "-"
+                    cells.append(paint(tag.ljust(nw), tag, color) if tag in STYLE else tag.ljust(nw))
+                out.append("  " + c.ljust(cw) + "".join(cells))
+        listed = [r for r in self.rows if r["tag"] != "INFO" and r["check"] not in grid]
+        if listed:
+            if grid and nodes:
+                out.append("")
+            lw = max(len(r["node"]) for r in listed) + 2
+            for r in listed:
+                room = width - 2 - cw - lw - 6
+                detail = r["detail"] if len(r["detail"]) <= room else r["detail"][:room - 3] + "..."
+                out.append("  " + r["check"].ljust(cw) + r["node"].ljust(lw)
+                           + paint(r["tag"].ljust(6), r["tag"], color) + detail)
+        problems = [r for r in self.rows if r["tag"] in ("FAIL", "WARN")]
+        groups = list(dict.fromkeys((r["tag"], r["check"]) for r in
+                                    sorted(problems, key=lambda r: (r["tag"] != "FAIL", checks.index(r["check"])))))
+        for tag, check in groups:
+            rows = [r for r in problems if r["tag"] == tag and r["check"] == check]
+            out.append("")
+            person = " (needs a person)" if any(r["person"] for r in rows) else ""
+            out.append("  " + paint(tag.ljust(6), tag, color) + paint(check, "bold", color) + person)
+            by_detail = {}
+            for r in rows:
+                by_detail.setdefault(r["detail"] or "no value reported", []).append(r["node"])
+            labels = {det: ", ".join(ns) for det, ns in by_detail.items()}
+            lw = min(max(len(x) for x in labels.values()) + 2, width // 3)
+            for det, label in labels.items():
+                body = textwrap.wrap(det, width - 8 - lw) or [""]
+                if len(label) + 2 > lw:
+                    out.append("        " + label)
+                    out += [" " * (8 + lw) + line for line in body]
+                else:
+                    out.append("        " + label.ljust(lw) + body[0])
+                    out += [" " * (8 + lw) + line for line in body[1:]]
+            fix = rows[0]["fix"]
+            if fix:
+                out += ["        " + paint(line, "dim", color) for line in textwrap.wrap("Fix: " + fix, width - 8)]
+        info = [r for r in self.rows if r["tag"] == "INFO" and (self.verbose or r["detail"])]
+        if info and self.verbose:
+            out.append("")
+            for r in info:
+                text = f"  {r['check']}, {r['node']}: {r['detail']}"
+                out.append(paint(text if len(text) <= width else text[:width - 3] + "...", "dim", color))
+        c = self.counts()
+        total = c["PASS"] + c["WARN"] + c["FAIL"]
+        out.append("")
+        if c["FAIL"]:
+            n_person = sum(1 for r in self.rows if r["person"] and r["tag"] == "FAIL")
+            extra = f", {n_person} of them need{'s' if n_person == 1 else ''} a person" if n_person else ""
+            verdict = paint(f"{c['FAIL']} of {total} checks failed{extra}", "FAIL", color)
+        elif c["WARN"]:
+            verdict = paint(f"All {total} checks pass, {c['WARN']} with warnings", "WARN", color)
+        else:
+            verdict = paint(f"All {total} checks pass", "PASS", color)
+        out.append("  " + verdict + (" (details with --verbose)" if info and not self.verbose else ""))
+        return [line.rstrip() for line in out]
+
+    def summary(self):
+        if DRY_RUN:
+            if JSON_MODE:
+                print(json.dumps(dict(title=self.title, dry_run=True, ok=True, needs_person=False,
+                                      counts={}, results=[])), flush=True)
+            else:
+                say(f"\n{self.title}: dry run, nothing was changed or checked")
+            return True
+        if JSON_MODE:
+            print(json.dumps(dict(title=self.title, ok=self.ok(), needs_person=self.needs_person(),
+                                  counts=self.counts(), results=self.rows)), flush=True)
+        else:
+            say("")
+            for line in self.render(use_color()):
+                say(line)
+        return self.ok()
+
+    def text(self):
+        return "\n".join(self.render(color=False))
+
+
+def kv(text):
+    """Parse key=value lines printed by a remote script."""
+    out = {}
+    for line in text.splitlines():
+        if "=" in line and re.match(r"^[A-Za-z0-9_.:-]+=", line):
+            k, v = line.split("=", 1)
+            out[k] = v.strip()
+    return out
+
+
+def b64(text):
+    return base64.b64encode(text.encode()).decode()
+
+
+def q(s):
+    return shlex.quote(str(s))
+
+
+# ----------------------------------------------------------------------------------------------
+# Configuration
+
+
+class Cluster:
+    def __init__(self, path):
+        cp = configparser.ConfigParser(inline_comment_prefixes=("#",))
+        if not cp.read(path):
+            die(f"cannot read {path}. Copy cluster.conf.example to cluster.conf and edit it.")
+        if not cp.has_section("cluster"):
+            die(f"{path} has no [cluster] section. Start from cluster.conf.example.")
+        c = cp["cluster"]
+        split = lambda s: [x.strip() for x in s.split(",") if x.strip()]
+        self.path = path
+        self.mgmt = split(c.get("mgmt", ""))
+        self.names = split(c.get("names", "node1, node2, node3, node4"))
+        self.user = c.get("user", getpass.getuser()).strip()
+        self.prefix = c.get("ring_prefix", "10.20").strip()
+        self.shared = c.get("shared", "/srv/hpc-shared").strip().rstrip("/")
+        self.storage = c.get("storage", "nfs").strip()
+        self.mgmt_if = c.get("mgmt_if", "enP7s7").strip()
+        self.ssh_key = c.get("ssh_key", "~/.ssh/id_ed25519").strip()
+        self.ssh_opts = shlex.split(c.get("ssh_options", ""))
+        s = cp["sdk"] if cp.has_section("sdk") else {}
+        self.sdk_version = s.get("version", "26.9").strip()
+        self.sdk_cuda = s.get("cuda", "13.3").strip()
+        self.hpcx_version = s.get("hpcx", "2.50").strip()
+        if not re.fullmatch(r"\d+\.\d+", self.sdk_version):
+            die(f"invalid sdk version in {path}: {self.sdk_version!r}, expected for example 26.9")
+        major, minor = self.sdk_version.split(".")
+        default_url = (f"https://developer.download.nvidia.com/hpc-sdk/{self.sdk_version}/"
+                       f"nvhpc_20{major}_{major}{minor}_Linux_aarch64_cuda_{self.sdk_cuda}.tar.gz")
+        self.sdk_url = s.get("url", default_url).strip()
+        v = cp["validate"] if cp.has_section("validate") else {}
+        self.osu_version = v.get("osu_version", "7.5").strip()
+        self.osu_url = v.get("osu_url", "https://mvapich.cse.ohio-state.edu/download/mvapich/"
+                                        f"osu-micro-benchmarks-{self.osu_version}.tar.gz").strip()
+        self._validate()
+
+    def _validate(self):
+        if len(self.mgmt) != 4 or len(self.names) != 4:
+            die("mgmt and names must each list exactly four entries, in ring order")
+        if len(set(self.names)) != 4:
+            die("names must be unique")
+        checks = [
+            (self.user, r"[a-z_][a-z0-9_.-]*", "user"),
+            (self.prefix, r"\d{1,3}\.\d{1,3}", "ring_prefix"),
+            (self.shared, r"/[A-Za-z0-9._/-]+", "shared"),
+            (self.storage, r"nfs|existing", "storage"),
+            (self.mgmt_if, r"[A-Za-z0-9_.-]+", "mgmt_if"),
+            (self.ssh_key, r"[~A-Za-z0-9._/-]+", "ssh_key"),
+            (self.sdk_version, r"\d+\.\d+", "sdk version"),
+            (self.sdk_cuda, r"\d+\.\d+", "sdk CUDA version"),
+            (self.hpcx_version, r"\d+\.\d+(\.\d+)?", "hpcx"),
+            (self.sdk_url, r"https://[A-Za-z0-9._/~-]+", "sdk url"),
+            (self.osu_url, r"https?://[A-Za-z0-9._/~-]+", "osu_url"),
+        ]
+        checks += [(n, r"[A-Za-z][A-Za-z0-9-]*", "names") for n in self.names]
+        checks += [(m, r"[A-Za-z0-9.:-]+", "mgmt") for m in self.mgmt]
+        for value, pattern, field in checks:
+            if not re.fullmatch(pattern, value):
+                die(f"invalid {field} in {self.path}: {value!r}")
+        if any(int(o) > 255 for o in self.prefix.split(".")):
+            die(f"invalid ring_prefix {self.prefix}")
+        if self.shared in ("/", "/srv", "/home", "/usr", "/etc", "/var", "/opt"):
+            die(f"shared must be a dedicated directory, not {self.shared}")
+
+    # ---- ring plan --------------------------------------------------------------------------
+    # Cable k joins node k port 0 to node k+1 port 1 and carries subnets prefix.2k and
+    # prefix.2k+1, one per PCIe function. Node p uses host address 11+p on every subnet.
+
+    def addrs(self, p):
+        prv = (p + 3) % 4
+        h = 11 + p
+        return {
+            "enp1s0f0np0": f"{self.prefix}.{2 * p}.{h}",
+            "enP2p1s0f0np0": f"{self.prefix}.{2 * p + 1}.{h}",
+            "enp1s0f1np1": f"{self.prefix}.{2 * prv}.{h}",
+            "enP2p1s0f1np1": f"{self.prefix}.{2 * prv + 1}.{h}",
+        }
+
+    def routes(self, p):
+        """Routes to the two cables that node p is not attached to, per interface."""
+        nxt, prv, opp = (p + 1) % 4, (p + 3) % 4, (p + 2) % 4
+        r = {i: [] for i in NETDEVS}
+        for f, (i0, i1) in enumerate(zip(PORT0, PORT1)):
+            r[i0].append((f"{self.prefix}.{2 * nxt + f}.0/24", f"{self.prefix}.{2 * p + f}.{11 + nxt}"))
+            r[i1].append((f"{self.prefix}.{2 * opp + f}.0/24", f"{self.prefix}.{2 * prv + f}.{11 + prv}"))
+        return r
+
+    def ring_ip(self, p):
+        return self.addrs(p)["enp1s0f0np0"]
+
+    def ring_net(self):
+        return f"{self.prefix}.0.0/16"
+
+    def expected_peer(self, p, iface):
+        q_ = (p + 1) % 4 if iface in PORT0 else (p + 3) % 4
+        return q_, PEER_IF[iface]
+
+    def netplan(self, p):
+        a, r = self.addrs(p), self.routes(p)
+        out = ["# Generated by spark-hpc: DGX Spark ring addresses, MTU 9000 and diagonal routes.",
+               "network:", "  version: 2", "  ethernets:"]
+        for i in ("enp1s0f0np0", "enP2p1s0f0np0", "enp1s0f1np1", "enP2p1s0f1np1"):
+            out += [f"    {i}:", "      mtu: 9000", f"      addresses: [{a[i]}/24]", "      routes:"]
+            for dest, via in r[i]:
+                out += [f"        - to: {dest}", f"          via: {via}"]
+        return "\n".join(out) + "\n"
+
+    def hosts_block(self):
+        lines = [MARK_BEGIN, "# DGX Spark ring names"]
+        lines += [f"{self.ring_ip(p)} {self.names[p]}" for p in range(4)]
+        return "\n".join(lines + [MARK_END]) + "\n"
+
+    def fstab_block(self):
+        line = (f"{self.names[0]}:{self.shared} {self.shared} nfs4 vers=4.2,proto=tcp,hard,_netdev,"
+                "nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0")
+        return f"{MARK_BEGIN}\n{line}\n{MARK_END}\n"
+
+    def hostfile(self):
+        """Launch order node1, node2, node4, node3, repeated 20 times.
+
+        In this order the partners of recursive-doubling collectives and the face neighbors of a
+        2 x 2 grid are cabled pairs. The prte configuration maps ranks line by line (seq), so the
+        order holds from any launching node and up to 80 ranks are placed round-robin."""
+        order = (0, 1, 3, 2)
+        return "".join(f"{self.names[p]}\n" for _ in range(20) for p in order)
+
+    def render(self, name):
+        text = (TEMPLATES / name).read_text()
+        for k, v in {"SHARED": self.shared, "SDK_VERSION": self.sdk_version,
+                     "HPCX_VERSION": self.hpcx_version, "RING_NET": self.ring_net(),
+                     "HOSTFILE": f"{self.shared}/ring/hostfile"}.items():
+            text = text.replace(f"@{k}@", v)
+        return text
+
+    def bashrc_line(self):
+        env = f"{self.shared}/ring/ring-env.sh"
+        return f"[ -f {env} ] && . {env}  {BASHRC_TAG}"
+
+    def nvhpc_root(self):
+        return f"{self.shared}/nvidia/hpc_sdk/Linux_aarch64/{self.sdk_version}"
+
+    def remote_key(self):
+        k = self.ssh_key
+        return "$HOME/" + k[2:] if k.startswith("~/") else k
+
+
+# ----------------------------------------------------------------------------------------------
+# Remote execution
+
+
+class Remote:
+    def __init__(self, cl, args, command):
+        self.cl = cl
+        self.dry = args.dry_run
+        self.verbose = args.verbose
+        self.yes = args.yes
+        self.pw = None
+        self.nopass = False
+        logdir = Path.home() / ".spark-hpc" / "logs"
+        logdir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        self.logpath = logdir / f"{stamp}-{command}.log"
+        self.log = open(self.logpath, "a")
+
+    def name(self, p):
+        return self.cl.names[p]
+
+    def _ssh(self, p):
+        base = shlex.split(os.environ.get("SPARK_HPC_SSH", "ssh"))
+        return base + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
+                       *self.cl.ssh_opts, f"{self.cl.user}@{self.cl.mgmt[p]}"]
+
+    def run(self, p, script, sudo=False, timeout=600, stream=False):
+        """Run a bash script on node p. Returns (returncode, combined output)."""
+        if sudo:
+            remote = "sudo -S -p '' bash -c " + q("exec </dev/null\n" + script)
+        else:
+            remote = "bash -c " + q(script)
+        if self.dry:
+            say(f"--- {'sudo ' if sudo else ''}script on {self.name(p)} ({self.cl.mgmt[p]}):")
+            say("\n".join("    " + line for line in script.strip().splitlines()))
+            return 0, ""
+        stdin_data = (self.password() + "\n") if sudo else None
+        cmd = self._ssh(p) + [remote]
+        self.log.write(f"\n=== {datetime.datetime.now().isoformat()} {self.name(p)} sudo={sudo}\n{script}\n")
+        self.log.flush()
+        if self.verbose:
+            say(f"--- running on {self.name(p)}{' with sudo' if sudo else ''}")
+        if stream:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE if sudo else subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if sudo:
+                proc.stdin.write(stdin_data)
+                proc.stdin.close()
+            lines = []
+            for line in proc.stdout:
+                say(f"  {self.name(p)}| {line.rstrip()}")
+                lines.append(line)
+            rc = proc.wait()
+            out = "".join(lines)
+        else:
+            try:
+                if sudo:
+                    r = subprocess.run(cmd, input=stdin_data, capture_output=True, text=True, timeout=timeout)
+                else:
+                    r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                       timeout=timeout)
+                rc, out = r.returncode, r.stdout + r.stderr
+            except subprocess.TimeoutExpired:
+                rc, out = 124, f"timed out after {timeout} s"
+        self.log.write(f"--- rc={rc}\n{out}\n")
+        self.log.flush()
+        if self.verbose and not stream:
+            say(out.rstrip())
+        return rc, out
+
+    def password(self):
+        if self.nopass or self.dry:
+            return ""
+        if self.pw is None:
+            rcs = {p: self.run(p, "sudo -n true")[0] for p in range(4)}
+            down = [self.name(p) for p, rc in rcs.items() if rc == 255]
+            if down:
+                die(f"cannot reach {', '.join(down)} over SSH. {FIX['ssh']}", EXIT_PERSON)
+            need = [self.name(p) for p, rc in rcs.items() if rc != 0]
+            if not need:
+                self.nopass = True
+                return ""
+            if NON_INTERACTIVE or not can_prompt():
+                die(f"sudo needs a password on {', '.join(need)} and spark-hpc will not prompt for it here. "
+                    f"{FIX['sudo']}", EXIT_PERSON)
+            self.pw = getpass.getpass(f"sudo password for {self.cl.user} on the four nodes: ")
+            for p in range(4):
+                rc, out = self.run(p, "true", sudo=True)
+                if rc != 0:
+                    self.pw = None
+                    die(f"sudo failed on {self.name(p)}. The same sudo password must work on all "
+                        f"four nodes. {out.strip()}")
+        return self.pw
+
+    def confirm(self, question):
+        if self.yes or self.dry:
+            return True
+        if NON_INTERACTIVE or not sys.stdin.isatty():
+            die(f"confirmation needed: {question} Review the plan above, or the scripts from --dry-run, "
+                "then rerun with --yes.", EXIT_PERSON)
+        sys.stderr.write(f"{question} [y/N] ") if JSON_MODE else None
+        prompt = "" if JSON_MODE else f"{question} [y/N] "
+        return input(prompt).strip().lower() in ("y", "yes")
+
+    def all_nodes(self, script, sudo=False, timeout=600):
+        return [self.run(p, script, sudo=sudo, timeout=timeout) for p in range(4)]
+
+
+def put_file(path, content, mode="644", backup=True):
+    """Shell lines that write content to path atomically, keeping a backup of a changed file."""
+    lines = [f"mkdir -p {q(os.path.dirname(path))}"]
+    if backup and path.startswith("/etc/"):
+        state = f"{BACKUP_ROOT}/originals{path}"
+        lines.extend([
+            f"install -d -m 700 {q(os.path.dirname(state))}",
+            f"if [ ! -e {q(state + '.saved')} ] && [ ! -e {q(state + '.created')} ]; then",
+            f"  if [ -e {q(path)} ] || [ -L {q(path)} ]; then cp -a {q(path)} {q(state)} && touch {q(state + '.saved')}; "
+            f"else touch {q(state + '.created')}; fi",
+            "fi"])
+    if backup:
+        lines.append(f"if [ -f {q(path)} ] && ! printf %s {b64(content)} | base64 -d | cmp -s - {q(path)}; "
+                     f"then install -d -m 700 \"$BK\" && cp -a {q(path)} \"$BK\"/; fi")
+    lines.append(f"printf %s {b64(content)} | base64 -d > {q(path)}.tmp.$$ && chmod {mode} {q(path)}.tmp.$$ "
+                 f"&& mv -f {q(path)}.tmp.$$ {q(path)}")
+    return "\n".join(lines)
+
+
+def restore_file(path):
+    state = f"{BACKUP_ROOT}/originals{path}"
+    return "\n".join([
+        f"if [ -f {q(state + '.saved')} ]; then",
+        f"  cp -a --remove-destination {q(state)} {q(path)} && rm -f {q(state)} {q(state + '.saved')}",
+        f"elif [ -f {q(state + '.created')} ]; then",
+        f"  rm -f {q(path)} && rm -f {q(state + '.created')}",
+        f"elif [ -e {q(path)} ] || [ -L {q(path)} ]; then",
+        f"  echo {q('No ownership record for ' + path + '; restore manually from backups')} >&2; exit 1",
+        "fi"])
+
+
+def _p(path):
+    """Quote a literal path. A path that starts with $ is a shell expression and is double-quoted."""
+    return f'"{path}"' if path.startswith("$") else q(path)
+
+
+def put_block(path, block, backup=True):
+    """Shell lines that replace the spark-hpc marker block at the end of path."""
+    f = _p(path)
+    lines = [f"touch {f}"]
+    if backup:
+        lines.append(f"install -d -m 700 \"$BK\" && cp -a {f} \"$BK\"/")
+    lines += [remove_block(path),
+              f"[ -z \"$(tail -c1 {f})\" ] || echo >> {f}",
+              f"printf %s {b64(block)} | base64 -d >> {f}"]
+    return "\n".join(lines)
+
+
+def put_block_first(path, block):
+    """Shell lines that put the spark-hpc marker block at the top of path, keeping its permissions."""
+    f = _p(path)
+    return "\n".join([
+        f"mkdir -p \"$(dirname {f})\"", f"touch {f}",
+        f"[ -f {f}.before-spark-hpc ] || cp -p {f} {f}.before-spark-hpc",
+        remove_block(path),
+        f"t=$(mktemp) && printf %s {b64(block)} | base64 -d > \"$t\" && cat {f} >> \"$t\" "
+        f"&& cat \"$t\" > {f} && rm -f \"$t\""])
+
+
+def remove_block(path):
+    f = _p(path)
+    return f"[ -f {f} ] && sed -i '/^{MARK_BEGIN}$/,/^{MARK_END}$/d' {f} || true"
+
+
+def mpi_conf_blocks(cl):
+    """(shell path, block, position) for the ring settings in the shared HPC-X installation."""
+    wrap = lambda name: f"{MARK_BEGIN}\n{cl.render(name).rstrip()}\n{MARK_END}\n"
+    return [
+        ('$OMPI/etc/openmpi-mca-params.conf', wrap("openmpi-mca-params.conf"), "last"),
+        ('$OMPI/etc/prte-mca-params.conf', wrap("prte-mca-params.conf"), "last"),
+        ('$UCX/etc/ucx/ucx.conf', wrap("ucx.conf"), "first"),
+        ('$UCX/mt/etc/ucx/ucx.conf', wrap("ucx.conf"), "first"),
+        ('$UCC/share/ucc.conf', wrap("ucc.conf"), "first"),
+    ]
+
+
+def locate_hpcx(cl):
+    """Shell lines that load the environment and set OMPI, UCX and UCC to the HPC-X install prefixes."""
+    return "\n".join([
+        f". {q(cl.shared)}/ring/ring-env.sh",
+        'OMPI=$(dirname "$(dirname "$(command -v mpirun)")")',
+        'UCX=$(dirname "$(dirname "$(command -v ucx_info)")")',
+        'UCC=$(dirname "$(dirname "$(command -v ucc_info)")")',
+        'case "$OMPI" in */hpcx-*) ;; *) echo "HPC-X not found. Run spark-hpc sdk install first." >&2; exit 3;; esac'])
+
+
+BACKUP_LINE = f'BK={BACKUP_ROOT}/$(date +%Y%m%d-%H%M%S)'
+
+
+# ----------------------------------------------------------------------------------------------
+# check: read-only preflight
+
+
+def facts_script(cl):
+    parent = cl.shared if cl.shared.count("/") < 2 else os.path.dirname(cl.shared)
+    lines = [
+        'echo "host=$(hostname)"',
+        '( . /etc/dgx-release 2>/dev/null; echo "dgx=${DGX_SWBUILD_VERSION:-unknown}" )',
+        'echo "kernel=$(uname -r)"',
+        'echo "gpu=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -1)"',
+        "echo \"rdmacore=$(dpkg-query -W -f '${Version}' rdma-core 2>/dev/null)\"",
+        'echo "uid=$(id -u)"',
+        'echo "gid=$(id -g)"',
+        'echo "sudo_nopass=$(sudo -n true 2>/dev/null && echo yes || echo no)"',
+        f'[ -x {q(cl.nvhpc_root())}/compilers/bin/nvc ] && echo sdk_present=yes || echo sdk_present=no',
+        # Seconds after boot at which the first QSFP interface appeared. A NIC re-added by the hotplug
+        # driver after a cable change transmits at about 1/8 speed until the next restart.
+        'echo "nic_after_boot=$(( $(stat -c %Z /sys/class/net/enp1s0f0np0 2>/dev/null || date +%s) - $(date +%s) + $(cut -d. -f1 /proc/uptime) ))"',
+        f'echo "disk_free_gb=$(df -BG --output=avail {q(parent)} 2>/dev/null | tail -1 | tr -dc 0-9)"',
+        'echo "netplan_files=$(ls /etc/netplan 2>/dev/null | tr \'\\n\' \' \')"',
+        f'echo "ring_addrs=$(ip -br -4 addr 2>/dev/null | grep -E \'^en(p1s0f|P2p1s0f)\' | awk \'{{print $3}}\' | tr \'\\n\' \' \')"',
+    ]
+    for i in NETDEVS:
+        lines += [
+            f'echo "mac_{i}=$(cat /sys/class/net/{i}/address 2>/dev/null)"',
+            f'echo "state_{i}=$(cat /sys/class/net/{i}/operstate 2>/dev/null || echo missing)"',
+            f'echo "speed_{i}=$(cat /sys/class/net/{i}/speed 2>/dev/null)"',
+            # an ordinary user may not send multicast pings faster than one per second
+            f"ping -6 -c 2 -W 1 -I {i} ff02::1 >/dev/null 2>&1",
+            f"echo \"nbr_{i}=$(ip -6 neigh show dev {i} 2>/dev/null | awk '/lladdr/ {{print $3}}' | sort -u | tr '\\n' ' ')\"",
+        ]
+    return "\n".join(lines)
+
+
+def infer_cabling(cl, facts):
+    """Map each (node, interface) to the (node, interface) seen at the other end of its cable."""
+    owner = {}
+    for p, f in facts.items():
+        for i in NETDEVS:
+            mac = f.get(f"mac_{i}", "").lower()
+            if mac:
+                owner[mac] = (p, i)
+    seen = {}
+    for p, f in facts.items():
+        for i in NETDEVS:
+            peers = [owner[m] for m in f.get(f"nbr_{i}", "").lower().split() if m in owner and owner[m][0] != p]
+            # Both PCIe functions share one cable, so an interface can hear both interfaces of the far
+            # port. Prefer the one that pairs with this interface.
+            paired = [x for x in peers if x[1] == PEER_IF.get(i)]
+            seen[(p, i)] = (paired or peers)[0] if peers else None
+    return seen
+
+
+def suggest_order(cl, seen):
+    """Follow port 0 cables from node1 to find a ring order that matches the cabling."""
+    order, p = [0], 0
+    for _ in range(3):
+        peer = seen.get((p, "enp1s0f0np0"))
+        if not peer or peer[1] != "enp1s0f1np1" or peer[0] in order:
+            return None
+        p = peer[0]
+        order.append(p)
+    back = seen.get((p, "enp1s0f0np0"))
+    return order if back and back[0] == 0 and back[1] == "enp1s0f1np1" else None
+
+
+def port_label(iface):
+    return "port 0" if iface in PORT0 else "port 1"
+
+
+def cmd_check(cl, rm, args):
+    res = Results("check")
+    step("Checking the four nodes over their management addresses. Nothing is changed")
+    facts = {}
+    for p in range(4):
+        rc, out = rm.run(p, facts_script(cl), timeout=60)
+        if rm.dry:
+            continue
+        if rc == 255 or "host=" not in out:
+            res.add("FAIL", "ssh", rm.name(p), f"cannot reach {cl.user}@{cl.mgmt[p]} without a password: "
+                                                f"{out.strip().splitlines()[-1] if out.strip() else rc}")
+            continue
+        facts[p] = kv(out)
+        res.add("PASS", "ssh", rm.name(p), f"{facts[p]['host']} at {cl.mgmt[p]}")
+    if rm.dry:
+        return True
+    if len(facts) < 4:
+        say("\nFix SSH first: from node1 run ssh-copy-id for each management address.")
+        return res.summary()
+
+    for key, label in (("dgx", "DGX OS build"), ("kernel", "kernel"), ("gpu", "GPU and driver"),
+                       ("rdmacore", "rdma-core")):
+        values = {facts[p].get(key, "") for p in range(4)}
+        for p in range(4):
+            v = facts[p].get(key, "") or "unknown"
+            tag = "PASS" if len(values) == 1 else "WARN"
+            if key == "rdmacore" and not v.startswith("50."):
+                tag = "WARN"
+            if key == "gpu" and "GB10" not in v:
+                tag = "FAIL"
+            res.add(tag, label, rm.name(p), v)
+
+    ids = {(facts[p].get("uid", "?"), facts[p].get("gid", "?")) for p in range(4)}
+    for p in range(4):
+        res.add("PASS" if len(ids) == 1 else "FAIL", "uid and gid", rm.name(p),
+                f"{facts[p].get('uid', '?')}:{facts[p].get('gid', '?')}" + ("" if len(ids) == 1 else ", must match on all nodes"))
+
+    for p in range(4):
+        bad = [i for i in NETDEVS if facts[p].get(f"state_{i}") != "up"]
+        slow = [i for i in NETDEVS if facts[p].get(f"speed_{i}") not in ("200000", "")]
+        if bad:
+            res.add("FAIL", "QSFP links", rm.name(p), "not up: " + ", ".join(bad))
+        elif slow:
+            res.add("WARN", "QSFP links", rm.name(p), "not 200 Gb/s: " + ", ".join(slow))
+        else:
+            res.add("PASS", "QSFP links", rm.name(p), "4 interfaces up at 200 Gb/s")
+
+    for p in range(4):
+        late = int(facts[p].get("nic_after_boot") or 0)
+        if late > 300:
+            res.add("WARN", "NIC hotplug", rm.name(p), f"QSFP interfaces appeared {late // 60} min after boot. If a cable "
+                    "was plugged in while the node ran, restart it with all cables attached: such a NIC "
+                    "transmits at about 1/8 speed")
+        else:
+            res.add("PASS", "NIC hotplug", rm.name(p), "QSFP interfaces present since boot")
+
+    seen = infer_cabling(cl, facts)
+    unknown = [k for k, v in seen.items() if v is None]
+    wrong = [(k, v) for k, v in seen.items() if v is not None and v != cl.expected_peer(*k)]
+    if unknown and len(unknown) == len(seen):
+        res.add("WARN", "cabling", "all", "could not detect neighbors over IPv6 link-local. "
+                "Check the cabling by hand against the table in the playbook.")
+    elif wrong:
+        for (p, i), (q_, j) in wrong:
+            ep, ej = cl.expected_peer(p, i)
+            res.add("FAIL", "cabling", rm.name(p), f"{port_label(i)} ({i}) reaches {cl.names[q_]} "
+                    f"{port_label(j)}, expected {cl.names[ep]} {port_label(ej)}")
+        order = suggest_order(cl, seen)
+        if order:
+            say("\nThe cabling forms a valid ring in a different order. Set this in cluster.conf:")
+            say("  mgmt = " + ", ".join(cl.mgmt[p] for p in order))
+        else:
+            say("\nCable each node's port 0 to the next node's port 1, as in the playbook table.")
+        say("After moving any cable, restart the nodes whose cables moved. A NIC that comes up when a cable is\n"
+            "plugged into a running Spark transmits at about one eighth of its normal rate until a restart.")
+    else:
+        for p in range(4):
+            res.add("PASS" if not any(k[0] == p for k in unknown) else "WARN", "cabling", rm.name(p),
+                    f"port 0 to {cl.names[(p + 1) % 4]}, port 1 to {cl.names[(p + 3) % 4]}")
+
+    for p in range(4):
+        if facts[p].get("sudo_nopass") == "yes":
+            res.add("INFO", "sudo", rm.name(p), "passwordless")
+        elif NON_INTERACTIVE:
+            res.add("WARN", "sudo", rm.name(p), "a password is needed, and --non-interactive will not ask for it")
+        else:
+            res.add("INFO", "sudo", rm.name(p), "password needed, spark-hpc will ask once")
+        if facts[p].get("ring_addrs"):
+            res.add("INFO", "existing ring addresses", rm.name(p), facts[p]["ring_addrs"])
+        res.add("INFO", "netplan files", rm.name(p), facts[p].get("netplan_files", ""))
+
+    free = int(facts[0].get("disk_free_gb") or 0)
+    if facts[0].get("sdk_present") == "yes":
+        # The space and the download are needed only to install the SDK.
+        res.add("INFO", "disk space", rm.name(0), f"{free} GB free. HPC SDK {cl.sdk_version} is already installed")
+        return res.summary()
+    res.add("PASS" if free >= SDK_FREE_GB else "FAIL", "disk space", rm.name(0),
+            f"{free} GB free for {cl.shared}, need {SDK_FREE_GB} GB")
+    rc, out = rm.run(0, f"curl -sSIL -m 15 -o /dev/null -w '%{{http_code}}' {q(cl.sdk_url)}", timeout=60)
+    res.add("PASS" if out.strip().endswith("200") else "FAIL", "HPC SDK download", rm.name(0),
+            f"HTTP {out.strip()[-3:]} for {cl.sdk_url.rsplit('/', 1)[-1]}")
+    return res.summary()
+
+
+# ----------------------------------------------------------------------------------------------
+# plan and network
+
+
+def cmd_plan(cl, args):
+    say("Ring addressing plan. Cable k joins node k port 0 to node k+1 port 1.\n")
+    say(f"{'node':<8} {'enp1s0f0np0':<16} {'enP2p1s0f0np0':<16} {'enp1s0f1np1':<16} {'enP2p1s0f1np1':<16}")
+    for p in range(4):
+        a = cl.addrs(p)
+        say(f"{cl.names[p]:<8} " + " ".join(f"{a[i] + '/24':<16}" for i in
+                                          ("enp1s0f0np0", "enP2p1s0f0np0", "enp1s0f1np1", "enP2p1s0f1np1")))
+    say(f"\nFiles written on each node: {NETPLAN_FILE}, {SYSCTL_FILE}, /etc/systemd/system/{FORWARD_UNIT}, "
+        f"{LIMITS_FILE}, a block in /etc/hosts, and on node2 to node4 a block in /etc/fstab.\n")
+    say(cl.hosts_block())
+    if args.out:
+        write_bundle(cl, Path(args.out))
+    else:
+        for p in range(4):
+            say(f"--- {cl.names[p]}: {NETPLAN_FILE}")
+            say(cl.netplan(p))
+        say("Add --out DIR to write every persistent file, per node and shared, with install notes.")
+    return True
+
+
+def write_bundle(cl, out):
+    """Every persistent file spark-hpc installs, laid out by target path, for manual installation."""
+    files = []
+
+    def put(rel, text, mode=0o644, note=""):
+        f = out / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        f.chmod(mode)
+        files.append((rel, note))
+
+    for p in range(4):
+        n = cl.names[p]
+        put(f"{n}{NETPLAN_FILE}", cl.netplan(p), 0o600, "sudo netplan apply")
+        put(f"{n}{SYSCTL_FILE}", cl.render("90-spark-ring.conf"), note="sudo sysctl --system")
+        put(f"{n}/etc/systemd/system/{FORWARD_UNIT}", cl.render(FORWARD_UNIT),
+            note=f"sudo systemctl daemon-reload && sudo systemctl enable --now {FORWARD_UNIT}")
+        put(f"{n}{LIMITS_FILE}", cl.render("90-spark-hpc-limits.conf"), note="takes effect at the next login")
+        put(f"{n}/etc/hosts.append", cl.hosts_block(), note="append to /etc/hosts")
+        if p == 0 and cl.storage == "nfs":
+            put(f"{n}{EXPORTS_FILE}", f"{cl.shared} {cl.ring_net()}(rw,sync,no_subtree_check,root_squash)\n",
+                note="sudo exportfs -ra")
+        elif cl.storage == "nfs":
+            put(f"{n}/etc/fstab.append", cl.fstab_block(), note="append to /etc/fstab, then sudo systemctl daemon-reload")
+    ring = cl.shared.lstrip("/") + "/ring"
+    put(f"shared/{ring}/ring-env.sh", cl.render("ring-env.sh"), note="loaded from ~/.bashrc on every node")
+    put(f"shared/{ring}/hostfile", cl.hostfile(), note="launch order node1, node2, node4, node3")
+    put(f"shared/{ring}/bin/unlim", cl.render("unlim"), 0o755)
+    put(f"shared/{ring}/bin/nsys-rank", cl.render("nsys-rank"), 0o755)
+    for path, block, pos in mpi_conf_blocks(cl):
+        name = path.replace("$OMPI", "hpcx/ompi").replace("$UCX", "hpcx/ucx").replace("$UCC", "hpcx/ucc")
+        put(f"shared/{name}.{'prepend' if pos == 'first' else 'append'}", block,
+            note="put before any [section] header" if pos == "first" else "append to the existing file")
+    put("shared/bashrc-line", cl.bashrc_line() + "\n", note="first line of ~/.bashrc, or of /etc/bash.bashrc for all users")
+    readme = ["# Persistent configuration for a four-node DGX Spark ring, generated by spark-hpc plan --out", "",
+              "Each node directory mirrors the root of that node's file system. The shared directory holds files",
+              f"for {cl.shared} and for the HPC-X installation of HPC SDK {cl.sdk_version}. spark-hpc network apply,",
+              "limits apply, storage apply and env apply install the same files and keep backups.", ""]
+    readme += [f"{rel}" + (f"    {note}" if note else "") for rel, note in files]
+    put("README.txt", "\n".join(readme) + "\n")
+    say(f"Wrote {len(files)} files to {out}/. See {out}/README.txt for where each one goes.")
+
+
+# A file that configures the QSFP ports conflicts with the ring file and is disabled. A file that also
+# names any other interface, such as the management port, is reported as mixed and never disabled,
+# because disabling it would drop that interface's configuration.
+CONFLICT_SCAN = (f"for f in /etc/netplan/*.yaml; do [ \"$f\" = {NETPLAN_FILE} ] && continue; "
+                 "grep -qE 'enp1s0f|enP2p1s0f' \"$f\" 2>/dev/null || continue; o=; "
+                 "for i in $(ls /sys/class/net); do case $i in lo|enp1s0f0np0|enp1s0f1np1|enP2p1s0f0np0|enP2p1s0f1np1) "
+                 "continue;; esac; grep -qwF \"$i\" \"$f\" && o=\"$o $i\"; done; "
+                 "if [ -n \"$o\" ]; then echo \"mixed=$f:$o\"; else echo \"conflict=$f\"; fi; done; true")
+
+
+def cmd_network_apply(cl, rm, args):
+    if not args.skip_cabling_check and not rm.dry:
+        say("Checking the cabling first.")
+        facts = {}
+        for p in range(4):
+            rc, out = rm.run(p, facts_script(cl), timeout=60)
+            facts[p] = kv(out)
+        seen = infer_cabling(cl, facts)
+        wrong = [k for k, v in seen.items() if v is not None and v != cl.expected_peer(*k)]
+        if wrong:
+            die("the cabling does not match the configured ring order. Run 'spark-hpc check' for details, "
+                "or add --skip-cabling-check to continue anyway.", EXIT_PERSON)
+    conflicts, mixed = {}, []
+    for p in range(4):
+        rc, out = rm.run(p, CONFLICT_SCAN, sudo=True, timeout=60)
+        conflicts[p] = [line.split("=", 1)[1] for line in out.splitlines() if line.startswith("conflict=")]
+        mixed += [f"{cl.names[p]}: {line.split('=', 1)[1]}" for line in out.splitlines() if line.startswith("mixed=")]
+    if mixed:
+        die("these Netplan files configure the QSFP ports together with other interfaces, so spark-hpc will "
+            "not disable them: " + "; ".join(mixed) + ". Move the QSFP port settings out of each file by hand, "
+            "keep the other interfaces, run 'sudo netplan apply', then run this command again.", EXIT_PERSON)
+    say("\nspark-hpc network apply will, on every node:")
+    say(f"  write {NETPLAN_FILE} with the ring addresses, MTU 9000 and diagonal routes")
+    say(f"  write {SYSCTL_FILE} to enable IP forwarding")
+    say(f"  install and start {FORWARD_UNIT} to accept forwarded ring traffic")
+    say(f"  add the ring names {', '.join(cl.names)} to /etc/hosts")
+    say("  run netplan apply. The management port is not touched.")
+    for p in range(4):
+        if conflicts[p]:
+            say(f"  on {cl.names[p]}, disable these files that also configure the QSFP ports: "
+                + ", ".join(conflicts[p]))
+    say(f"Changed files are backed up under {BACKUP_ROOT}/ on each node.")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("network apply")
+    for p in range(4):
+        disable = "\n".join(f"cp -a {q(f)} \"$BK\"/ && mv {q(f)} {q(f + DISABLED_SUFFIX)}" for f in conflicts[p])
+        script = "\n".join([
+            "set -e", BACKUP_LINE, "install -d -m 700 \"$BK\"", disable,
+            put_file(NETPLAN_FILE, cl.netplan(p), mode="600"),
+            put_file(SYSCTL_FILE, cl.render("90-spark-ring.conf")),
+            put_file(f"/etc/systemd/system/{FORWARD_UNIT}", cl.render(FORWARD_UNIT)),
+            put_block("/etc/hosts", cl.hosts_block()),
+            "systemctl daemon-reload",
+            "sysctl -q --system",
+            "netplan generate",
+            "netplan apply",
+            f"systemctl enable {FORWARD_UNIT} >/dev/null 2>&1",
+            f"systemctl restart {FORWARD_UNIT}",
+            "echo applied",
+        ])
+        rc, out = rm.run(p, script, sudo=True, timeout=180)
+        res.add("PASS" if rc == 0 else "FAIL", "network apply", rm.name(p),
+                "configured" if rc == 0 else out.strip()[-300:])
+        if rc != 0:
+            say(f"Stopped after {cl.names[p]}. The remaining nodes were not changed.")
+            break
+        if not rm.dry and rm.run(p, "true", timeout=30)[0] != 0:
+            res.add("FAIL", "management access", rm.name(p), "no SSH over the management address after netplan apply",
+                    person=True)
+            say(f"Stopped: {cl.names[p]} is not reachable after the change. Check its management port at the console.")
+            break
+    if not res.summary():
+        return False
+    if rm.dry:
+        return True
+    say("\nWaiting 10 seconds for the links to settle, then verifying.")
+    time.sleep(10)
+    return cmd_network_verify(cl, rm, args)
+
+
+def cmd_network_verify(cl, rm, args):
+    res = Results("network verify")
+    for p in range(4):
+        opp = (p + 2) % 4
+        diag = cl.ring_ip(opp)
+        subnet = ".".join(diag.split(".")[:3]) + ".0/24"
+        dest = next((d, v, i) for i, rs in cl.routes(p).items() for d, v in rs if d == subnet)
+        lines = []
+        for n in range(4):
+            lines.append(f"ping -c 2 -W 2 -M do -s 8972 {q(cl.names[n])} >/dev/null 2>&1 "
+                         f"&& echo ping_{n}=ok || echo ping_{n}=fail")
+        lines.append(f'echo "route=$(ip -4 route get {diag} 2>/dev/null | head -1)"')
+        lines.append('echo "fwd=$(sysctl -n net.ipv4.ip_forward)"')
+        for i in NETDEVS:
+            lines.append(f'echo "mtu_{i}=$(cat /sys/class/net/{i}/mtu 2>/dev/null)"')
+        for d in ROCE:
+            lines.append(f"echo \"rdma_{d}=$(ibv_devinfo -d {d} 2>/dev/null | awk '/state:/ {{s=$2}} "
+                         f"/active_mtu:/ {{m=$2}} END {{print s, m}}')\"")
+        rc, out = rm.run(p, "\n".join(lines), timeout=120)
+        if rm.dry:
+            continue
+        f = kv(out)
+        failed = [cl.names[n] for n in range(4) if f.get(f"ping_{n}") != "ok"]
+        res.add("FAIL" if failed else "PASS", "9000-byte ping", rm.name(p),
+                ("no reply from " + ", ".join(failed)) if failed else "all four nodes")
+        _, via, iface = dest
+        route = f.get("route", "")
+        good = f"via {via} dev {iface}" in route
+        res.add("PASS" if good else "FAIL", "diagonal route", rm.name(p),
+                route if good else f"{route or 'no route'}, expected via {via} dev {iface}")
+        mtus = {f.get(f"mtu_{i}") or "missing" for i in NETDEVS}
+        res.add("PASS" if mtus == {"9000"} else "FAIL", "MTU", rm.name(p), ", ".join(sorted(mtus)))
+        res.add("PASS" if f.get("fwd") == "1" else "FAIL", "IP forwarding", rm.name(p),
+                f"net.ipv4.ip_forward = {f.get('fwd', 'unknown')}")
+        rd = [f.get(f"rdma_{d}", "") for d in ROCE]
+        good_rd = all(x == "PORT_ACTIVE 4096" for x in rd)
+        res.add("PASS" if good_rd else "WARN", "RDMA ports", rm.name(p),
+                "4 active, MTU 4096" if good_rd else ", ".join(f"{d} {x or 'no data'}" for d, x in zip(ROCE, rd)))
+    return res.summary() if not rm.dry else True
+
+
+def cmd_network_remove(cl, rm, args):
+    say("spark-hpc network remove will, on every node, remove the ring Netplan file, the forwarding "
+        "settings, the firewall service and the /etc/hosts names, and restore any Netplan files it "
+        "disabled. Unmount the shared storage first with 'spark-hpc storage remove'.")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("network remove")
+    script = "\n".join([
+        "set -e", BACKUP_LINE, remove_block("/etc/hosts"),
+        f"systemctl disable --now {FORWARD_UNIT} >/dev/null 2>&1 || true",
+        restore_file(f"/etc/systemd/system/{FORWARD_UNIT}"),
+        restore_file(SYSCTL_FILE), restore_file(NETPLAN_FILE),
+        f"for f in /etc/netplan/*{DISABLED_SUFFIX}; do if [ -e \"$f\" ]; then mv \"$f\" \"${{f%{DISABLED_SUFFIX}}}\"; fi; done",
+        "systemctl daemon-reload", "netplan apply", "echo removed"])
+    for p in range(4):
+        rc, out = rm.run(p, script, sudo=True, timeout=180)
+        res.add("PASS" if rc == 0 else "FAIL", "network remove", rm.name(p), "" if rc == 0 else out.strip()[-300:])
+    say("Reboot every node to clear the ring addresses, routes and kernel settings.")
+    return res.summary()
+
+
+# ----------------------------------------------------------------------------------------------
+# ssh between the nodes over the ring
+
+
+def cmd_ssh_apply(cl, rm, args):
+    key = cl.remote_key()
+    say("spark-hpc ssh apply will, on every node: create an SSH key if there is none, add all four "
+        "public keys to ~/.ssh/authorized_keys, and record the ring host keys in ~/.ssh/known_hosts.")
+    if not rm.confirm("Proceed?"):
+        return False
+    pubs, host_keys = [], []
+    for p in range(4):
+        rc, out = rm.run(p, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh\n[ -f \"{key}\" ] || ssh-keygen -q -t ed25519 "
+                            f"-N '' -f \"{key}\"\ncat \"{key}.pub\"")
+        found = [line for line in out.splitlines() if line.startswith("ssh-")]
+        if not rm.dry and (rc != 0 or len(found) != 1):
+            say(f"Could not read the user public key on {rm.name(p)}; no authorization changes made.")
+            return False
+        pubs.extend(found)
+        rc, out = rm.run(p, "cat /etc/ssh/ssh_host_ed25519_key.pub", timeout=60)
+        fields = out.strip().split()
+        if not rm.dry and (rc != 0 or len(fields) < 2 or fields[0] != "ssh-ed25519"
+                           or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", fields[1])):
+            say(f"Could not read the host public key over management SSH on {rm.name(p)}; "
+                "no authorization changes made.")
+            return False
+        if not rm.dry:
+            host_keys.append(" ".join(fields[:2]))
+    if rm.dry:
+        say("Each ring host key would be compared with its key read over trusted management SSH "
+            "before known_hosts is changed.")
+        return True
+    names = " ".join(q(n) for n in cl.names)
+    add = "\n".join(f"grep -qxF {q(k)} ~/.ssh/authorized_keys 2>/dev/null || echo {q(k)} >> ~/.ssh/authorized_keys"
+                    for k in pubs)
+    checks = []
+    for name, expected in zip(cl.names, host_keys):
+        checks.extend([
+            f"scan=$(ssh-keyscan -T 5 -t ed25519 {q(name)} 2>/dev/null) || "
+            f"{{ echo {q('Host key scan failed for ' + name)} >&2; exit 1; }}",
+            "printf '%s\\n' \"$scan\" | awk '{print $2 \" \" $3}' | "
+            f"grep -qxF {q(expected)} || {{ echo {q('Host key mismatch for ' + name)} >&2; exit 1; }}",
+            f"printf '%s %s\\n' {q(name)} {q(expected)} >> \"$scanned\""])
+    script = "\n".join([
+        "set -e", "scanned=$(mktemp ~/.ssh/spark-hpc-scan.XXXXXX)",
+        "known=$(mktemp ~/.ssh/spark-hpc-known.XXXXXX)", "trap 'rm -f \"$scanned\" \"$known\"' EXIT",
+        *checks, "[ ! -f ~/.ssh/known_hosts ] || cp ~/.ssh/known_hosts \"$known\"",
+        f"for n in {names}; do ssh-keygen -f \"$known\" -R \"$n\" >/dev/null 2>&1; done",
+        "cat \"$scanned\" >> \"$known\"", "chmod 600 \"$known\"", "mv \"$known\" ~/.ssh/known_hosts",
+        "touch ~/.ssh/authorized_keys", "chmod 600 ~/.ssh/authorized_keys", add,
+        put_block_first("$HOME/.ssh/config", f"{MARK_BEGIN}\nHost {' '.join(cl.names)}\n"
+                        f"    IdentityFile {cl.ssh_key}\n    IdentitiesOnly yes\nHost *\n{MARK_END}\n"),
+        "chmod 600 ~/.ssh/config", "echo done"])
+    ok = True
+    for p in range(4):
+        rc, out = rm.run(p, script, timeout=120)
+        if rc != 0:
+            say(f"SSH setup failed on {rm.name(p)}: {out.strip()[-300:]}")
+            ok = False
+    return cmd_ssh_verify(cl, rm, args) if ok else False
+
+
+def cmd_ssh_verify(cl, rm, args):
+    res = Results("ssh verify")
+    lines = []
+    for a in cl.names:
+        for b in cl.names:
+            lines.append(f"r=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {q(a)} ssh -o BatchMode=yes "
+                         f"-o ConnectTimeout=5 {q(b)} hostname 2>&1) && echo \"pair_{a}_{b}=ok $r\" "
+                         f"|| echo \"pair_{a}_{b}=fail $r\"")
+    rc, out = rm.run(0, "\n".join(lines), timeout=300)
+    if rm.dry:
+        return True
+    f = kv(out)
+    for a in cl.names:
+        bad = [b for b in cl.names if not f.get(f"pair_{a}_{b}", "").startswith("ok")]
+        res.add("FAIL" if bad else "PASS", "ssh over the ring", a,
+                ("cannot reach " + ", ".join(bad)) if bad else "reaches all four nodes")
+    return res.summary()
+
+
+# ----------------------------------------------------------------------------------------------
+# storage
+
+
+def cmd_storage_apply(cl, rm, args):
+    if cl.storage == "existing":
+        say(f"storage = existing: leaving {cl.shared} as it is and checking it.")
+        return cmd_storage_verify(cl, rm, args)
+    say(f"spark-hpc storage apply will install the NFS server on {cl.names[0]}, export {cl.shared} to "
+        f"{cl.ring_net()}, and mount it at the same path on the other nodes through /etc/fstab.")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("storage apply")
+    rc, group = rm.run(0, "id -gn")
+    group = group.strip() or cl.user
+    export = f"{cl.shared} {cl.ring_net()}(rw,sync,no_subtree_check,root_squash)\n"
+    server = "\n".join([
+        "set -e", BACKUP_LINE, "export DEBIAN_FRONTEND=noninteractive",
+        "dpkg -s nfs-kernel-server >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y -qq nfs-kernel-server; }",
+        f"[ -d {q(cl.shared)} ] || install -d -m 0755 -o {q(cl.user)} -g {q(group)} {q(cl.shared)}",
+        f"owner=$(stat -c %U {q(cl.shared)}); [ \"$owner\" = {q(cl.user)} ] || "
+        f"echo \"warning: {cl.shared} is owned by $owner, not {cl.user}\"",
+        put_file(EXPORTS_FILE, export),
+        "systemctl enable --now nfs-kernel-server >/dev/null 2>&1", "exportfs -ra", f"exportfs -v | grep -F {q(cl.shared)}"])
+    rc, out = rm.run(0, server, sudo=True, timeout=600)
+    res.add("PASS" if rc == 0 else "FAIL", "NFS server", rm.name(0), out.strip().splitlines()[-1] if out.strip() else "")
+    if rc != 0:
+        return res.summary()
+    client = "\n".join([
+        "set -e", BACKUP_LINE, "export DEBIAN_FRONTEND=noninteractive",
+        "dpkg -s nfs-common >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y -qq nfs-common; }",
+        # Not "mountpoint -q": root is squashed on an NFS mount and cannot stat inside a directory
+        # that only the user and group may enter, so mountpoint reports a mounted share as not mounted.
+        f"if ! awk -v d={q(cl.shared)} '$2 == d {{found = 1}} END {{exit !found}}' /proc/mounts; "
+        f"then install -d -m 0755 {q(cl.shared)}; "
+        f"if [ -n \"$(ls -A {q(cl.shared)})\" ]; then echo \"{cl.shared} is not empty on $(hostname). "
+        "Move its contents away before mounting.\" >&2; exit 3; fi; fi",
+        put_block("/etc/fstab", cl.fstab_block()),
+        "systemctl daemon-reload", "systemctl restart remote-fs.target", "echo mounted"])
+    for p in (1, 2, 3):
+        rc, out = rm.run(p, client, sudo=True, timeout=600)
+        res.add("PASS" if rc == 0 else "FAIL", "NFS client", rm.name(p), "" if rc == 0 else out.strip()[-300:])
+    if not res.summary():
+        return False
+    return cmd_storage_verify(cl, rm, args)
+
+
+def cmd_storage_verify(cl, rm, args):
+    res = Results("storage verify")
+    token = secrets.token_hex(16)
+    paths = [f"{cl.shared}/.spark-hpc-check-{token}-{p}" for p in range(4)]
+    writes = []
+    for p in range(4):
+        rc, out = rm.run(p, f"printf %s {q(token + '-' + str(p))} > {q(paths[p])}", timeout=60)
+        writes.append(rc == 0)
+    for p in range(4):
+        checks = "\n".join(
+            f"[ \"$(cat {q(path)} 2>/dev/null)\" = {q(token + '-' + str(index))} ] "
+            f"&& echo check_{index}=ok || echo check_{index}=fail"
+            for index, path in enumerate(paths))
+        script = (checks + "\n"
+                  # An automounted share has two lines in /proc/mounts, autofs and then nfs4. Read the NFS one.
+                  f"m=$(awk -v d={q(cl.shared)} '$2 == d && $3 ~ /^nfs/' /proc/mounts | tail -1)\n"
+                  f"[ -n \"$m\" ] || m=$(awk -v d={q(cl.shared)} '$2 == d' /proc/mounts | tail -1)\n"
+                  "echo \"src=$(echo \"$m\" | awk '{print $1, $3}')\"\n"
+                  "echo \"addr=$(echo \"$m\" | grep -o '[,[:space:]]addr=[0-9.]*' | head -1 | cut -d= -f2)\"")
+        rc, out = rm.run(p, script, timeout=60)
+        if rm.dry:
+            continue
+        f = kv(out)
+        seen = sum(f.get(f"check_{index}") == "ok" for index in range(4))
+        good = rc == 0 and all(writes) and seen == 4
+        res.add("PASS" if good else "FAIL", "shared read and write", rm.name(p),
+                f"reads {seen} of 4 current tokens; {sum(writes)} of 4 writes succeeded")
+        if p > 0 and cl.storage == "nfs":
+            addr = f.get("addr", "")
+            res.add("PASS" if addr.startswith(cl.prefix + ".") else "WARN", "NFS over the ring", rm.name(p),
+                    f"{f.get('src', '')} via {addr or 'unknown address'}")
+        else:
+            res.add("INFO", "shared source", rm.name(p), f.get("src", ""))
+    for p in range(4):
+        rm.run(p, "rm -f " + " ".join(q(path) for path in paths), timeout=60)
+    return res.summary() if not rm.dry else True
+
+
+def cmd_storage_remove(cl, rm, args):
+    if cl.storage == "existing":
+        say("storage = existing: nothing to remove.")
+        return True
+    say(f"spark-hpc storage remove will unmount {cl.shared} on the clients, remove the /etc/fstab entry and "
+        f"the NFS export. The files stay on {cl.names[0]}.")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("storage remove")
+    client = "\n".join([
+        "set -e",
+        f"a=$(systemd-escape -p --suffix=automount {q(cl.shared)}); m=$(systemd-escape -p --suffix=mount {q(cl.shared)})",
+        "systemctl stop \"$a\" \"$m\" 2>/dev/null || true", f"umount {q(cl.shared)} 2>/dev/null || true",
+        f"if systemctl is-active --quiet \"$a\" || systemctl is-active --quiet \"$m\" || "
+        f"findmnt -rn -M {q(cl.shared)} >/dev/null; then "
+        "echo 'Mount or automount still active; leaving fstab and export intact' >&2; exit 1; fi",
+        remove_block("/etc/fstab"), "systemctl daemon-reload", "echo removed"])
+    clients_ok = True
+    for p in (1, 2, 3):
+        rc, out = rm.run(p, client, sudo=True, timeout=120)
+        clients_ok = clients_ok and rc == 0
+        res.add("PASS" if rc == 0 else "FAIL", "NFS client", rm.name(p), "" if rc == 0 else out.strip()[-200:])
+    if clients_ok:
+        rc, out = rm.run(0, "set -e\n" + restore_file(EXPORTS_FILE) + "\nexportfs -ra\necho removed", sudo=True, timeout=120)
+        res.add("PASS" if rc == 0 else "FAIL", "NFS export", rm.name(0), "" if rc == 0 else out.strip()[-200:])
+    else:
+        say("A client cleanup failed; leaving the NFS export intact.")
+    return res.summary()
+
+
+# ----------------------------------------------------------------------------------------------
+# sdk
+
+
+def cmd_sdk_install(cl, rm, args):
+    tarball = cl.sdk_url.rsplit("/", 1)[-1]
+    unpacked = tarball.replace(".tar.gz", "")
+    root = f"{cl.shared}/nvidia/hpc_sdk"
+    rc, out = rm.run(0, f"[ -x {q(cl.nvhpc_root())}/compilers/bin/nvc ] && echo present=yes || echo present=no", timeout=60)
+    if not rm.dry and kv(out).get("present") == "yes":
+        say(f"HPC SDK {cl.sdk_version} is already installed in {root}. Nothing to download.")
+        return cmd_sdk_verify(cl, rm, args)
+    say(f"spark-hpc sdk install will download {tarball} to {cl.shared}/downloads on "
+        f"{cl.names[0]} and install it to {root} as {cl.user}. Download time depends on network speed.")
+    if not rm.confirm("Proceed?"):
+        return False
+    script = "\n".join([
+        "set -e",
+        f"if [ -x {q(cl.nvhpc_root())}/compilers/bin/nvc ]; then echo 'HPC SDK {cl.sdk_version} is already installed'; exit 0; fi",
+        f"mkdir -p {q(cl.shared)}/downloads && cd {q(cl.shared)}/downloads",
+        "free=$(df -BG --output=avail . | tail -1 | tr -dc 0-9)",
+        f"[ \"$free\" -ge {SDK_FREE_GB} ] || {{ echo \"need {SDK_FREE_GB} GB free, have $free GB\"; exit 1; }}",
+        f"echo 'downloading {tarball}'",
+        f"wget -c -nv --progress=dot:giga {q(cl.sdk_url)}",
+        f"echo 'unpacking'; tar xpzf {q(tarball)}",
+        f"echo 'installing to {root}'",
+        f"NVHPC_SILENT=true NVHPC_INSTALL_DIR={q(root)} NVHPC_INSTALL_TYPE=single ./{q(unpacked)}/install",
+        f"rm -rf ./{q(unpacked)}",
+        "" if args.keep_download else f"rm -f ./{q(tarball)}",
+        "echo installed"])
+    rc, out = rm.run(0, script, stream=True)
+    if rc != 0:
+        say(f"\nThe installation failed. Details: {rm.logpath}")
+        return False
+    return cmd_sdk_verify(cl, rm, args)
+
+
+def cmd_sdk_verify(cl, rm, args):
+    res = Results("sdk verify")
+    script = "\n".join([
+        f"echo \"nvc=$({q(cl.nvhpc_root())}/compilers/bin/nvc --version 2>/dev/null | grep -m1 nvc)\"",
+        f"echo \"hpcx=$(ls -d {q(cl.nvhpc_root())}/comm_libs/*/hpcx/hpcx-{cl.hpcx_version} 2>/dev/null | sort -V | tail -1)\""])
+    rc, out = rm.run(0, script, timeout=60)
+    if rm.dry:
+        return True
+    f = kv(out)
+    res.add("PASS" if f.get("nvc") else "FAIL", "HPC SDK compilers", rm.name(0), f.get("nvc") or "nvc not found")
+    res.add("PASS" if f.get("hpcx") else "FAIL", f"HPC-X {cl.hpcx_version}", rm.name(0), f.get("hpcx") or "not found")
+    return res.summary()
+
+
+# ----------------------------------------------------------------------------------------------
+# env
+
+
+def cmd_env_apply(cl, rm, args):
+    ring = f"{cl.shared}/ring"
+    target = "/etc/bash.bashrc for every user" if args.system else "~/.bashrc of " + cl.user
+    say(f"spark-hpc env apply will:\n"
+        f"  write ring-env.sh, the ring hostfile, bin/unlim and bin/nsys-rank to {ring}\n"
+        f"  add the ring MPI settings to the Open MPI, PRRTE, UCX and UCC configuration files of the shared\n"
+        f"  HPC-X installation, so that a plain 'mpirun -np 4 ./app' works from any node\n"
+        f"  load ring-env.sh from the first line of {target} on every node")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("env apply")
+    conf = []
+    for path, block, pos in mpi_conf_blocks(cl):
+        if path.startswith("$UCX/mt/"):
+            conf.append(f'if [ -d "$UCX/mt" ]; then\n{put_block_first(path, block)}\nfi')
+        elif pos == "first":
+            conf.append(put_block_first(path, block))
+        else:
+            conf += [f'[ -f "{path}.before-spark-hpc" ] || cp -p "{path}" "{path}.before-spark-hpc" 2>/dev/null || true',
+                     put_block(path, block, backup=False)]
+    script = "\n".join([
+        "set -e", f"BK={q(ring)}/.backup/$(date +%Y%m%d-%H%M%S)", f"mkdir -p {q(ring)}/bin {q(ring)}/reports",
+        put_file(f"{ring}/ring-env.sh", cl.render("ring-env.sh")),
+        put_file(f"{ring}/hostfile", cl.hostfile()),
+        put_file(f"{ring}/bin/unlim", cl.render("unlim"), mode="755"),
+        put_file(f"{ring}/bin/nsys-rank", cl.render("nsys-rank"), mode="755"),
+        locate_hpcx(cl)] + conf + ['echo "configured $OMPI, $UCX and $UCC"'])
+    rc, out = rm.run(0, script, timeout=60)
+    res.add("PASS" if rc == 0 else "FAIL", "MPI configuration", rm.name(0),
+            out.strip().splitlines()[-1] if out.strip() else "")
+    if rc != 0:
+        return res.summary()
+    line = cl.bashrc_line()
+    rcfile = "/etc/bash.bashrc" if args.system else "$HOME/.bashrc"
+    insert = (f"f={rcfile}; touch \"$f\"; grep -qF {q(BASHRC_TAG)} \"$f\" || "
+              f"{{ if [ -s \"$f\" ]; then sed -i {q('1i ' + line)} \"$f\"; else echo {q(line)} >> \"$f\"; fi; }}; echo ok")
+    for p in range(4):
+        rc, out = rm.run(p, insert, sudo=args.system, timeout=60)
+        res.add("PASS" if rc == 0 else "FAIL", "shell startup", rm.name(p), rcfile.replace("$HOME", "~"))
+    if not res.summary():
+        return False
+    return cmd_env_verify(cl, rm, args)
+
+
+def cmd_env_verify(cl, rm, args):
+    res = Results("env verify")
+    script = "\n".join([
+        'echo "loaded=${RING_ENV_LOADED:-no}"',
+        locate_hpcx(cl),
+        'echo "nvc=$(command -v nvc)"', 'echo "mpirun=$(command -v mpirun)"',
+        'echo "ompi=$(mpirun --version 2>/dev/null | head -1)"',
+        "echo \"ucx=$(ucx_info -v 2>/dev/null | grep -m1 -o '[0-9]\\+\\.[0-9]\\+\\.[0-9]\\+')\"",
+        "echo \"tls=$(ucx_info -d 2>/dev/null | awk '/Transport:/ {print $3}' | sort -u | tr '\\n' ' ')\"",
+        "echo \"cfg_tls=$(ucx_info -c 2>/dev/null | sed -n 's/^UCX_TLS=//p' | head -1)\"",
+        # ucx_info -c prints the setting once per transport, not under its UCX_IB_ name
+        "echo \"cfg_subnet=$(ucx_info -c 2>/dev/null | sed -n 's/^UCX_RC_VERBS_ROCE_LOCAL_SUBNET=//p' | head -1)\"",
+        f"echo \"ompi_conf=$(grep -c -F {q(MARK_BEGIN)} \"$OMPI/etc/openmpi-mca-params.conf\" 2>/dev/null)\"",
+        f"echo \"prte_conf=$(grep -c -F {q(MARK_BEGIN)} \"$OMPI/etc/prte-mca-params.conf\" 2>/dev/null)\"",
+        f"echo \"mt_conf=$(head -1 \"$UCX/mt/etc/ucx/ucx.conf\" 2>/dev/null | grep -c -F {q(MARK_BEGIN)})\"",
+        f"echo \"ucc_conf=$(head -1 \"$UCC/share/ucc.conf\" 2>/dev/null | grep -c -F {q(MARK_BEGIN)})\"",
+        "echo \"ucc_radix=$(ucc_info -c 2>/dev/null | grep -c -E '^UCC_TL_UCP_(|ALLREDUCE_|ALLREDUCE_SRA_|ALLGATHER_|BCAST_SAG_|REDUCE_SRG_)KN_RADIX=2$')\"",
+        "echo \"ucc_tune=$(ucc_info -c 2>/dev/null | sed -n 's/^UCC_TL_UCP_TUNE=//p' | head -1)\"",
+        "echo \"grace=$(ucx_info -c 2>/dev/null | sed -n 's/^UCX_MEM_BISTRO_GRACE_DURATION=//p' | head -1)\"",
+        "echo \"ucc_mca=$(ompi_info --param coll ucc --level 9 2>/dev/null | grep -c -F 'coll_ucc_enable\" (current value: \"1\"')\""])
+    facts = {}
+    for p in range(4):
+        rc, out = rm.run(p, script, timeout=60)
+        facts[p] = kv(out)
+    if rm.dry:
+        return True
+    paths = {facts[p].get("mpirun") for p in range(4)}
+    for p in range(4):
+        f = facts[p]
+        loaded = f.get("loaded", "no") != "no"
+        res.add("PASS" if loaded else "FAIL", "loaded by the shell", rm.name(p),
+                "remote shells load ring-env.sh" if loaded else "ring-env.sh is not loaded in non-interactive shells")
+        ok = all(f.get(k) for k in ("nvc", "mpirun")) and len(paths) == 1
+        res.add("PASS" if ok else "FAIL", "tools", rm.name(p), f"{f.get('ompi', '')}, {f.get('mpirun', 'no mpirun')}")
+        tls = set(f.get("tls", "").split())
+        need = {"rc_verbs", "tcp", "cuda_copy"}
+        res.add("PASS" if need <= tls else "FAIL", "UCX transports", rm.name(p),
+                " ".join(sorted(tls & (need | {"rc_mlx5"}))) or "none")
+        cfg = f.get("cfg_tls") == "rc,tcp,self,sm,cuda_copy" and f.get("cfg_subnet", "").lower() in ("y", "yes", "on", "1")
+        res.add("PASS" if cfg else "FAIL", "UCX ring settings", rm.name(p),
+                f"UCX_TLS={f.get('cfg_tls', '')} UCX_IB_ROCE_LOCAL_SUBNET={f.get('cfg_subnet', '')}")
+        files = all(f.get(k) == "1" for k in ("ompi_conf", "prte_conf", "mt_conf", "ucc_conf"))
+        res.add("PASS" if files else "FAIL", "MPI config files", rm.name(p),
+                "Open MPI, PRRTE, multithreaded UCX and UCC" if files else
+                f"ompi {f.get('ompi_conf')}, prte {f.get('prte_conf')}, ucx mt {f.get('mt_conf')}, ucc {f.get('ucc_conf')}")
+        ucc = f.get("ucc_radix") == "6" and "allgather:@knomial" in f.get("ucc_tune", "") and f.get("ucc_mca") == "1"
+        res.add("PASS" if ucc else "FAIL", "UCC ring settings", rm.name(p),
+                f"{f.get('ucc_radix', '0')} of 6 radix values are 2, coll_ucc_enable {'1' if f.get('ucc_mca') == '1' else 'not 1'}")
+        grace = f.get("grace", "").startswith("5000")
+        res.add("PASS" if grace else "FAIL", "UCX start-up wait", rm.name(p),
+                f"UCX_MEM_BISTRO_GRACE_DURATION={f.get('grace', '')}")
+        res.add("INFO", "UCX", rm.name(p), f.get("ucx", ""))
+    return res.summary()
+
+
+def cmd_env_remove(cl, rm, args):
+    say(f"spark-hpc env remove will remove the ring settings from the HPC-X configuration files, UCC included, the "
+        f"ring-env.sh line from the shell startup file on every node, and ring-env.sh, hostfile and bin/ "
+        f"from {cl.shared}/ring. Reports are kept.")
+    if not rm.confirm("Proceed?"):
+        return False
+    res = Results("env remove")
+    for p in range(4):
+        # The line can be in ~/.bashrc, or in /etc/bash.bashrc after --system. Root is needed only for the second.
+        rc, _ = rm.run(p, f"if [ -f \"$HOME/.bashrc\" ]; then sed -i '/{BASHRC_TAG}$/d' \"$HOME/.bashrc\"; fi")
+        if rm.run(p, f"grep -q '{BASHRC_TAG}$' /etc/bash.bashrc 2>/dev/null")[0] == 0 or args.system:
+            rc2, _ = rm.run(p, f"sed -i '/{BASHRC_TAG}$/d' /etc/bash.bashrc", sudo=True)
+            rc = rc or rc2
+        res.add("PASS" if rc == 0 else "FAIL", "shell startup", rm.name(p), "ring-env.sh line removed")
+    ring = f"{cl.shared}/ring"
+    cleanup = []
+    for path, _, _ in mpi_conf_blocks(cl):
+        target = _p(path)
+        cleanup.append(f"if [ -f {target} ]; then sed -i '/^{MARK_BEGIN}$/,/^{MARK_END}$/d' {target}; fi")
+    script = "\n".join([
+        "set -e", "found=false",
+        f"for hpcx in {q(cl.nvhpc_root())}/comm_libs/*/hpcx/hpcx-{cl.hpcx_version}; do",
+        '[ -d "$hpcx" ] || continue', 'found=true',
+        'OMPI="$hpcx/ompi"; UCX="$hpcx/ucx"; UCC="$hpcx/ucc"',
+        *cleanup, "done",
+        f'if [ "$found" = false ] && {{ [ -e {q(ring)}/ring-env.sh ] || '
+        f'[ -e {q(ring)}/hostfile ] || [ -e {q(ring)}/bin ]; }}; then',
+        'echo "HPC-X not found; cannot verify environment cleanup." >&2; exit 3', "fi",
+        f"rm -f {q(ring)}/ring-env.sh {q(ring)}/hostfile",
+        f"rm -rf {q(ring)}/bin", "echo removed"])
+    rc, out = rm.run(0, script, timeout=60)
+    res.add("PASS" if rc == 0 else "FAIL", "MPI configuration", rm.name(0),
+            "ring settings removed from HPC-X" if rc == 0 else out.strip()[-300:])
+    return res.summary() if not rm.dry else True
+
+
+# ----------------------------------------------------------------------------------------------
+# validate
+
+
+def last_value(out, size=None):
+    """Value column of an OSU result line, for a given message size or the last line."""
+    rows = [line.split() for line in out.splitlines() if re.match(r"^\s*\d+\s+[\d.]+", line)]
+    if size is not None:
+        rows = [r for r in rows if r[0] == str(size)]
+    return float(rows[-1][1]) if rows else None
+
+
+def ucc_selected(trace):
+    """True when a UCC collective trace shows a UCC layer with a transport: CL_BASIC or CL_HIER over TL_UCP or TL_SHM."""
+    return bool(re.search(r"CL_(BASIC|HIER) \{[A-Z_, ]*TL_(UCP|SHM)", trace))
+
+
+def cmd_validate(cl, rm, args):
+    res = Results("validate")
+    env = f". {q(cl.shared)}/ring/ring-env.sh"
+    ex = f"{cl.shared}/examples"
+    names = cl.names
+    tmo = "timeout -k 10 180"
+
+    step("Copying and building the examples")
+    files = [put_file(f"{ex}/{f.name}", f.read_text(), backup=False) for f in sorted(EXAMPLES.iterdir()) if f.is_file()]
+    rc, out = rm.run(0, "\n".join(["set -e", env] + files + [f"cd {q(ex)} && make -s saxpy mpi_hello heat2d"]), timeout=300)
+    if not rm.dry:
+        res.add("PASS" if rc == 0 else "FAIL", "build examples", names[0], "" if rc == 0 else out.strip()[-300:])
+        if rc != 0:
+            return res.summary()
+
+    step("GPU test on every node")
+    for p in range(4):
+        rc, out = rm.run(p, f"{env}\ncd {q(ex)} && NVCOMPILER_ACC_NOTIFY=1 ./saxpy", timeout=120)
+        if not rm.dry:
+            launched = "launch CUDA kernel" in out
+            res.add("PASS" if rc == 0 and "PASS" in out and launched else "FAIL", "OpenACC on the GPU", names[p],
+                    out.strip().splitlines()[-1] if out.strip() else "no output")
+
+    step("Launch tests")
+    rc, out = rm.run(0, f"{env}\n{tmo} mpirun -np 4 hostname", timeout=240)
+    if not rm.dry:
+        hosts = out.split()
+        res.add("PASS" if rc == 0 and len(set(hosts)) == 4 else "FAIL", "launch 4 ranks", names[0], " ".join(hosts)[:120])
+    maps = {}
+    for np_, per in ((4, 1), (8, 2)):
+        rc, out = rm.run(0, f"{env}\ncd {q(ex)} && {tmo} mpirun -np {np_} ./mpi_hello", timeout=240)
+        if not rm.dry:
+            lines = [line for line in out.splitlines() if line.startswith("rank ")]
+            good = (rc == 0 and len(lines) == np_ and all("PASS" in line and f"of {per}," in line for line in lines))
+            res.add("PASS" if good else "FAIL", f"MPI hello, {np_} ranks", names[0],
+                    f"{len(lines)} ranks reported" if good else (out.strip()[-200:] or f"rc {rc}"))
+            if np_ == 4:
+                maps[0] = {int(m.group(1)): m.group(2) for m in re.finditer(r"^rank (\d+) of \d+ on (\S+),", out, re.M)}
+    rc, out = rm.run(1, f"{env}\ncd {q(ex)} && {tmo} mpirun -np 4 ./mpi_hello", timeout=240)
+    if not rm.dry:
+        maps[1] = {int(m.group(1)): m.group(2) for m in re.finditer(r"^rank (\d+) of \d+ on (\S+),", out, re.M)}
+        same = len(maps.get(0, {})) == 4 and maps.get(0) == maps.get(1)
+        res.add("PASS" if same else "FAIL", "rank order from node2", names[1],
+                "same placement as from node1" if same else f"from node1 {maps.get(0)}, from node2 {maps.get(1)}")
+
+    rc, out = rm.run(0, f"{env}\ncd {q(ex)} && {tmo} mpirun -np 4 ./heat2d 2048 200", timeout=240)
+    if not rm.dry:
+        t = re.search(r"time .*", out)
+        res.add("PASS" if rc == 0 and t else "FAIL", "heat2d, 4 ranks", names[0], t.group(0) if t else out.strip()[-200:])
+
+    if args.quick:
+        if rm.dry:
+            return True
+        return save_validate_report(cl, rm, res)
+
+    step("Building the OSU Micro-Benchmarks if needed")
+    osu = f"{cl.shared}/osu"
+    src = f"osu-micro-benchmarks-{cl.osu_version}"
+    build = "\n".join([
+        "set -e", env,
+        f"if [ ! -d {q(osu)}/libexec ]; then mkdir -p {q(cl.shared)}/downloads && cd {q(cl.shared)}/downloads",
+        f"wget -q -c {q(cl.osu_url)} && tar xzf {q(src)}.tar.gz && cd {q(src)}",
+        f"./configure -q CC=mpicc CXX=mpicxx --prefix={q(osu)} >/dev/null && make -s -j 16 >/dev/null && make -s install >/dev/null; fi",
+        "echo built"])
+    rc, out = rm.run(0, build, timeout=1200)
+    if not rm.dry and rc != 0:
+        res.add("FAIL", "build OSU", names[0], out.strip()[-300:])
+        return res.summary()
+    # Remote ranks do not inherit this PATH, so the benchmarks are passed to mpirun by absolute path.
+    osu_env = f"{env}\nexport PATH=$(find {q(osu)}/libexec -type d | paste -sd:):$PATH"
+
+    step("Point-to-point tests on all six node pairs")
+    pairs = [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)]
+    for a, b in pairs:
+        diag = (b - a) % 4 == 2
+        hosts = f"{names[a]},{names[b]}"
+        rc1, lat = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 2 --host {hosts} \"$(command -v osu_latency)\" -m 8:8", timeout=240)
+        rc2, bw = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 2 --host {hosts} \"$(command -v osu_bw)\" -m 4194304:4194304", timeout=240)
+        if rm.dry:
+            continue
+        lv, bv = last_value(lat, 8), last_value(bw, 4194304)
+        label = f"{names[a]}-{names[b]}"
+        if rc1 != 0 or rc2 != 0 or lv is None or bv is None:
+            # the test did not run, which is not the slow-NIC case that needs a restart
+            res.add("FAIL", "pair " + ("diagonal" if diag else "neighbor"), label, (lat + bw).strip()[-200:],
+                    person=False)
+            continue
+        if diag:
+            tag = "PASS" if lv <= 1000 and bv >= 3500 else "WARN"
+            exp = "expected 20 to 700 us and 3.8 to 4.9 GB/s, WARN above 1000 us or below 3.5 GB/s"
+        elif bv < 15000:
+            tag = "FAIL"
+            exp = "expected about 24.5 GB/s"
+        else:
+            tag = "PASS" if lv <= 5 and bv >= 20000 else "WARN"
+            exp = "expected 2 to 3 us and 24.5 GB/s"
+        res.add(tag, "pair " + ("diagonal" if diag else "neighbor"), label,
+                f"{lv:.1f} us, {bv / 1000:.1f} GB/s, {exp}")
+
+    step("Collective tests on four nodes")
+    expect = {"osu_allreduce": (8, 50), "osu_allgather": (8, 50), "osu_alltoall": (8, 2000)}
+    for bench, (size, limit) in expect.items():
+        rc, out = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 4 \"$(command -v {bench})\" -m 8:1048576", timeout=240)
+        if rm.dry:
+            continue
+        v8, v1m = last_value(out, 8), last_value(out, 1048576)
+        if rc != 0 or v8 is None or v1m is None:
+            res.add("FAIL", bench.replace("osu_", ""), "4 nodes", out.strip()[-200:])
+        else:
+            res.add("PASS" if v8 <= limit else "WARN", bench.replace("osu_", ""), "4 nodes",
+                    f"{v8:.1f} us at 8 B, {v1m:.0f} us at 1 MB")
+
+    step("Checking that UCC runs the collectives with the ring radix")
+    rc, out = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 4 -x UCC_COLL_TRACE=info \"$(command -v osu_allreduce)\" -m 8:8 -i 2 -x 0 2>&1 "
+                        f"| grep -oE 'coll_init: Allreduce.*CL_[A-Z]+ \\{{[A-Z_, ]+\\}}' | grep -oE 'CL_[A-Z]+ \\{{[A-Z_, ]+\\}}' | sort -u",
+                     timeout=240)
+    if not rm.dry:
+        found = [line.strip() for line in out.splitlines() if line.startswith("CL_")]
+        res.add("PASS" if ucc_selected(out) else "FAIL", "UCC selected", "4 nodes",
+                ", ".join(found) or "no UCC line in the collective trace")
+    rc, out = rm.run(0, f"{env}\n{tmo} mpirun -np 4 bash -c 'echo \"$(hostname) $(ucc_info -c | grep -c -E "
+                        f"\"^UCC_TL_UCP_(|ALLREDUCE_|ALLREDUCE_SRA_|ALLGATHER_|BCAST_SAG_|REDUCE_SRG_)KN_RADIX=2$\")\"'", timeout=240)
+    if not rm.dry:
+        counts = dict(line.split()[:2] for line in out.splitlines() if len(line.split()) == 2 and line.split()[1].isdigit())
+        good = len(counts) == 4 and all(v == "6" for v in counts.values())
+        res.add("PASS" if good else "FAIL", "UCC radix", "4 nodes",
+                "6 of 6 radix values are 2 in every rank" if good else f"radix values equal to 2 per node: {counts or out.strip()[-120:]}")
+
+    step("Checking the transport on a neighbor and a diagonal pair")
+    for a, b, want in ((0, 1, "rc_verbs"), (0, 2, "tcp")):
+        rc, out = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 2 --host {names[a]},{names[b]} -x UCX_PROTO_INFO=y "
+                            f"\"$(command -v osu_latency)\" -m 8:8 2>&1 | grep -oE '(rc_verbs|rc_mlx5|tcp)/[A-Za-z0-9:_]+' | sort -u",
+                         timeout=240)
+        if rm.dry:
+            continue
+        found = out.split()
+        good = any(x.startswith(want) for x in found) and not any(cl.mgmt_if in x for x in found)
+        res.add("PASS" if good else "WARN", "transport", f"{names[a]}-{names[b]}",
+                " ".join(found) or "UCX_PROTO_INFO printed nothing to match")
+
+    step("Checking that MPI traffic stays off the management port")
+    count = (f"for n in {' '.join(q(n) for n in names)}; do ssh -o BatchMode=yes \"$n\" "
+             f"cat /sys/class/net/{cl.mgmt_if}/statistics/tx_bytes; done | awk '{{s += $1}} END {{print s}}'")
+    rc, out = rm.run(0, f"{osu_env}\nb=$({count})\n{tmo} mpirun -np 2 --host {names[0]},{names[2]} "
+                        f"\"$(command -v osu_bw)\" -m 4194304:4194304 >/dev/null\na=$({count})\necho \"delta=$((a - b))\"", timeout=300)
+    if not rm.dry:
+        d = kv(out).get("delta")
+        if d is None or not d.lstrip("-").isdigit():
+            res.add("WARN", "management port", "all", "could not read the counters")
+        else:
+            mb = int(d) / 1e6
+            res.add("PASS" if mb < 50 else "FAIL", "management port", "all",
+                    f"{mb:.1f} MB sent through {cl.mgmt_if} during a diagonal bandwidth test")
+
+    step("One-sided tests")
+    for a, b in ((0, 1), (0, 2)):
+        rc, out = rm.run(0, f"{osu_env}\n{tmo} mpirun -np 2 --host {names[a]},{names[b]} \"$(command -v osu_acc_latency)\" -m 8:8",
+                         timeout=240)
+        if rm.dry:
+            continue
+        v = last_value(out, 8)
+        res.add("PASS" if rc == 0 and v is not None else "FAIL", "MPI_Accumulate", f"{names[a]}-{names[b]}",
+                f"{v:.1f} us" if v is not None else out.strip()[-200:])
+
+    if rm.dry:
+        return True
+    return save_validate_report(cl, rm, res)
+
+
+def save_validate_report(cl, rm, res):
+    ok = res.summary()
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    report = f"spark-hpc {VERSION} validate {stamp}\n\n{res.text()}\n"
+    rm.run(0, put_file(f"{cl.shared}/ring/reports/validate-{stamp}.txt", report, backup=False))
+    say(f"Report saved to {cl.shared}/ring/reports/validate-{stamp}.txt")
+    return ok
+
+
+# ----------------------------------------------------------------------------------------------
+# status: which setup steps have been applied, and the next command to run
+
+STEP_ORDER = ("network", "limits", "ssh", "storage", "sdk", "env", "validate")
+STEP_COMMAND = {"network": "spark-hpc network apply", "limits": "spark-hpc limits apply",
+                "ssh": "spark-hpc ssh apply", "storage": "spark-hpc storage apply",
+                "sdk": "spark-hpc sdk install", "env": "spark-hpc env apply", "validate": "spark-hpc validate"}
+ROOT_STEPS = {"network", "limits", "storage"}
+
+
+def status_script(cl, p):
+    """Read-only probe of the files spark-hpc writes on node p. Prints key=value lines."""
+    yn = lambda key, test: f"if {test}; then echo {key}=yes; else echo {key}=no; fi"
+    names = " ".join(q(n) for n in cl.names)
+    ring = f"{cl.shared}/ring"
+    lines = [
+        yn("netplan", f"[ -f {NETPLAN_FILE} ]"),
+        yn("hosts", f"grep -qxF {q(MARK_BEGIN)} /etc/hosts"),
+        yn("forward", f"systemctl is-enabled --quiet {FORWARD_UNIT} 2>/dev/null"),
+        yn("limits", f"[ -f {LIMITS_FILE} ]"),
+        yn("maxreadreq", f"systemctl is-enabled --quiet {MRR_UNIT} 2>/dev/null"),
+        f'k=0; for h in {names}; do ssh-keygen -F "$h" >/dev/null 2>&1 && k=$((k + 1)); done; echo "ssh_known=$k"',
+        yn("bashrc", f"grep -qF {q(BASHRC_TAG)} \"$HOME/.bashrc\" /etc/bash.bashrc 2>/dev/null"),
+        'echo "sudo_nopass=$(sudo -n true 2>/dev/null && echo yes || echo no)"',
+    ]
+    if cl.storage == "existing":
+        lines.append(yn("storage", f"[ -d {q(cl.shared)} ]"))
+    elif p == 0:
+        lines.append(yn("storage", f"[ -f {EXPORTS_FILE} ]"))
+    else:
+        lines.append(yn("storage", f"grep -qF {q(f'{cl.names[0]}:{cl.shared} ')} /etc/fstab"))
+    if p == 0:
+        lines += [
+            yn("sdk", f"[ -x {q(cl.nvhpc_root())}/compilers/bin/nvc ]"),
+            yn("ring_env", f"[ -f {q(ring)}/ring-env.sh ]"),
+            f"c=$(ls -d {q(cl.nvhpc_root())}/comm_libs/*/hpcx/hpcx-{cl.hpcx_version}/ompi/etc/openmpi-mca-params.conf "
+            "2>/dev/null | sort -V | tail -1)",
+            yn("mpi_conf", f"[ -n \"$c\" ] && grep -qxF {q(MARK_BEGIN)} \"$c\""),
+            f"v=$(ls -t {q(ring)}/reports/validate-*.txt 2>/dev/null | head -1)",
+            'echo "validate_report=$v"',
+            '[ -z "$v" ] || echo "validate_mtime=$(stat -c %Y "$v")"',
+            f'echo "ring_env_mtime=$(stat -c %Y {q(ring)}/ring-env.sh 2>/dev/null)"',
+            "[ -z \"$v\" ] || echo \"validate_verdict=$(grep -v '^ *$' \"$v\" | tail -1 | sed 's/^ *//')\"",
+        ]
+    return "\n".join(lines)
+
+
+def newer_than_env(f):
+    """True when the last validate report is at least as new as ring-env.sh, which env apply rewrites."""
+    try:
+        return int(f.get("validate_mtime", "")) >= int(f.get("ring_env_mtime", ""))
+    except ValueError:
+        return False
+
+
+def status_from_facts(cl, facts):
+    """Turn the per-node probe results into step states and the next command. facts maps node index to
+    the parsed key=value output, and lacks the nodes that could not be reached."""
+    yes = lambda p, *keys: p in facts and all(facts[p].get(k) == "yes" for k in keys)
+    nodes = {
+        "network": {p: yes(p, "netplan", "hosts", "forward") for p in range(4)},
+        "limits": {p: yes(p, "limits") for p in range(4)},
+        "ssh": {p: p in facts and facts[p].get("ssh_known") == "4" for p in range(4)},
+        "storage": {p: yes(p, "storage") for p in range(4)},
+        "sdk": {0: yes(0, "sdk")},
+        "env": {p: yes(p, "bashrc") and (p != 0 or yes(0, "ring_env", "mpi_conf")) for p in range(4)},
+    }
+    verdict = facts.get(0, {}).get("validate_verdict", "")
+    report = facts.get(0, {}).get("validate_report", "")
+    steps = []
+    for s in STEP_ORDER:
+        if s == "validate":
+            if 0 not in facts:
+                state = "unknown"
+            elif not report:
+                state = "not run"
+            elif not newer_than_env(facts[0]) or any(st["state"] != "done" for st in steps):
+                # The report predates the last setup change, or an earlier step was undone since.
+                state = "stale"
+            elif verdict.startswith("All ") and " pass" in verdict:
+                state = "done"
+            else:
+                state = "failed"
+            steps.append(dict(step=s, state=state, command=STEP_COMMAND[s], report=report, verdict=verdict))
+            continue
+        per = nodes[s]
+        reached = [p for p in per if p in facts]
+        done = [p for p in reached if per[p]]
+        if len(reached) < len(per):
+            state = "unknown"
+        elif len(done) == len(per):
+            state = "done"
+        elif done:
+            state = "partial"
+        else:
+            state = "not done"
+        steps.append(dict(step=s, state=state, command=STEP_COMMAND[s],
+                          nodes={cl.names[p]: (per[p] if p in facts else None) for p in per}))
+    unreachable = [cl.names[p] for p in range(4) if p not in facts]
+    sudo = {cl.names[p]: ("passwordless" if facts[p].get("sudo_nopass") == "yes" else "password")
+            for p in range(4) if p in facts}
+    notes = []
+    if unreachable:
+        nxt = (f"Set up passwordless SSH from node1 to {', '.join(unreachable)} with ssh-copy-id, "
+               "then run spark-hpc check")
+    else:
+        pending = next((st for st in steps if st["state"] != "done"), None)
+        if pending is None:
+            nxt = ("nothing. After a restart, run spark-hpc network verify, storage verify, limits verify "
+                   "and validate")
+        elif pending["step"] == "network" and pending["state"] == "not done":
+            nxt = "spark-hpc check, then spark-hpc network apply"
+        else:
+            nxt = pending["command"]
+        root_left = [st["step"] for st in steps if st["step"] in ROOT_STEPS and st["state"] != "done"]
+        if NON_INTERACTIVE and root_left and any(v == "password" for v in sudo.values()):
+            notes.append(f"{', '.join(root_left)} still need root, and sudo asks for a password on "
+                         f"{', '.join(n for n, v in sudo.items() if v == 'password')}. " + FIX["sudo"])
+    maxreadreq = {cl.names[p]: yes(p, "maxreadreq") for p in range(4) if p in facts}
+    return dict(title="status", steps=steps, next=nxt, unreachable=unreachable, sudo=sudo,
+                maxreadreq=maxreadreq, notes=notes)
+
+
+def cmd_status(cl, rm, args):
+    """Read-only. Shows which setup steps have been applied on which node and the next command to run.
+    Applied is not the same as working: the verify command of each step checks that."""
+    global NEEDS_PERSON
+    facts = {}
+    for p in range(4):
+        rc, out = rm.run(p, status_script(cl, p), timeout=60)
+        if rm.dry:
+            continue
+        f = kv(out)
+        if rc != 255 and "netplan" in f:
+            facts[p] = f
+    if rm.dry:
+        return True
+    st = status_from_facts(cl, facts)
+    if st["unreachable"]:
+        NEEDS_PERSON = True
+    if JSON_MODE:
+        print(json.dumps(dict(st, ok=not st["unreachable"], needs_person=bool(st["unreachable"]))), flush=True)
+        return not st["unreachable"]
+    color = use_color()
+    say("")
+    say(paint("status", "head", color))
+    nw = max(6, max(len(n) for n in cl.names) + 2)
+    say("  " + paint("Step".ljust(10), "bold", color) + "".join(paint(n.ljust(nw), "bold", color) for n in cl.names)
+        + paint("State", "bold", color))
+    tags = {True: ("done", "PASS"), False: ("no", "WARN"), None: ("?", "FAIL")}
+    for s in st["steps"]:
+        if s["step"] == "validate":
+            detail = s["verdict"] or s["state"]
+            if s["report"]:
+                detail += f" ({s['report'].rsplit('/', 1)[-1]})"
+            if s["state"] == "stale":
+                detail += ", older than the last setup change"
+            say("  " + "validate".ljust(10) + detail)
+            continue
+        cells = []
+        for n in cl.names:
+            if n in s["nodes"]:
+                word, style = tags[s["nodes"][n]]
+                cells.append(paint(word.ljust(nw), style, color))
+            else:
+                cells.append("-".ljust(nw))
+        say("  " + s["step"].ljust(10) + "".join(cells) + s["state"])
+    if st["sudo"]:
+        say("  " + "sudo".ljust(10) + ", ".join(f"{n} {v}" for n, v in st["sudo"].items()))
+    if any(st["maxreadreq"].values()):
+        say("  " + "optional".ljust(10) + "tune maxreadreq on " + ", ".join(n for n, v in st["maxreadreq"].items() if v))
+    for note in st["notes"]:
+        say("")
+        for line in textwrap.wrap("Note: " + note, term_width() - 4):
+            say("  " + line)
+    say("")
+    say("  " + paint("Next: " + st["next"], "bold", color))
+    say(paint("  status shows what has been applied. Each step's verify command checks that it works.", "dim", color))
+    return not st["unreachable"]
+
+
+# ----------------------------------------------------------------------------------------------
+# report, tune, rollback, setup
+
+
+def cmd_report(cl, rm, args):
+    script = "\n".join([
+        f". {q(cl.shared)}/ring/ring-env.sh 2>/dev/null || true",
+        'echo "== $(hostname)"', '( . /etc/dgx-release 2>/dev/null; echo "DGX OS ${DGX_SWBUILD_VERSION:-unknown}" )',
+        "uname -r", "nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null",
+        "dpkg-query -W -f 'rdma-core ${Version}\\n' rdma-core 2>/dev/null",
+        "command -v nvc >/dev/null && nvc --version | grep -m1 nvc",
+        "mpirun --version 2>/dev/null | head -1", "ucx_info -v 2>/dev/null | head -2 | tail -1",
+        "ip -br -4 addr | grep -E '^en(p1s0f|P2p1s0f)'", "ip -4 route | grep -E 'via' | grep -v default"])
+    parts = [f"spark-hpc {VERSION} report {datetime.datetime.now().isoformat(timespec='seconds')}",
+             f"config: {cl.path}", f"sdk {cl.sdk_version}, hpcx {cl.hpcx_version}, shared {cl.shared}", ""]
+    for p in range(4):
+        rc, out = rm.run(p, script, timeout=60)
+        parts.append(out.strip())
+    text = "\n".join(parts) + "\n"
+    say(text)
+    if not rm.dry:
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        rm.run(0, f"mkdir -p {q(cl.shared)}/ring/reports\n" +
+               put_file(f"{cl.shared}/ring/reports/report-{stamp}.txt", text, backup=False))
+        say(f"Saved to {cl.shared}/ring/reports/report-{stamp}.txt")
+    return True
+
+
+MRR_CHECK = "\n".join(
+    f"echo \"{d}=$(lspci -s {d} -vv 2>/dev/null | grep -o 'MaxReadReq [0-9]*' | awk '{{print $2}}')\"" for d in PCI_FUNCS)
+
+
+def cmd_tune(cl, rm, args):
+    res = Results("tune maxreadreq")
+    if args.action == "check":
+        for p in range(4):
+            rc, out = rm.run(p, MRR_CHECK, sudo=True, timeout=60)
+            if rm.dry:
+                continue
+            f = kv(out)
+            vals = [f.get(d, "?") for d in PCI_FUNCS]
+            res.add("PASS" if all(v == "512" for v in vals) else "WARN", "MaxReadReq", rm.name(p),
+                    " ".join(f"{d}={v}" for d, v in zip(PCI_FUNCS, vals)))
+        return res.summary() if not rm.dry else True
+    if args.action == "apply":
+        say(f"spark-hpc tune maxreadreq apply will install {MRR_UNIT} on every node, which sets the "
+            "ConnectX-7 PCIe Maximum Read Request size to 512 bytes now and at every boot.")
+        if not rm.confirm("Proceed?"):
+            return False
+        script = "\n".join(["set -e", BACKUP_LINE, put_file(f"/etc/systemd/system/{MRR_UNIT}", cl.render(MRR_UNIT)),
+                            "systemctl daemon-reload", f"systemctl enable {MRR_UNIT} >/dev/null 2>&1",
+                            f"systemctl restart {MRR_UNIT}", MRR_CHECK])
+        for p in range(4):
+            rc, out = rm.run(p, script, sudo=True, timeout=60)
+            if rm.dry:
+                continue
+            vals = [kv(out).get(d, "?") for d in PCI_FUNCS]
+            res.add("PASS" if rc == 0 and all(v == "512" for v in vals) else "FAIL", "MaxReadReq", rm.name(p),
+                    " ".join(vals))
+        return res.summary() if not rm.dry else True
+    if not rm.confirm(f"Remove {MRR_UNIT} from every node? The values return to the default at the next boot."):
+        return False
+    for p in range(4):
+        rc, out = rm.run(p, f"set -e\nsystemctl disable {MRR_UNIT} >/dev/null 2>&1 || true\n"
+                            + restore_file(f"/etc/systemd/system/{MRR_UNIT}") + "\nsystemctl daemon-reload", sudo=True)
+        res.add("PASS" if rc == 0 else "FAIL", "MaxReadReq service", rm.name(p), "removed" if rc == 0 else out.strip()[-200:])
+    return res.summary() if not rm.dry else True
+
+
+def cmd_limits(cl, rm, args):
+    res = Results("limits " + args.action)
+    if args.action == "apply":
+        say(f"spark-hpc limits apply will write {LIMITS_FILE} on every node: an unlimited stack and unlimited locked "
+            "memory for every user, in every login and SSH session. It takes effect at the next login.")
+        if not rm.confirm("Proceed?"):
+            return False
+        script = "\n".join(["set -e", BACKUP_LINE, put_file(LIMITS_FILE, cl.render("90-spark-hpc-limits.conf")), "echo applied"])
+        for p in range(4):
+            rc, out = rm.run(p, script, sudo=True, timeout=60)
+            res.add("PASS" if rc == 0 else "FAIL", "limits file", rm.name(p), LIMITS_FILE if rc == 0 else out.strip()[-200:])
+        if not res.summary():
+            return False
+        return cmd_limits_verify(cl, rm, args)
+    if args.action == "verify":
+        return cmd_limits_verify(cl, rm, args)
+    if not rm.confirm(f"Remove {LIMITS_FILE} from every node? The defaults return at the next login."):
+        return False
+    for p in range(4):
+        rc, out = rm.run(p, "set -e\n" + restore_file(LIMITS_FILE), sudo=True)
+        res.add("PASS" if rc == 0 else "FAIL", "limits file", rm.name(p), "removed" if rc == 0 else out.strip()[-200:])
+    return res.summary() if not rm.dry else True
+
+
+def cmd_limits_verify(cl, rm, args):
+    res = Results("limits verify")
+    for p in range(4):
+        # a new SSH login goes through PAM, so it shows what MPI ranks will get
+        rc, out = rm.run(p, 'echo "stack=$(ulimit -s)"; echo "memlock=$(ulimit -l)"', timeout=60)
+        if rm.dry:
+            continue
+        f = kv(out)
+        for key, label in (("stack", "stack size"), ("memlock", "locked memory")):
+            res.add("PASS" if f.get(key) == "unlimited" else "FAIL", label, rm.name(p), f.get(key, "unknown"))
+    return res.summary() if not rm.dry else True
+
+
+def cmd_rollback(cl, rm, args):
+    say("spark-hpc rollback removes, in order: the environment, the shared storage, the limits file, the "
+        "MaxReadReq service and the ring network configuration. It keeps the software and files in the shared "
+        "directory, the SSH keys and known hosts from 'ssh apply', and the backups under "
+        f"{BACKUP_ROOT}/ and {cl.shared}/ring/.backup/.")
+    if not rm.confirm("Proceed with the full rollback?"):
+        return False
+    rm.yes = True
+    args.system = False
+    if not rm.dry:
+        down = [rm.name(p) for p in range(4) if rm.run(p, "true", timeout=30)[0] != 0]
+        if down:
+            die(f"cannot reach {', '.join(down)}. Nothing was changed. {FIX['ssh']}", EXIT_PERSON)
+    ok = [cmd_env_remove(cl, rm, args)]
+    if not ok[-1]:
+        say("Environment cleanup failed; leaving storage and the ring intact. Fix the failure and retry.")
+        return False
+    ok.append(cmd_storage_remove(cl, rm, args))
+    if not ok[-1]:
+        say("Storage cleanup failed; leaving the ring intact. Fix the failure and retry.")
+        return False
+    args.action = "remove"
+    ok += [cmd_limits(cl, rm, args), cmd_tune(cl, rm, args)]
+    if all(ok):
+        ok.append(cmd_network_remove(cl, rm, args))
+    else:
+        say("Cleanup failed; leaving the ring intact. Fix the failure and retry.")
+    if all(ok):
+        say("Rollback finished. Reboot all four nodes.")
+    else:
+        say("Rollback finished with failures, listed above. Fix them and run 'spark-hpc rollback' again, "
+            "then reboot all four nodes.")
+    return all(ok)
+
+
+def cmd_setup(cl, rm, args):
+    steps = [
+        ("check", lambda: cmd_check(cl, rm, args)),
+        ("network apply", lambda: cmd_network_apply(cl, rm, args)),
+        ("limits apply", lambda: (setattr(args, "action", "apply"), cmd_limits(cl, rm, args))[1]),
+        ("ssh apply", lambda: cmd_ssh_apply(cl, rm, args)),
+        ("storage apply", lambda: cmd_storage_apply(cl, rm, args)),
+        ("sdk install", lambda: cmd_sdk_install(cl, rm, args)),
+        ("env apply", lambda: cmd_env_apply(cl, rm, args)),
+        ("validate", lambda: cmd_validate(cl, rm, args)),
+    ]
+    for i, (label, fn) in enumerate(steps, 1):
+        say("\n" + paint(f"Step {i} of {len(steps)}: spark-hpc {label}", "head"))
+        t0 = time.time()
+        result = fn()
+        mins, secs = divmod(int(time.time() - t0), 60)
+        say(paint(f"  Step {i} took {mins} min {secs} s" if mins else f"  Step {i} took {secs} s", "dim"))
+        if not result:
+            say(f"\nStopped at 'spark-hpc {label}'. Fix the problem above and rerun 'spark-hpc setup', "
+                "or continue with the individual commands.")
+            return False
+    say("\nSetup finished. Restart all four nodes with the cables attached, then run 'spark-hpc network verify',\n"
+        "'spark-hpc storage verify', 'spark-hpc limits verify' and 'spark-hpc validate' to confirm that\n"
+        "everything comes back.")
+    return True
+
+
+# ----------------------------------------------------------------------------------------------
+# command line
+
+
+def main():
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--config", "-c", default=argparse.SUPPRESS, help="configuration file (default: cluster.conf)")
+    common.add_argument("--dry-run", "-n", action="store_true", default=argparse.SUPPRESS,
+                        help="print the scripts for each node without running them")
+    common.add_argument("--yes", "-y", action="store_true", default=argparse.SUPPRESS, help="do not ask for confirmation")
+    common.add_argument("--verbose", "-v", action="store_true", default=argparse.SUPPRESS,
+                        help="show remote output and informational details")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help="write results as JSON lines on standard output, messages on standard error")
+    common.add_argument("--non-interactive", action="store_true", default=argparse.SUPPRESS,
+                        help="never prompt. Without --yes, or when sudo needs a password, stop with exit "
+                             "status 3. Also set by SPARK_HPC_NONINTERACTIVE=1")
+
+    ap = argparse.ArgumentParser(prog="spark-hpc", parents=[common],
+                                 description="Set up and validate the NVIDIA HPC SDK on a four-node DGX Spark ring.",
+                                 epilog="Exit status: 0 every check passed, 1 a check failed, 2 command line "
+                                        "error, 3 a person has to act first (cabling, a restart, accounts, "
+                                        "SSH or sudo access, or a confirmation).")
+    ap.add_argument("--version", action="version", version=f"spark-hpc {VERSION}")
+    sub = ap.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    def add(name, help_, actions=None):
+        p = sub.add_parser(name, parents=[common], help=help_, description=help_)
+        if actions:
+            p.add_argument("action", choices=actions)
+        return p
+
+    add("check", "read-only checks of the four nodes, including the cabling")
+    add("status", "read-only: which setup steps have been applied, and the next command to run")
+    p = add("plan", "print the ring addresses and the files that network apply writes")
+    p.add_argument("--out", help="write the per-node files to this directory")
+    p = add("network", "configure, verify or remove the ring network", ["apply", "verify", "remove"])
+    p.add_argument("--skip-cabling-check", action="store_true")
+    add("ssh", "set up or verify SSH between all nodes over the ring", ["apply", "verify"])
+    add("storage", "set up, verify or remove the shared directory", ["apply", "verify", "remove"])
+    p = add("sdk", "install or verify the HPC SDK in the shared directory", ["install", "verify"])
+    p.add_argument("--keep-download", action="store_true", help="keep the downloaded tarball")
+    p = add("env", "write, verify or remove the shared MPI environment", ["apply", "verify", "remove"])
+    p.add_argument("--system", action="store_true", help="use /etc/bash.bashrc for all users instead of ~/.bashrc")
+    p = add("validate", "build and run the GPU, launch and communication tests")
+    p.add_argument("--quick", action="store_true", help="skip the OSU benchmarks")
+    add("report", "record versions and the ring state in the shared directory")
+    p = add("tune", "optional tuning", None)
+    p.add_argument("item", choices=["maxreadreq"])
+    p.add_argument("action", choices=["check", "apply", "remove"])
+    add("rollback", "undo the setup. Keeps the installed software, the SSH keys and the backups")
+    add("limits", "set, verify or remove the default stack and locked-memory limits", ["apply", "verify", "remove"])
+    p = add("setup", "run check, network, limits, ssh, storage, sdk, env and validate in order")
+    p.add_argument("--skip-cabling-check", action="store_true")
+    p.add_argument("--keep-download", action="store_true")
+    p.add_argument("--system", action="store_true")
+    p.add_argument("--quick", action="store_true")
+
+    args = ap.parse_args()
+    for k, v in (("config", None), ("dry_run", False), ("yes", False), ("verbose", False), ("json", False),
+                 ("non_interactive", False), ("skip_cabling_check", False), ("keep_download", False),
+                 ("system", False), ("quick", False)):
+        if not hasattr(args, k):
+            setattr(args, k, v)
+    config = args.config or os.environ.get("SPARK_HPC_CONFIG") or (
+        "cluster.conf" if Path("cluster.conf").exists() else str(HERE / "cluster.conf"))
+    global JSON_MODE, VERBOSE, NODE_ORDER, NON_INTERACTIVE, DRY_RUN
+    JSON_MODE, VERBOSE, DRY_RUN = args.json, args.verbose, args.dry_run
+    NON_INTERACTIVE = args.non_interactive or os.environ.get("SPARK_HPC_NONINTERACTIVE", "") not in ("", "0")
+    cl = Cluster(config)
+    NODE_ORDER = list(cl.names)
+
+    if args.command == "plan":
+        return 0 if cmd_plan(cl, args) else 1
+    rm = Remote(cl, args, args.command)
+    table = {
+        "check": cmd_check, "status": cmd_status, "ssh": {"apply": cmd_ssh_apply, "verify": cmd_ssh_verify},
+        "network": {"apply": cmd_network_apply, "verify": cmd_network_verify, "remove": cmd_network_remove},
+        "storage": {"apply": cmd_storage_apply, "verify": cmd_storage_verify, "remove": cmd_storage_remove},
+        "sdk": {"install": cmd_sdk_install, "verify": cmd_sdk_verify},
+        "env": {"apply": cmd_env_apply, "verify": cmd_env_verify, "remove": cmd_env_remove},
+        "validate": cmd_validate, "report": cmd_report, "tune": cmd_tune, "rollback": cmd_rollback,
+        "limits": cmd_limits,
+        "setup": cmd_setup,
+    }
+    fn = table[args.command]
+    if isinstance(fn, dict):
+        fn = fn[args.action]
+    try:
+        ok = fn(cl, rm, args)
+    except KeyboardInterrupt:
+        say("\ninterrupted")
+        ok = False
+    if not rm.dry:
+        say(paint(f"  Log: {rm.logpath}", "dim"))
+    if NEEDS_PERSON:
+        return EXIT_PERSON
+    return EXIT_OK if ok else EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())

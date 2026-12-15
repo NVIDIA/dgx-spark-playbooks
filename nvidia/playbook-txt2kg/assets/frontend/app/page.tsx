@@ -46,7 +46,7 @@ export default function Home() {
     { value: "edit", label: "Edit Knowledge Graph", Icon: Edit },
     { value: "visualize", label: "Visualize Graph", Icon: Network },
   ] as const;
-  
+
   // Updated to use callback reference
   const handleTabChange = React.useCallback((tab: string) => {
     const tabElement = document.querySelector(`[data-value="${tab}"]`)
@@ -54,7 +54,7 @@ export default function Home() {
       (tabElement as HTMLElement).click()
     }
   }, []);
-  
+
   // Handle tab selection based on URL hash
   useEffect(() => {
     const handleHashChange = () => {
@@ -64,25 +64,25 @@ export default function Home() {
         setActiveTab(hash);
       }
     }
-    
+
     // Set hash on initial load if not present
     if (!window.location.hash) {
       window.location.hash = 'upload';
     } else {
       handleHashChange();
     }
-    
+
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [handleTabChange]);
-  
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Add style element for global styles */}
       <style dangerouslySetInnerHTML={{ __html: globalStyles }} />
-      
+
       <main className="container mx-auto px-6 py-12 border-b border-border/10">
-        
+
         <Tabs defaultValue="upload" className="w-full" onValueChange={setActiveTab}>
           <TabsList className="nvidia-build-tabs mb-10" aria-label="Workflow steps">
             {steps.map(({ value, label, Icon }) => (
@@ -103,22 +103,22 @@ export default function Home() {
               </TabsTrigger>
             ))}
           </TabsList>
-          
+
           {/* Step 1: Document Upload */}
           <TabsContent value="upload" className="nvidia-build-tab-content">
             <UploadTab onTabChange={handleTabChange} />
           </TabsContent>
-          
+
           {/* Step 2: Configure & Process */}
           <TabsContent value="configure" className="nvidia-build-tab-content">
             <ConfigureTab />
           </TabsContent>
-          
+
           {/* Step 3: Edit Knowledge */}
           <TabsContent value="edit" className="nvidia-build-tab-content">
             <EditTab />
           </TabsContent>
-          
+
           {/* Step 4: Visualize Knowledge Graph */}
           <TabsContent value="visualize" className="nvidia-build-tab-content">
             <VisualizeTab />
@@ -130,4 +130,3 @@ export default function Home() {
     </div>
   )
 }
-

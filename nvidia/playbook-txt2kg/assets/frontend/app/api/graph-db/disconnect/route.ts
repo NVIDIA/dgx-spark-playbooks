@@ -27,10 +27,10 @@ export async function POST(request: NextRequest) {
     // Get the graph database type from the settings
     const graphDbType = getGraphDbType();
     console.log(`Disconnecting from ${graphDbType}...`);
-    
+
     // Get the appropriate service
     const graphDbService = getGraphDbService(graphDbType);
-    
+
     if (graphDbService.isInitialized()) {
       graphDbService.close();
       return NextResponse.json({
@@ -48,11 +48,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error disconnecting from graph database:', error);
     return NextResponse.json(
-      { 
+      {
         error: `Failed to disconnect from graph database: ${error instanceof Error ? error.message : String(error)}`,
         type: getGraphDbType()
       },
       { status: 500 }
     );
   }
-} 
+}

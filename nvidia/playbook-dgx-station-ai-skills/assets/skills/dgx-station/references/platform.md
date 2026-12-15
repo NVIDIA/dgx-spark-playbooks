@@ -26,6 +26,11 @@ marker is absent. It then reports `support_level` `wsl2`, with only
 `host_inspection` and `read_only_diagnostics` enabled. A marker that exists but
 fails the checks below is still untrusted, never WSL2.
 
+Native Windows has no release marker either. When the marker is absent and
+`dgx-assist` runs on Windows itself, it reports `support_level` `windows` and
+the `WINDOWS_HOST` reason, with the same two capabilities enabled. Windows
+reports the architecture as `ARM64`; `dgx-assist` normalizes it to `aarch64`.
+
 The release marker must be a root-owned regular file and must not be a symlink
 or group/world writable. Product and DMI names are supporting evidence only.
 Actions are capability-scoped: Software 1.0 enables only recipes explicitly

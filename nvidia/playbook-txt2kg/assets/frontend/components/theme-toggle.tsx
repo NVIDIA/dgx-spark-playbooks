@@ -21,7 +21,7 @@ import { useTheme } from "./theme-provider"
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
-  
+
   const nextTheme = theme === "dark" ? "light" : "dark"
   const label = `Switch to ${nextTheme} theme (currently ${theme})`
 
@@ -41,4 +41,3 @@ export function ThemeToggle() {
     </button>
   )
 }
-

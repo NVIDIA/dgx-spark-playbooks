@@ -40,6 +40,7 @@ These are general adult reference ranges. Values vary by lab, assay, and patient
 | Hemoglobin | 13.5-17.5 (male), 12.0-16.0 (female) | < 12 (male) or < 11 (female) = anemia | g/dL | Common in CKD (erythropoietin deficiency) |
 
 When reporting lab values:
+
 - Always flag values outside the normal range with the severity (mild / moderate / severe)
 - Note the date of the observation -- a result from 2 years ago has different clinical significance than one from yesterday
 - If the FHIR Observation includes a `referenceRange`, use that instead of the table above
@@ -64,6 +65,7 @@ When reporting lab values:
 ### ICD-10-CM to SNOMED Crosswalk
 
 When FHIR Condition resources use ICD-10 coding (system `http://hl7.org/fhir/sid/icd-10-cm`), map as follows:
+
 - E11.* → Type 2 Diabetes (SNOMED 44054006)
 - E10.* → Type 1 Diabetes (SNOMED 46635009)
 - I10 → Essential Hypertension (SNOMED 38341003)
@@ -151,6 +153,7 @@ When checking medication coverage, recognize these drug class groupings. Matchin
 ### Heart Failure Medications (Guideline-Directed Medical Therapy)
 
 The four pillars of HFrEF therapy (ACC/AHA 2022):
+
 1. **ACEi/ARB/ARNI** -- sacubitril/valsartan preferred over ACEi/ARB
 2. **Beta-Blocker** -- carvedilol, metoprolol succinate, or bisoprolol only
 3. **Aldosterone Antagonist** -- spironolactone or eplerenone (if eGFR > 30, K+ < 5.0)
@@ -158,7 +161,7 @@ The four pillars of HFrEF therapy (ACC/AHA 2022):
 
 ### Matching Strategy
 
-```
+```text
 medication_name = fhir_med_text.lower()
 
 is_on_insulin = "insulin" in medication_name
@@ -182,6 +185,7 @@ is_on_statin = any(drug in medication_name for drug in
 ## Clinical Comorbidity Patterns
 
 Common co-occurring conditions to watch for during analysis:
+
 - **Cardiorenal-metabolic overlap**: Diabetes + Hypertension + CKD occur together in ~30% of diabetic patients
 - **Heart failure + CKD**: eGFR < 30 limits medication options (spironolactone, SGLT2i dose adjustment)
 - **Diabetes + CAD**: Statin therapy should be high-intensity; GLP-1/SGLT2i have cardiovascular benefit

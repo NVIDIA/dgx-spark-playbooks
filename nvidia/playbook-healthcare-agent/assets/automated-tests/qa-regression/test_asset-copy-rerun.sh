@@ -34,12 +34,14 @@ grep -F 'if [ ! -f .env ]; then' "$INSTRUCTIONS" >/dev/null \
     || fail "Step 2 does not guard creation of .env"
 grep -F 'cp .env.example .env' "$INSTRUCTIONS" >/dev/null \
     || fail "Step 2 does not create .env from the example"
+# shellcheck disable=SC2088 # literal '~/' text matched in instructions.md, not a path
 grep -F '~/client-hardware-playbooks/${MODEL}' "$INSTRUCTIONS" >/dev/null \
     || fail "Step 2 no longer uses the converged MODEL path"
 
 if grep -F 'cp -r "$PLAYBOOK_DIR/assets"' "$INSTRUCTIONS" >/dev/null; then
     fail "unsafe cp -r assets command is still present"
 fi
+# shellcheck disable=SC2088 # literal '~/' text matched in instructions.md, not a path
 if grep -F '~/client-hardware-playbooks/nvidia/${MODEL}' "$INSTRUCTIONS" >/dev/null; then
     fail "MODEL path duplicates the nvidia repository component"
 fi

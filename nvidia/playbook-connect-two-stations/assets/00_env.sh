@@ -63,13 +63,16 @@ case "${CX8_SSH_STRICT_HOST_KEY_CHECKING}" in
     ;;
 esac
 
+# shellcheck disable=SC2034 # used by lib_pair.sh and the numbered scripts that source this file
 SSH_OPTS=(
   -o "StrictHostKeyChecking=${CX8_SSH_STRICT_HOST_KEY_CHECKING}"
   -o ServerAliveInterval=30
   -o ServerAliveCountMax=4
 )
 
+# shellcheck disable=SC2034 # used by the numbered scripts that source this file via lib_pair.sh
 remote_a="${CX8_OS_USER}@${CX8_A_HOST}"
+# shellcheck disable=SC2034 # used by the numbered scripts that source this file via lib_pair.sh
 remote_b="${CX8_OS_USER}@${CX8_B_HOST}"
 
 if [[ -z "${CX8_A_HOST}" || -z "${CX8_B_HOST}" ]]; then

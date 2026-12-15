@@ -24,7 +24,7 @@ export default function DocumentDataPage() {
       <p className="mb-4 text-muted-foreground">
         Process documents to extract knowledge triples and generate embeddings using LangChain.
       </p>
-      
+
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
         <div className="xl:col-span-1">
           <DocumentProcessor className="sticky top-8" />
@@ -43,4 +43,4 @@ export default function DocumentDataPage() {
       </div>
     </div>
   );
-} 
+}

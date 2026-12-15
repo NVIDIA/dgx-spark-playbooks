@@ -37,16 +37,16 @@ export function setStopProcessing(): void {
 export async function POST(request: NextRequest) {
   try {
     console.log('Stop processing request received')
-    
+
     // Set the global flag to stop processing
     shouldStopProcessing = true
-    
+
     // You could also implement more sophisticated cancellation here
     // such as canceling ongoing HTTP requests, clearing queues, etc.
-    
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Processing stop signal sent' 
+
+    return NextResponse.json({
+      success: true,
+      message: 'Processing stop signal sent'
     })
   } catch (error) {
     console.error('Error stopping processing:', error)
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   // Allow checking the current stop status
-  return NextResponse.json({ 
-    shouldStop: shouldStopProcessing 
+  return NextResponse.json({
+    shouldStop: shouldStopProcessing
   })
 }

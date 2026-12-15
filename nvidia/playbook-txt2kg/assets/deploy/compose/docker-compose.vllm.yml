@@ -86,10 +86,6 @@ services:
     container_name: vllm-service
     ports:
       - '8001:8001'
-    runtime: nvidia
-    gpus: all
-    devices:
-      - /dev/nvidia0:/dev/nvidia0
     ipc: host
     ulimits:
       memlock: -1
@@ -105,7 +101,6 @@ services:
       - VLLM_KV_CACHE_DTYPE=auto
       - VLLM_PORT=8001
       - VLLM_HOST=0.0.0.0
-      - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
       - CUDA_VISIBLE_DEVICES=0
       - NCCL_DEBUG=INFO
@@ -123,8 +118,10 @@ services:
       resources:
         reservations:
           devices:
-            - driver: nvidia
-              count: 1
+            # Device requests work without a named NVIDIA OCI runtime.
+            # start.sh selects native CDI when the daemon discovers an NVIDIA GPU.
+            - driver: ${TXT2KG_GPU_DRIVER:-nvidia}
+              device_ids: ["${TXT2KG_GPU_DEVICE:-0}"]
               capabilities: [gpu]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]

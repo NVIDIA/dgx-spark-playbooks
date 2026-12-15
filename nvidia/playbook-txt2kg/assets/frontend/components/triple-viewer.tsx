@@ -74,8 +74,8 @@ function EntityEditor({ entity, onSave, onCancel }: EntityEditorProps) {
         >
           <X className="h-4 w-4" />
         </button>
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           aria-label="Save entity changes"
           className="p-2 text-primary hover:text-primary/80 rounded-full hover:bg-primary/10"
         >
@@ -102,7 +102,7 @@ export function TripleViewer() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const dropdownRef = useRef<HTMLDivElement>(null)
-  
+
   // Delete confirmation dialog state
   const [showDeleteTripleDialog, setShowDeleteTripleDialog] = useState(false)
   const [tripleToDelete, setTripleToDelete] = useState<{ index: number, triple: Triple } | null>(null)
@@ -130,14 +130,14 @@ export function TripleViewer() {
       : null
 
   // Filter documents based on search query
-  const filteredDocs = processedDocs.filter(doc => 
+  const filteredDocs = processedDocs.filter(doc =>
     doc.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   // Extract unique entities from triples
   const getUniqueEntities = () => {
     if (!selectedDoc?.triples) return [];
-    
+
     const entitiesSet = new Set<string>();
     selectedDoc.triples.forEach(triple => {
       if (triple.subject && typeof triple.subject === 'string') {
@@ -147,7 +147,7 @@ export function TripleViewer() {
         entitiesSet.add(triple.object);
       }
     });
-    
+
     return Array.from(entitiesSet).sort();
   };
 
@@ -193,7 +193,7 @@ export function TripleViewer() {
       setShowDeleteTripleDialog(true)
     }
   }
-  
+
   const confirmDeleteTriple = () => {
     if (selectedDoc && tripleToDelete !== null) {
       deleteTriple(selectedDoc.id, tripleToDelete.index)
@@ -266,31 +266,31 @@ export function TripleViewer() {
       // Create new triples array with updated entity names
       const updatedTriples = selectedDoc.triples.map(triple => {
         const updatedTriple = { ...triple };
-        
+
         // Update subject if it matches the old entity name
         if (updatedTriple.subject === oldEntity) {
           updatedTriple.subject = newEntity;
         }
-        
+
         // Update object if it matches the old entity name
         if (updatedTriple.object === oldEntity) {
           updatedTriple.object = newEntity;
         }
-        
+
         return updatedTriple;
       });
-      
+
       // Update the document with the new triples
       updateTriples(selectedDoc.id, updatedTriples);
     }
-    
+
     // Reset editing state
     setEditingEntityIndex(null);
   };
 
   const handleAddEntity = () => {
     if (!newEntityName.trim() || !selectedDoc) return
-    
+
     // Add a self-referential triple: "entity" is "entity"
     // This is a simple way to add an entity to the graph
     const selfReferentialTriple: Triple = {
@@ -298,10 +298,10 @@ export function TripleViewer() {
       predicate: 'is',
       object: newEntityName.trim()
     }
-    
+
     // Add the new triple to the document
     addTriple(selectedDoc.id, selfReferentialTriple)
-    
+
     // Reset state
     setNewEntityName('')
     setIsAddingEntity(false)
@@ -312,14 +312,14 @@ export function TripleViewer() {
     setEntityToDelete(entity)
     setShowDeleteEntityDialog(true)
   };
-  
+
   const confirmDeleteEntity = () => {
     if (selectedDoc && selectedDoc.triples && entityToDelete) {
       // Filter out all triples that contain the entity
-      const filteredTriples = selectedDoc.triples.filter(triple => 
+      const filteredTriples = selectedDoc.triples.filter(triple =>
         triple.subject !== entityToDelete && triple.object !== entityToDelete
       );
-      
+
       // Update the document with the filtered triples
       updateTriples(selectedDoc.id, filteredTriples);
     }
@@ -369,7 +369,7 @@ export function TripleViewer() {
   const storeAllTriplesInGraphDb = async () => {
     // Get all documents with triples
     const docsWithTriples = documents.filter(doc => doc.triples && doc.triples.length > 0);
-    
+
     if (docsWithTriples.length === 0) {
       alert("No documents with triples to store in the database");
       return;
@@ -381,7 +381,7 @@ export function TripleViewer() {
 
       // Collect all triples from all documents
       const allTriples = docsWithTriples.flatMap(doc => doc.triples || []);
-      
+
       const response = await fetch('/api/graph-db/triples', {
         method: 'POST',
         headers: {
@@ -442,9 +442,9 @@ export function TripleViewer() {
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
-            
+
             {isDropdownOpen && (
-              <div 
+              <div
                 className="absolute z-10 mt-1 w-full bg-card border border-border rounded-lg shadow-lg max-h-64 overflow-y-auto"
                 role="listbox"
                 aria-label="Processed documents"
@@ -488,31 +488,31 @@ export function TripleViewer() {
             )}
           </div>
         </div>
-        
+
         {/* Primary Action - Store All Documents */}
         <div className="flex justify-end">
           <button
             onClick={storeAllTriplesInGraphDb}
             disabled={isStoringToDb || documents.filter(doc => doc.triples && doc.triples.length > 0).length === 0}
             className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-medium rounded-lg transition-all shadow-xs ${
-              storeStatus === 'success' 
-                ? 'bg-green-50 border border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400' 
-                : storeStatus === 'error' 
-                  ? 'bg-red-50 border border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400' 
+              storeStatus === 'success'
+                ? 'bg-green-50 border border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400'
+                : storeStatus === 'error'
+                  ? 'bg-red-50 border border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400'
                   : 'bg-nvidia-green hover:bg-nvidia-green/90 text-white border-nvidia-green hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed'
             }`}
           >
             <Database className="h-4 w-4" />
             <span>
-              {storeStatus === 'loading' ? 'Storing All Documents...' : 
-               storeStatus === 'success' ? 'All Documents Stored!' : 
-               storeStatus === 'error' ? 'Failed' : 
+              {storeStatus === 'loading' ? 'Storing All Documents...' :
+               storeStatus === 'success' ? 'All Documents Stored!' :
+               storeStatus === 'error' ? 'Failed' :
                'Store All in Graph DB'}
             </span>
           </button>
         </div>
       </div>
-      
+
       {selectedDoc && (
         <>
           {/* Knowledge Graph Stats */}
@@ -535,10 +535,10 @@ export function TripleViewer() {
           {/* Tab Navigation */}
           <div className="mb-6">
             <div className="inline-flex items-center justify-center rounded-xl bg-muted/20 border border-border/15 p-2 shadow-xs backdrop-blur-xs w-fit">
-              <button 
+              <button
                 onClick={() => setViewMode('triples')}
                 className={`inline-flex items-center justify-center gap-3 whitespace-nowrap rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200 hover:bg-background/60 ${
-                  viewMode === 'triples' 
+                  viewMode === 'triples'
                     ? 'bg-background text-foreground shadow-xs border border-border/20'
                     : 'text-muted-foreground'
                 }`}
@@ -548,10 +548,10 @@ export function TripleViewer() {
                 </div>
                 <span>Triples</span>
               </button>
-              <button 
+              <button
                 onClick={() => setViewMode('entities')}
                 className={`inline-flex items-center justify-center gap-3 whitespace-nowrap rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200 hover:bg-background/60 ${
-                  viewMode === 'entities' 
+                  viewMode === 'entities'
                     ? 'bg-background text-foreground shadow-xs border border-border/20'
                     : 'text-muted-foreground'
                 }`}
@@ -562,7 +562,7 @@ export function TripleViewer() {
                 <span>Entities</span>
               </button>
             </div>
-            
+
             {selectedDoc.chunkCount && selectedDoc.chunkCount > 1 && (
               <div className="flex justify-end items-center mt-4">
                 <span className="text-xs px-3 py-1.5 rounded-full bg-nvidia-green/10 text-nvidia-green border border-nvidia-green/20 font-medium">
@@ -604,10 +604,10 @@ export function TripleViewer() {
                         onClick={storeInGraphDb}
                         disabled={isStoringToDb || !selectedDoc.triples || selectedDoc.triples.length === 0}
                         className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg transition-all shadow-xs ${
-                          storeStatus === 'success' 
-                            ? 'bg-green-50 border border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400' 
-                            : storeStatus === 'error' 
-                              ? 'bg-red-50 border border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400' 
+                          storeStatus === 'success'
+                            ? 'bg-green-50 border border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400'
+                            : storeStatus === 'error'
+                              ? 'bg-red-50 border border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400'
                               : 'bg-background border border-border hover:bg-muted/50 text-foreground hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed'
                         }`}
                       >
@@ -615,14 +615,14 @@ export function TripleViewer() {
                         <span>
                           {storeStatus === 'loading' ? 'Storing...' :
                            storeStatus === 'success' ? 'Stored!' :
-                           storeStatus === 'error' ? 'Failed' : 
+                           storeStatus === 'error' ? 'Failed' :
                            'Store in Graph DB'}
                         </span>
                       </button>
 
                       <div className="relative">
-                        <button 
-                          onClick={() => setShowExportMenu(!showExportMenu)} 
+                        <button
+                          onClick={() => setShowExportMenu(!showExportMenu)}
                           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-background border border-border hover:bg-muted/50 text-foreground rounded-lg transition-all shadow-xs hover:shadow-md relative z-40"
                         >
                           <Download className="h-4 w-4" />
@@ -751,7 +751,7 @@ export function TripleViewer() {
                       : "No Entities Found"}
                   </h3>
                 </div>
-                
+
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Primary Action - Add Entity */}
                   <button
@@ -764,8 +764,8 @@ export function TripleViewer() {
 
                   {/* Secondary Action - Export */}
                   <div className="relative">
-                    <button 
-                      onClick={() => setShowExportMenu(!showExportMenu)} 
+                    <button
+                      onClick={() => setShowExportMenu(!showExportMenu)}
                       className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-background border border-border hover:bg-muted/50 text-foreground rounded-lg transition-all shadow-xs hover:shadow-md relative z-40"
                     >
                       <Download className="h-4 w-4" />
@@ -806,7 +806,7 @@ export function TripleViewer() {
                         className="flex-1 bg-background border border-border rounded-lg p-3 text-sm text-foreground focus:ring-2 focus:ring-nvidia-green/50 focus:border-nvidia-green transition-colors"
                         placeholder="Enter entity name"
                       />
-                      <button 
+                      <button
                         onClick={handleAddEntity}
                         disabled={!newEntityName.trim()}
                         className="inline-flex items-center gap-2 px-4 py-3 text-sm font-medium bg-nvidia-green hover:bg-nvidia-green/90 text-white rounded-lg transition-all shadow-xs hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
@@ -814,7 +814,7 @@ export function TripleViewer() {
                         <Plus className="h-4 w-4" />
                         <span>Add</span>
                       </button>
-                      <button 
+                      <button
                         onClick={() => {
                           setIsAddingEntity(false)
                           setNewEntityName('')
@@ -885,7 +885,7 @@ export function TripleViewer() {
           )}
         </>
       )}
-      
+
       {/* Delete Triple Confirmation Dialog */}
       <AlertDialog open={showDeleteTripleDialog} onOpenChange={setShowDeleteTripleDialog}>
         <AlertDialogContent>
@@ -909,7 +909,7 @@ export function TripleViewer() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setTripleToDelete(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={confirmDeleteTriple}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -918,7 +918,7 @@ export function TripleViewer() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      
+
       {/* Delete Entity Confirmation Dialog */}
       <AlertDialog open={showDeleteEntityDialog} onOpenChange={setShowDeleteEntityDialog}>
         <AlertDialogContent>
@@ -936,7 +936,7 @@ export function TripleViewer() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setEntityToDelete(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={confirmDeleteEntity}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -948,4 +948,3 @@ export function TripleViewer() {
     </div>
   )
 }
-

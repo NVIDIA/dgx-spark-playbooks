@@ -15,6 +15,7 @@ Before running any benchmarks, ensure the following prerequisites are met for yo
 ## This guide includes benchmarking instructions for:
 
 ### Single Spark
+
 - **[TensorRT-LLM (TRT-LLM)](#tensorrt-llm-trt-llm)**
   - [Offline](#offline-benchmark)
   - [Online](#online-benchmark)
@@ -31,6 +32,7 @@ Before running any benchmarks, ensure the following prerequisites are met for yo
 - **[Fine-tuning](#fine-tuning)**
 
 ### Dual Spark
+
 - [Measure bandwidth for Dual Spark setup](#measure-bw-between-dual-sparks)
 - [Measure RDMA latency between Dual Sparks](#measure-rdma-latency-between-dual-sparks)
 
@@ -45,17 +47,19 @@ Before running any benchmarks, ensure the following prerequisites are met for yo
 - **Offline**: Raw model throughput/latency under synthetic load without HTTP stack, no scheduler overhead.
 - **Online**: End-to-end serving performance through trtllm-serve (HTTP + scheduler + KV cache).
 
-For more details, visit [trtllm-bench](https://github.com/NVIDIA/TensorRT-LLM/tree/main/benchmarks/cpp) and [trtllm-serve](https://github.com/NVIDIA/TensorRT-LLM/tree/main/tensorrt_llm/serve) official documentation.
+For more details, visit [trtllm-bench](https://nvidia.github.io/TensorRT-LLM/performance/perf-benchmarking.html) and [trtllm-serve](https://github.com/NVIDIA/TensorRT-LLM/tree/main/tensorrt_llm/serve) official documentation.
 
 ### Prerequisites (applies to Offline & Online)
 
 #### 1) Docker permissions
+
 ```bash
 sudo usermod -aG docker $USER
 newgrp docker
 ```
 
 #### 2) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -128,6 +132,7 @@ trtllm-bench -m "$MODEL_HANDLE" throughput \
 ### Online Benchmark
 
 #### Terminal 1 -  run the TRT-LLM server
+
 ```bash
 # -------------------------------
 # Launch TensorRT-LLM OpenAI server
@@ -158,6 +163,7 @@ trtllm-serve serve "$MODEL_HANDLE" \
 ```
 
 #### Terminal 2 - run the client (vLLM's built-in bench)
+
 ```bash
 export MODEL_HANDLE="openai/gpt-oss-20b"
 export ISL=128
@@ -201,7 +207,7 @@ vllm bench serve \
 - **Offline**: Raw model throughput/latency under synthetic load without HTTP stack, no scheduler overhead.
 - **Online**: End-to-end serving performance through vLLM (HTTP + scheduler + KV cache).
 
-For more details, visit [vllm benchmarking official documentation](https://docs.vllm.ai/en/latest/getting_started/benchmarking.html)
+For more details, visit [vllm benchmarking official documentation](https://docs.vllm.ai/en/latest/benchmarking/cli/)
 
 ### Prerequisites (applies to Offline & Online)
 
@@ -213,6 +219,7 @@ newgrp docker
 ```
 
 #### 2) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -261,6 +268,7 @@ vllm bench throughput \
 ### Online Benchmark
 
 #### Terminal 1 - run the vLLM server
+
 ```bash
 # -------------------------------
 # Launch vLLM OpenAI server
@@ -287,6 +295,7 @@ vllm serve "$MODEL_HANDLE" \
 ```
 
 #### Terminal 2 - run the client benchmark
+
 ```bash
 export MODEL_HANDLE="openai/gpt-oss-20b"
 export ISL=128
@@ -330,7 +339,7 @@ vllm bench serve \
 - **Offline**: Raw model throughput/latency under synthetic load without HTTP stack, no scheduler overhead.
 - **Online**: End-to-end serving performance through SGLang (HTTP + scheduler + KV cache).
 
-For more details, visit [SGLang benchmarking official documentation](https://sgl-project.github.io/references/benchmark.html)
+For more details, visit [SGLang benchmarking official documentation](https://docs.sglang.io/docs/developer_guide/benchmark_and_profiling)
 
 ### Prerequisites (applies to Offline & Online)
 
@@ -342,6 +351,7 @@ newgrp docker
 ```
 
 #### 2) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -370,7 +380,7 @@ docker run \
   -e HF_TOKEN="$HF_TOKEN" \
   -e MODEL_HANDLE="$MODEL_HANDLE" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
-  lmsysorg/sglang:latest-cu130 \
+  lmsysorg/sglang:v0.5.23-cu130 \
   bash -lc '
 python3 -m sglang.bench_offline_throughput \
   --model-path "$MODEL_HANDLE" \
@@ -382,6 +392,7 @@ python3 -m sglang.bench_offline_throughput \
 ### Online Benchmark
 
 #### Terminal 1 - run the SGLang server
+
 ```bash
 # -------------------------------
 # Launch SGLang HTTP Server
@@ -394,7 +405,7 @@ docker run \
   -e HF_TOKEN="$HF_TOKEN" \
   -e MODEL_HANDLE="$MODEL_HANDLE" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
-  lmsysorg/sglang:latest-cu130 \
+  lmsysorg/sglang:v0.5.23-cu130 \
   bash -lc '
 python3 -m sglang.launch_server \
   --model-path "$MODEL_HANDLE" \
@@ -408,6 +419,7 @@ python3 -m sglang.launch_server \
 ```
 
 #### Terminal 2 - run the client benchmark
+
 ```bash
 # -------------------------------
 # SGLang Online Benchmark Client
@@ -417,7 +429,7 @@ docker run \
   --network host \
   -e HF_TOKEN="$HF_TOKEN" \
   -e MODEL_HANDLE="$MODEL_HANDLE" \
-  lmsysorg/sglang:latest-cu130 \
+  lmsysorg/sglang:v0.5.23-cu130 \
   bash -lc '
 python3 -m sglang.bench_serving \
   --backend sglang \
@@ -448,6 +460,7 @@ For more details, visit [Github Discussion](https://github.com/ggml-org/llama.cp
 DGX Spark uses a long-term supported (LTS) base software stack, so the host OS, driver, and CUDA toolkit are updated together on a fixed release cadence. To access the latest CUDA features and performance improvements, users should run NVIDIA NGC containers (PyTorch, vLLM, TensorRT-LLM, etc.), which are validated for DGX Spark and include newer CUDA toolkits without modifying the host system. If required, users may also install CUDA directly via Debian packages; however, this approach is not recommended for most users and falls outside the supported DGX OS stack.
 
 #### 1) Launch the latest pytorch container from NGC.
+
 ```bash
 export HF_TOKEN="<your_huggingface_token>"       # optional if model is public
 docker run --rm -it \
@@ -461,6 +474,7 @@ docker run --rm -it \
 ```
 
 #### 2) Clone and build the latest Llama.cpp
+
 ```bash
 # -------------------------------
 # Clone and build Llama.cpp
@@ -478,6 +492,7 @@ cmake --build build --config Release -j
 ```
 
 #### 3) Download model weights
+
 ```bash
 # -------------------------------
 # Download GGUF model
@@ -489,6 +504,7 @@ curl -L -o gpt-oss-20b-mxfp4.gguf https://huggingface.co/ggml-org/gpt-oss-20b-GG
 ```
 
 #### 4) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -501,6 +517,7 @@ export MAX_TOKENS=$((ISL + OSL))
 ```
 
 ### Offline Benchmark
+
 ```bash
 # -------------------------------
 # Llama.cpp Offline Benchmark
@@ -518,6 +535,7 @@ export MAX_TOKENS=$((ISL + OSL))
 ### Online Benchmark
 
 #### Terminal 1 - run the server
+
 ```bash
 # -------------------------------
 # Launch Llama.cpp Server
@@ -534,6 +552,7 @@ export MAX_TOKENS=$((ISL + OSL))
 ```
 
 #### Terminal 2 - run the client
+
 ```bash
 # -------------------------------
 # Launch Benchmark Client
@@ -552,6 +571,7 @@ curl -s -H "Content-Type: application/json" \
 ## Image Generation
 
 This benchmark evaluates diffusion model performance using TensorRT-based pipelines for:
+
 - Flux.1 Schnell
 - SDXL 1.0
 
@@ -560,12 +580,14 @@ You will measure image generation latency and throughput for text-to-image workl
 ### Prerequisites
 
 #### 1) Docker permissions
+
 ```bash
 sudo usermod -aG docker $USER
 newgrp docker
 ```
 
 #### 2) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -574,6 +596,7 @@ export HF_TOKEN="<your_huggingface_token>"
 ```
 
 #### 3) Launch latest PyTorch container
+
 ```bash
 docker run --rm -it \
   --gpus all \
@@ -584,6 +607,7 @@ docker run --rm -it \
 ```
 
 #### 4) Inside the container
+
 ```bash
 git clone https://github.com/NVIDIA/TensorRT.git -b main --single-branch
 cd TensorRT/demo/Diffusion
@@ -598,6 +622,7 @@ apt-get install -y libgl1 libglib2.0-0 libsm6 libxrender1 libxext6
 ```
 
 ### Flux.1 Schnell:
+
 ```bash
 # -------------------------------
 # Flux.1 Schnell txt2img Benchmark
@@ -614,6 +639,7 @@ python3 demo_txt2img_flux.py "a beautiful photograph of Mt. Fuji during cherry b
 ```
 
 ### SDXL 1.0:
+
 ```bash
 # -------------------------------
 # SDXL 1.0 txt2img Benchmark
@@ -635,6 +661,7 @@ python3 demo_txt2img_xl.py "a beautiful photograph of Mt. Fuji during cherry blo
 ### What this measures
 
 This benchmark evaluates training performance (step time, throughput, memory usage) for different fine-tuning strategies on DGX Spark:
+
 - LoRA fine-tuning for parameter-efficient adaptation of Llama 3 8B
 - qLoRA fine-tuning for memory-efficient fine-tuning of Llama 3 70B
 - Full fine-tuning of a smaller Llama 3 3B model
@@ -642,12 +669,14 @@ This benchmark evaluates training performance (step time, throughput, memory usa
 ### Prerequisites
 
 #### 1) Docker permissions
+
 ```bash
 sudo usermod -aG docker $USER
 newgrp docker
 ```
 
 #### 2) Set environment variables
+
 ```bash
 # -------------------------------
 # Environment Setup
@@ -656,6 +685,7 @@ export HF_TOKEN="<your_huggingface_token>"
 ```
 
 #### 3) Launch latest PyTorch container
+
 ```bash
 docker run --rm -it \
   --gpus all \
@@ -666,6 +696,7 @@ docker run --rm -it \
 ```
 
 #### 4) Inside the container
+
 ```bash
 # Install dependencies
 pip install transformers peft datasets "trl==0.26.2" "bitsandbytes==0.49.1"
@@ -679,6 +710,7 @@ export BNB_CUDA_VERSION=130
 ```
 
 ### LoRA Fine-tuning
+
 ```bash
 # -------------------------------
 # Llama 3 8B LoRA Fine-tuning
@@ -687,6 +719,7 @@ python Llama3_8B_LoRA_finetuning.py --use_torch_compile
 ```
 
 ### qLoRA Fine-tuning
+
 ```bash
 # -------------------------------
 # Llama 3 70B qLoRA Fine-tuning
@@ -695,6 +728,7 @@ python Llama3_70B_qLoRA_finetuning.py
 ```
 
 ### Full Fine-tuning
+
 ```bash
 # -------------------------------
 # Llama 3 3B Full Fine-tuning
@@ -710,23 +744,28 @@ python Llama3_3B_full_finetuning.py --use_torch_compile
 
 DGX Spark systems support high-bandwidth, low-latency interconnects over QSFP ports.
 Bandwidth between two Sparks can be validated at two different layers:
+
 - [GPU collective bandwidth using NCCL](#gpu-collective-bandwidth-using-nccl)
 - [Raw RDMA fabric bandwidth (RoCE)](#raw-rdma-fabric-bandwidth-roce)
 
 ### GPU collective bandwidth using NCCL
+
 - Follow the instruction here - https://build.nvidia.com/spark/nccl/stacked-sparks
 
 #### What this measures
+
 - This test measures effective GPU collective communication bandwidth using NCCL.
 
 ### Raw RDMA fabric bandwidth (RoCE)
 
 #### What this measures
+
 - This test measures raw point-to-point RDMA bandwidth over the QSFP-connected CX-7 NICs using RoCE.
 
 ### Prerequisites
 
 #### 1) Install perftest tools (on both Sparks)
+
 ```bash
 sudo apt install perftest
 ```
@@ -738,28 +777,33 @@ sudo apt install perftest
 #### Step 1 – Identify devices and logical ports
 
 Run on both Spark systems:
+
 ```bash
 ibdev2netdev
 ```
 
 **Example output (from Spark-1):**
-```
+
+```text
 nvidia@spark-5c2d:~$ ibdev2netdev
 rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)
 rocep1s0f1 port 1 ==> enp1s0f1np1 (Down)
 roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)
 roceP2p1s0f1 port 1 ==> enP2p1s0f1np1 (Down)
 ```
+
 You will use the **Up** interfaces for IP assignment.
 
 **Example output (from Spark-2):**
-```
+
+```text
 nvidia@spark-bd26:~$ ibdev2netdev
 rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)
 rocep1s0f1 port 1 ==> enp1s0f1np1 (Down)
 roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)
 roceP2p1s0f1 port 1 ==> enP2p1s0f1np1 (Down)
 ```
+
 You will use the **Up** interfaces for IP assignment.
 
 #### Step 2 - Assign Manual IPs
@@ -769,6 +813,7 @@ Assign unique subnets to each active port.
 **Note:** Repeat this step after reboot if NetworkManager clears them.
 
 **Spark-1 (HOST)**
+
 ```bash
 # Create the netplan configuration file
 sudo tee /etc/netplan/40-cx7.yaml > /dev/null <<EOF
@@ -789,9 +834,11 @@ EOF
 sudo chmod 600 /etc/netplan/40-cx7.yaml
 sudo netplan apply
 ```
+
 **Note:** Interfaces may differ; use the ones marked **Up**.
 
 **Spark-2 (CLIENT)**
+
 ```bash
 # Create the netplan configuration file
 sudo tee /etc/netplan/40-cx7.yaml > /dev/null <<EOF
@@ -812,6 +859,7 @@ EOF
 sudo chmod 600 /etc/netplan/40-cx7.yaml
 sudo netplan apply
 ```
+
 **Note:** Interfaces may differ; use the ones marked **Up**.
 
 #### Step 3 – Run Bandwidth Test
@@ -821,27 +869,35 @@ Open two terminals on each Spark (4 total).
 **Note:** Make sure ports 12000 and 12001 are open and not in use.
 
 **Spark-1 (HOST) - Terminal 1**
+
 ```bash
 ib_write_bw -d rocep1s0f0 -i 1 -p 12000 -F --report_gbits --run_infinitely
 ```
+
 **Note:** Replace device names with your actual **Up** interfaces. (replace `rocep1s0f0` with your `<HOST_NIC1_INTERFACE>`)
 
 **Spark-1 (HOST) - Terminal 2**
+
 ```bash
 ib_write_bw -d roceP2p1s0f0 -i 1 -p 12001 -F --report_gbits --run_infinitely
 ```
+
 **Note:** Replace device names with your actual **Up** interfaces. (replace `roceP2p1s0f0` with your `<HOST_NIC2_INTERFACE>`)
 
 **Spark-2 (CLIENT) - Terminal 1**
+
 ```bash
 ib_write_bw -d rocep1s0f0 -i 1 -p 12000 -F --report_gbits 192.168.200.12 --run_infinitely
 ```
+
 **Note:** Replace device names with your actual **Up** interfaces. (replace `rocep1s0f0` with your `<CLIENT_NIC1_INTERFACE>`)
 
 **Spark-2 (CLIENT) - Terminal 2**
+
 ```bash
 ib_write_bw -d roceP2p1s0f0 -i 1 -p 12001 -F --report_gbits 192.168.201.12 --run_infinitely
 ```
+
 **Note:** Replace device names with your actual **Up** interfaces. (replace `roceP2p1s0f0` with your `<CLIENT_NIC2_INTERFACE>`)
 
 #### STEP 4 – Monitor Bandwidth
@@ -849,7 +905,8 @@ ib_write_bw -d roceP2p1s0f0 -i 1 -p 12001 -F --report_gbits 192.168.201.12 --run
 **Example client output:**
 
 **Client-1 Output**
-```
+
+```text
 nvidia@spark-bd26:~$ ib_write_bw -d rocep1s0f0 -i 1 -p 12000 -F --report_gbits 192.168.200.12 --run_infinitely
   WARNING: BW peak won't be measured in this run.
 ---------------------------------------------------------------------------------------
@@ -882,7 +939,8 @@ nvidia@spark-bd26:~$ ib_write_bw -d rocep1s0f0 -i 1 -p 12000 -F --report_gbits 1
 ```
 
 **Client-2 Output**
-```
+
+```text
 nvidia@spark-bd26:~$ ib_write_bw -d roceP2p1s0f0 -i 1 -p 12001 -F --report_gbits 192.168.201.12 --run_infinitely
  WARNING: BW peak won't be measured in this run.
 ---------------------------------------------------------------------------------------
@@ -935,6 +993,7 @@ This measures RDMA write latency on a single QSFP link.
 Open two terminals (one per Spark).
 
 **Spark-1 (HOST)**
+
 ```bash
 ib_write_lat -d rocep1s0f0 -i 1 -p 13000 -F
 ```
@@ -942,6 +1001,7 @@ ib_write_lat -d rocep1s0f0 -i 1 -p 13000 -F
 Replace `rocep1s0f0` with your actual **Up** RDMA device from `ibdev2netdev`.
 
 **Spark-2 (CLIENT)**
+
 ```bash
 ib_write_lat -d rocep1s0f0 -i 1 -p 13000 -F 192.168.200.12
 ```
@@ -953,13 +1013,19 @@ This measures RDMA read latency on the second QSFP link.
 Open two terminals (one per Spark).
 
 **Spark-1 (HOST)**
+
 ```bash
-ib_read_lat -d rocep1s0f0 -i 1 -p 13001 -F
+ib_read_lat -d roceP2p1s0f0 -i 1 -p 13001 -F
 ```
 
 **Spark-2 (CLIENT)**
+
 ```bash
-ib_read_lat -d rocep1s0f0 -i 1 -p 13001 -F 192.168.201.12
+ib_read_lat -d roceP2p1s0f0 -i 1 -p 13001 -F 192.168.201.12
 ```
 
 Note: RDMA latency is a per-link metric and should be measured on a single QSFP link at a time. Latency values are not aggregated across multiple links.
+
+Use the actual **Up** RDMA device associated with the peer subnet on each host.
+The examples above use the first path for write latency and the second path for
+read latency.

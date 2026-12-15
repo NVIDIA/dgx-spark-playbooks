@@ -54,11 +54,11 @@ export default function MetricsPage() {
       try {
         // Fetch real metrics from the API endpoint
         const response = await fetch('/api/metrics');
-        
+
         if (!response.ok) {
           throw new Error(`Failed to fetch metrics: ${response.statusText}`);
         }
-        
+
         const data = await response.json();
         setMetrics(data);
       } catch (error) {
@@ -119,27 +119,27 @@ export default function MetricsPage() {
             </Link>
             <h1 className="text-xl font-bold ml-4">RAG Performance Metrics</h1>
           </div>
-          
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={refreshMetrics} 
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refreshMetrics}
             disabled={isLoading}
             className="flex items-center gap-2"
           >
             {isLoading ? (
               <div className="h-4 w-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
             ) : (
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                width="16" 
-                height="16" 
-                viewBox="0 0 24 24" 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="2" 
-                strokeLinecap="round" 
-                strokeLinejoin="round" 
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 className="h-4 w-4"
               >
                 <path d="M21 2v6h-6"></path>
@@ -150,11 +150,11 @@ export default function MetricsPage() {
             )}
             Refresh
           </Button>
-          
+
           {/* Fix Logs Button */}
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={async () => {
               try {
                 setIsLoading(true);
@@ -183,16 +183,16 @@ export default function MetricsPage() {
             disabled={isLoading}
             className="flex items-center gap-2 ml-2"
           >
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              width="16" 
-              height="16" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="currentColor" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               className="h-4 w-4"
             >
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -201,7 +201,7 @@ export default function MetricsPage() {
             Fix Logs
           </Button>
         </div>
-        
+
         {isLoading ? (
           <div className="flex justify-center items-center h-64">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -211,9 +211,9 @@ export default function MetricsPage() {
             <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
             <h3 className="text-lg font-semibold mb-2">Failed to load metrics</h3>
             <p className="text-muted-foreground text-center max-w-md">{error}</p>
-            <Button 
-              variant="outline" 
-              size="sm" 
+            <Button
+              variant="outline"
+              size="sm"
               onClick={refreshMetrics}
               className="mt-4"
             >
@@ -243,7 +243,7 @@ export default function MetricsPage() {
                 </div>
               </CardContent>
             </Card>
-            
+
             {/* Performance Stats */}
             <Card className="glass-card">
               <CardHeader className="pb-2">
@@ -279,7 +279,7 @@ export default function MetricsPage() {
                 </div>
               </CardContent>
             </Card>
-            
+
             {/* Precision Metrics - Only show if we have real data */}
             {(metrics.precision > 0 || metrics.recall > 0) && (
               <Card className="glass-card">
@@ -309,7 +309,7 @@ export default function MetricsPage() {
                 </CardContent>
               </Card>
             )}
-            
+
             {/* Top Queries */}
             <Card className="glass-card md:col-span-2 lg:col-span-1">
               <CardHeader className="pb-2">
@@ -341,7 +341,7 @@ export default function MetricsPage() {
                 </div>
               </CardContent>
             </Card>
-            
+
             {/* Query Log Stats - For Debugging */}
             {metrics.queryLogStats && (
               <Card className="glass-card md:col-span-2 lg:col-span-4 mt-6">
@@ -364,14 +364,14 @@ export default function MetricsPage() {
                     <div className="p-3 bg-muted/20 rounded-md">
                       <div className="text-xs text-muted-foreground">Last Queried At</div>
                       <div className="text-lg font-bold">
-                        {metrics.queryLogStats.lastQueriedAt ? 
-                          new Date(metrics.queryLogStats.lastQueriedAt).toLocaleString() : 
+                        {metrics.queryLogStats.lastQueriedAt ?
+                          new Date(metrics.queryLogStats.lastQueriedAt).toLocaleString() :
                           'Never'
                         }
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="mt-4 text-xs text-muted-foreground">
                     <p>If you see query logs but 0 counts, try these steps:</p>
                     <ol className="list-decimal pl-5 mt-2 space-y-1">
@@ -392,4 +392,4 @@ export default function MetricsPage() {
       </main>
     </div>
   );
-} 
+}

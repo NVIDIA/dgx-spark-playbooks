@@ -29,21 +29,21 @@ export async function GET(
     const sessionId = params.sessionId
     const searchParams = request.nextUrl.searchParams.toString()
     const url = `${REMOTE_WEBGPU_SERVICE_URL}/api/stream/${sessionId}${searchParams ? `?${searchParams}` : ''}`
-    
+
     console.log(`Proxying WebRTC stream request to: ${url}`)
-    
+
     const response = await fetch(url, {
       method: 'GET',
     })
-    
+
     if (!response.ok) {
       throw new Error(`Remote WebGPU service responded with ${response.status}: ${response.statusText}`)
     }
-    
+
     // Get the image data as array buffer
     const imageBuffer = await response.arrayBuffer()
     const contentType = response.headers.get('content-type') || 'image/png'
-    
+
     // Return the image with proper headers
     return new NextResponse(imageBuffer, {
       status: 200,
@@ -54,7 +54,7 @@ export async function GET(
         'Expires': '0',
       },
     })
-    
+
   } catch (error) {
     console.error('WebRTC stream proxy error:', error)
     return NextResponse.json(

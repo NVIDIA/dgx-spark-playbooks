@@ -292,6 +292,7 @@ Before training, stop the Streamlit demo with `Ctrl+C` in the terminal.
 
 > [!NOTE]
 > To clear buffer cache after stopping the Streamlit UI (outside the container):
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```
@@ -323,6 +324,7 @@ When finished, shut down the Jupyter kernel and stop the Jupyter server with `Ct
 
 > [!NOTE]
 > To clear buffer cache after stopping Jupyter (outside the container):
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```
@@ -370,6 +372,7 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 
 > [!NOTE]
 > **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
+>
 > ```bash
 > sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > ```

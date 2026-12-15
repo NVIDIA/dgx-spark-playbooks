@@ -91,24 +91,24 @@ async def cluster_graph(request: SimpleClusteringRequest):
     """Simple clustering implementation for testing"""
     try:
         start_time = time.time()
-        
+
         # Simple clustering - just add cluster_index to each node
         clustered_nodes = []
         for i, node in enumerate(request.graph_data.nodes):
             clustered_node = {**node, "cluster_index": i % 10, "node_index": i}
             clustered_nodes.append(clustered_node)
-        
+
         processing_time = time.time() - start_time
-        
+
         result = SimpleClusteringResult(
             clustered_nodes=clustered_nodes,
             processing_time=processing_time,
             mode=request.mode,
             session_id="test-session-123" if request.mode == "webrtc_stream" else None
         )
-        
+
         return result
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -117,7 +117,7 @@ async def stream_frame(session_id: str):
     """Simple streaming endpoint - returns a placeholder"""
     # Return a simple 1x1 PNG pixel as placeholder
     png_data = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xdb\x00\x00\x00\x00IEND\xaeB`\x82'
-    
+
     from fastapi.responses import Response
     return Response(
         content=png_data,

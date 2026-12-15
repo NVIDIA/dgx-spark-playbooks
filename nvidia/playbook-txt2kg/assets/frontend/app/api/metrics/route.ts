@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     const graphDbType = getGraphDbType();
     const graphDbService = getGraphDbService(graphDbType);
     const qdrantService = QdrantService.getInstance();
-    
+
     // Initialize graph database if needed
     if (!graphDbService.isInitialized()) {
       if (graphDbType === 'arangodb') {
@@ -49,28 +49,28 @@ export async function GET(request: NextRequest) {
         );
       }
     }
-    
+
     // Get graph stats from the active graph database
     const graphData = await graphDbService.getGraphData();
-    
+
     // Get unique entities (nodes)
     const uniqueEntities = new Set<string>();
     graphData.nodes.forEach((node: any) => uniqueEntities.add(node.name));
-    
+
     // Get total triples (relationships)
     const totalTriples = graphData.relationships.length;
-    
+
     // Get vector stats from Qdrant if available
     let vectorStats = {
       totalVectors: 0,
       avgQueryTime: 0,
       avgRelevanceScore: 0
     };
-    
+
     try {
       await qdrantService.initialize();
       const stats = await qdrantService.getStats();
-      
+
       vectorStats = {
         totalVectors: stats.totalVectorCount || 0,
         avgQueryTime: stats.averageQueryTime || 0,
@@ -95,12 +95,12 @@ export async function GET(request: NextRequest) {
       if (!queryLoggerService.isInitialized()) {
         await queryLoggerService.initialize();
       }
-      
+
       // Get the logs
       console.log('Getting query logs from file');
       queryLogs = await queryLoggerService.getQueryLogs(25);
       console.log(`Found ${queryLogs.length} query logs from file-based logger`);
-      
+
       // Calculate metrics from the query logs
       if (queryLogs.length > 0) {
         // Calculate metrics from logs with actual data
@@ -144,18 +144,18 @@ export async function GET(request: NextRequest) {
       console.warn('Error getting query logs from file:', error);
       // Keep values at 0 instead of using defaults
     }
-    
+
     // Get top queries from real logs
-    const topQueries = queryLogs.length > 0 
+    const topQueries = queryLogs.length > 0
       ? queryLogs
           .sort((a, b) => b.count - a.count)
           .slice(0, 5)
-          .map(log => ({ 
-            query: log.query, 
-            count: log.count 
+          .map(log => ({
+            query: log.query,
+            count: log.count
           }))
       : [];
-    
+
     // Aggregate metrics
     const metrics = {
       totalTriples,
@@ -174,7 +174,7 @@ export async function GET(request: NextRequest) {
         lastQueriedAt: queryLogs.length > 0 ? queryLogs[0].lastQueried : null
       }
     };
-    
+
     return NextResponse.json(metrics);
   } catch (error) {
     console.error('Error fetching metrics:', error);
@@ -185,4 +185,4 @@ export async function GET(request: NextRequest) {
 
 /**
  * Function to calculate precision and recall has been replaced by real data from query logs
- */ 
+ */
