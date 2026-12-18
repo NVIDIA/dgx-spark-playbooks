@@ -82,7 +82,7 @@ Use the **Claude Code**, **OpenCode**, or **Codex CLI** tab for the base workflo
 - **Risk level:** Low
   - Large model downloads can fail if network connectivity is unstable
   - Ollama must support [`ollama launch`](https://ollama.com/blog/launch) and the default MTP Q4_K_M model tag — verify with `ollama --version` and install from [ollama.com/download](https://ollama.com/download) if needed
-- **Rollback:** Stop Ollama and delete the downloaded model from `~/.ollama/models` (see Cleanup in each agent tab). Cleanup is optional and removes downloaded model files.
+- **Rollback:** With Ollama running, remove the downloaded model with `ollama rm <model>`, then stop the Ollama service if you no longer need it (see Cleanup in each agent tab). Cleanup is optional.
 - **Last Updated:** 08/03/2026
   - Set up Claude Code, OpenCode, or Codex CLI against a local Qwen3.6 model with `ollama launch` on supported hardware platforms
 
@@ -206,19 +206,20 @@ Expected output should show the test passing. When you are done, run `deactivate
 
 ## Step 7. Cleanup
 
-Remove the model and stop services if you no longer need them. Cleanup is optional.
-
-To stop the service:
-
-```bash
-sudo systemctl stop ollama
-```
+Cleanup is optional. Keep Ollama running while you remove the model. Replace the model name below if you pulled a different tag.
 
 > [!WARNING]
 > This will delete the downloaded model files.
 
 ```bash
 ollama rm qwen3.6:35b-a3b-mtp-q4_K_M
+ollama list
+```
+
+Confirm that the removed model no longer appears in the list. If you no longer need the Ollama service, stop it after removing the model.
+
+```bash
+sudo systemctl stop ollama
 ```
 
 ## Step 8. Next steps
@@ -291,15 +292,14 @@ Write a short README checklist for a Python project.
 
 Expected output should show the model responding. When you are done, type `/bye` or press `Ctrl+D` to exit before continuing.
 
-## Step 5. Install and launch OpenCode with Ollama
+## Step 5. Install OpenCode
 
-Install [OpenCode](https://opencode.ai) first, then use Ollama's built-in [launch method](https://ollama.com/blog/launch) to configure it against your local model. Ollama supplies the provider configuration, so no [`opencode.json`](https://opencode.ai/docs/config/) file is required.
+Install [OpenCode](https://opencode.ai). Ollama's built-in [launch method](https://ollama.com/blog/launch) supplies the provider configuration when you start OpenCode in the next step.
 
 ```bash
 curl -fsSL https://opencode.ai/install | bash
 export PATH="$HOME/.opencode/bin:$PATH"
 opencode --version
-ollama launch opencode --model qwen3.6:35b-a3b-mtp-q4_K_M
 ```
 
 The installer adds OpenCode under `~/.opencode/bin`. The `export` command makes it available in the current shell immediately.
@@ -310,11 +310,9 @@ If you want to pre-configure OpenCode without launching immediately:
 ollama launch opencode --config
 ```
 
-Expected output should show OpenCode starting with Ollama preselected as the provider and Qwen3.6 as the model. Qwen3.6 ships with a 256K context window by default.
-
 ## Step 6. Complete a small coding task
 
-Create a tiny repo and let OpenCode implement a function and tests.
+Create a demo project before launching OpenCode. The project starts with a stub function and a failing test.
 
 ```bash
 mkdir -p ~/cli-agent-demo
@@ -332,35 +330,42 @@ source .venv/bin/activate
 python3 -m pip install -U pytest
 ```
 
-In OpenCode:
-
-```text
-Please implement add() in math_utils.py and make sure the test passes.
-```
-
-Run the test:
+From `~/cli-agent-demo`, launch OpenCode with the local model:
 
 ```bash
-python3 -m pytest -q
+ollama launch opencode --model qwen3.6:35b-a3b-mtp-q4_K_M
 ```
 
-Expected output should show the test passing. When you are done, run `deactivate` to exit the virtual environment.
+Check that OpenCode shows Ollama as the provider and Qwen3.6 as the model. Qwen3.6 ships with a 256K context window by default. Enter this prompt:
+
+```text
+Use only relative paths in the current project. Implement add(a, b) in ./math_utils.py and run python3 -m pytest -q against ./test_math_utils.py.
+```
+
+Exit OpenCode and check that `math_utils.py` contains the implementation. From the same directory, run the test yourself:
+
+```bash
+python3 -m pytest -q ./test_math_utils.py
+```
+
+Expect `1 passed`. If you activated a virtual environment, run `deactivate` when you are done.
 
 ## Step 7. Cleanup
 
-Remove the model and stop services if you no longer need them. Cleanup is optional.
-
-To stop the service:
-
-```bash
-sudo systemctl stop ollama
-```
+Cleanup is optional. Keep Ollama running while you remove the model. Replace the model name below if you pulled a different tag.
 
 > [!WARNING]
 > This will delete the downloaded model files.
 
 ```bash
 ollama rm qwen3.6:35b-a3b-mtp-q4_K_M
+ollama list
+```
+
+Confirm that the removed model no longer appears in the list. If you no longer need the Ollama service, stop it after removing the model.
+
+```bash
+sudo systemctl stop ollama
 ```
 
 ## Step 8. Next steps
@@ -481,19 +486,20 @@ Expected output should show the test passing. When you are done, run `deactivate
 
 ## Step 7. Cleanup
 
-Remove the model and stop services if you no longer need them. Cleanup is optional.
-
-To stop the service:
-
-```bash
-sudo systemctl stop ollama
-```
+Cleanup is optional. Keep Ollama running while you remove the model. Replace the model name below if you pulled a different tag.
 
 > [!WARNING]
 > This will delete the downloaded model files.
 
 ```bash
 ollama rm qwen3.6:35b-a3b-mtp-q4_K_M
+ollama list
+```
+
+Confirm that the removed model no longer appears in the list. If you no longer need the Ollama service, stop it after removing the model.
+
+```bash
+sudo systemctl stop ollama
 ```
 
 ## Step 8. Next steps

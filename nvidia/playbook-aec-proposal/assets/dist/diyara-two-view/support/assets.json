@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "id": "Qwen3.8-27B-Q8_0.gguf",
+      "group": "models",
+      "file": "Qwen3.8-27B-Q8_0.gguf",
+      "bytes": 29047086048,
+      "sha256": "a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348",
+      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-Q8_0.gguf"
+    },
+    {
+      "id": "mmproj-F16.gguf",
+      "group": "models",
+      "file": "mmproj-F16.gguf",
+      "bytes": 927607488,
+      "sha256": "cbb841a9ee0636b2ec172f5bb8df2ea8dfeb01e90fe7c6126581d662a0b4e43e",
+      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/mmproj-F16.gguf"
+    },
+    {
+      "id": "v1-5-pruned-emaonly-fp16.safetensors",
+      "group": "image",
+      "file": "v1-5-pruned-emaonly-fp16.safetensors",
+      "bytes": 2132696762,
+      "sha256": "e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916",
+      "url": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/9cfd069101959ca3828bf9c04a4419870832b74f/v1-5-pruned-emaonly-fp16.safetensors"
+    },
+    {
+      "id": "freecad-mcp",
+      "group": "bridge",
+      "file": "freecad-mcp.zip",
+      "bytes": 6831493,
+      "sha256": "f4b917fc9f773e48e501a96dc2ea022f1b6ca7be621d5be3abf8ab3f567a46b0",
+      "url": "https://github.com/neka-nat/freecad-mcp/archive/5dbfe2c80b53c3102bff0723951676e16edf2d84.zip"
+    },
+    {
+      "id": "blender-mcp",
+      "group": "optional-blender",
+      "file": "blender-mcp.zip",
+      "bytes": 637971,
+      "sha256": "5d6a6203fa379cee5af08d841bfdd34f95735f55f4af834c0d1b243bcd4f957d",
+      "url": "https://github.com/ahujasid/blender-mcp/archive/5f8ddaf6e987c4aa0c3467fcc548838b28f64477.zip"
+    },
+    {
+      "id": "bridge-python",
+      "group": "python",
+      "file": "python-3.13.15-amd64.exe",
+      "bytes": 29452944,
+      "sha256": "edec09c4853aeae9ac36efb8c9f95b6b8e2fee65eee56d9767a8b7c69c574403",
+      "url": "https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe"
+    },
+    {
+      "id": "ComfyUI_windows_portable_nvidia.7z",
+      "group": "comfy",
+      "file": "ComfyUI_windows_portable_nvidia.7z",
+      "bytes": 1910039517,
+      "sha256": "6fb005a8269c6f5972a8fb76d7a4fc251578ccc7906671a801b382591c791dd2",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.35.0/ComfyUI_windows_portable_nvidia.7z"
+    },
+    {
+      "id": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "group": "inference",
+      "file": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "bytes": 426314199,
+      "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13132/cudart-llama-bin-win-cuda-13.5-x64.zip"
+    },
+    {
+      "id": "llama-b13132-bin-win-cuda-13.5-x64.zip",
+      "group": "inference",
+      "file": "llama-b13132-bin-win-cuda-13.5-x64.zip",
+      "bytes": 235704026,
+      "sha256": "3b15a668b8babfc45914ff85b1a5e8ec9fc3927dced4fd530be07074913a7e18",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13132/llama-b13132-bin-win-cuda-13.5-x64.zip"
+    },
+    {
+      "id": "ifcopenshell-0.8.4-py311-none-win_amd64.whl",
+      "group": "ifc-freecad",
+      "file": "ifcopenshell-0.8.4-py311-none-win_amd64.whl",
+      "bytes": 24421195,
+      "sha256": "5a03b6c355c023abf2dc19aad0d49b49b936662024e050852eb243aa8a2e0c2d",
+      "url": "https://files.pythonhosted.org/packages/7d/3f/783679dbdda084706d3a15d01582eb7589841e6d970ff39b63a2172670b1/ifcopenshell-0.8.4-py311-none-win_amd64.whl"
+    },
+    {
+      "id": "psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "group": "ifc-freecad",
+      "file": "psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "bytes": 137737,
+      "sha256": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988",
+      "url": "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl"
+    },
+    {
+      "id": "ifcopenshell-0.8.4-py313-none-win_amd64.whl",
+      "group": "ifc-reader",
+      "file": "ifcopenshell-0.8.4-py313-none-win_amd64.whl",
+      "bytes": 24421429,
+      "sha256": "41b9a7493636c30a964ba0375218e20573c32dc31ee50bd6bee9343c3b3e3e8f",
+      "url": "https://files.pythonhosted.org/packages/fe/d8/1a4dae234c2bf3342962d745c052b8c4f5996010f127775e34767d57b1b9/ifcopenshell-0.8.4-py313-none-win_amd64.whl"
+    },
+    {
+      "id": "shapely-2.2.0-cp314-cp314t-win_arm64.whl",
+      "group": "shapely-arm64t",
+      "file": "shapely-2.2.0-cp314-cp314t-win_arm64.whl",
+      "bytes": 1946897,
+      "sha256": "9147ebc3b116a0511dca043937f85caf1a41690815643d5b89c8bc472f51c850",
+      "url": "https://files.pythonhosted.org/packages/07/85/5c0452ee08cfd72b8945ac26fbd5ae559a7af7184aa989a0d83f68f07cf9/shapely-2.2.0-cp314-cp314t-win_arm64.whl"
+    },
+    {
+      "id": "shapely-2.2.0-cp314-cp314-win_arm64.whl",
+      "group": "shapely-arm64",
+      "file": "shapely-2.2.0-cp314-cp314-win_arm64.whl",
+      "bytes": 1936825,
+      "sha256": "c4127c064bc71f8b7f9b3f341d6627ed39977fd0b61a17c68d09179f5e0089ae",
+      "url": "https://files.pythonhosted.org/packages/53/12/3b4977cec6bbaee5d4538d8fbd8ffc75bf764fe3519aafb09d5eefb41daa/shapely-2.2.0-cp314-cp314-win_arm64.whl"
+    },
+    {
+      "id": "diyara-dusk",
+      "group": "tower-environment",
+      "file": "sunset_jhbcentral_4k.hdr",
+      "bytes": 23911312,
+      "sha256": "eb388d9816eaf79db2f3e8bd391117ae24f10437ea9e00d1a9a24e083150cf97",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunset_jhbcentral_4k.hdr"
+    }
+  ]
+}

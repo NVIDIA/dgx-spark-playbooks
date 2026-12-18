@@ -1,0 +1,349 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Build the original Diyara Towers and issue two exterior views on DGX Station | Playbook preview</title><style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#1b1b1b;--green:#76b900;--edge:#dedede;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}header{background:#111;color:#fff}header div,main,nav div{max-width:1080px;margin:auto;padding:0 34px}
+header div{padding-top:14px;padding-bottom:14px}header a{color:#fff}.hero{padding:40px 0 20px}h1{font-size:clamp(32px,4.8vw,54px);max-width:860px;line-height:1.08;margin:0 0 16px;letter-spacing:-.034em}
+.meta{font-size:14px;font-weight:700}.dek{font-size:20px;line-height:1.45;max-width:800px}.tags{display:flex;gap:8px;flex-wrap:wrap}.tags span{background:#f3f3f3;border:1px solid #ddd;padding:4px 9px;border-radius:3px;font-size:13px}
+a{color:#245b00;text-underline-offset:3px}.source{display:inline-block;margin:14px 0 0;font-weight:600}nav{border-block:1px solid var(--edge);background:white}nav div{display:flex;gap:26px;overflow:auto}
+nav a{color:#343434;text-decoration:none;white-space:nowrap;padding:15px 0 12px;border-bottom:3px solid transparent;font-weight:650}nav a[aria-selected=true]{border-bottom-color:var(--green);color:#111}
+section{padding:14px 0 32px;max-width:920px;font-size:16px;line-height:1.55}h2{margin:32px 0 10px;line-height:1.2}h3{margin:26px 0 8px}p,ul{margin:9px 0 16px}li{margin:5px 0}table{border-collapse:collapse;display:block;overflow:auto;margin:15px 0 24px}th,td{text-align:left;vertical-align:top;padding:10px 12px;border:1px solid var(--edge)}th{background:#f4f4f4}
+code{font: .91em Consolas,monospace;background:#f3f3f3;padding:1px 4px;overflow-wrap:anywhere}pre{padding:16px 18px;background:#f3f3f3;overflow:auto;border-left:3px solid #777}pre code{padding:0;overflow-wrap:normal}.enhanced .group-title{display:none}
+@media(max-width:620px){header div,main,nav div{padding-left:16px;padding-right:16px}nav div{gap:18px}.hero{padding-top:26px}}
+@media print{header,nav,.source{display:none}section[hidden]{display:block}.enhanced .group-title{display:block}section{break-before:page}pre{white-space:pre-wrap}}
+</style></head><body>
+<header><div><a href="https://build.nvidia.com/station">DGX Station playbooks</a> / Local preview</div></header>
+<main><div class="hero"><h1>Build the original Diyara Towers and issue two exterior views on DGX Station</h1><div class="meta">Intermediate &nbsp;·&nbsp; GB300 Windows ARM64</div><p class="dek">Install the Windows software and local AI models, then turn a 320-home architectural RFP into a BIM and a two-view proposal.</p><div class="tags"><span>FreeCAD</span><span>BIM</span><span>Agentic AI</span><span>ComfyUI</span></div><a class="source" href="https://github.com/cbnv3d/AEC-Agentic-GB300-Station/blob/main/playbooks/diyara-two-view/README.md">View playbook source</a></div></main>
+<nav aria-label="Playbook sections"><div><a id="tab-overview" href="#overview">Overview</a><a id="tab-station-quick-start" href="#station-quick-start">Station Quick Start</a><a id="tab-rfp-to-proposal-workflow" href="#rfp-to-proposal-workflow">RFP to Proposal Workflow</a><a id="tab-troubleshooting" href="#troubleshooting">Troubleshooting</a></div></nav><main><section id="overview" aria-labelledby="tab-overview"><h2 class="group-title">Overview</h2><p><strong>First installation?</strong> Start at <a href="#station-quick-start">Station Quick Start, Step 1</a>. Begin with a stock Windows desktop and no demo software.</p>
+<h3>Basic idea</h3>
+<p>Build the UB-03 concept for two residential towers of 56 and 43 storeys above a common podium. The public kit includes the RFP, cleared design dimensions, two ComfyUI recipes and generators for the BIM and editable Blender scene. Your Station creates the buildings, drawings and exterior images during the workflow. Installation, inference and rendering run under Windows.</p>
+<h3>What you'll accomplish</h3>
+<ul>
+<li>Extract the architectural requirements with Hermes Agent, OpenShell and a locally served vision-language model.</li>
+<li>Watch Calc populate a three-sheet workbook, then see FreeCAD form 98 storeys, including two basements, with slabs, cores, 320 apartment allocations and the envelope.</li>
+<li>Export IFC4 and native FreeCAD files, issue three A2 TechDraw sheets (DW-01 ground floor, DW-02 West elevation and DW-03 tower section), and review the drawing PNGs.</li>
+<li>Render Hero and Southeast in Blender, finish both views in ComfyUI, and open the final HTML and PDF proposal in Edge. The scope is architectural concept design. Structural analysis is outside the RFP.</li>
+</ul>
+<h3>Supported hardware and prerequisites</h3>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Operating system</th>
+<th>GPU</th>
+<th>Storage and access</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single GB300 Station</td>
+<td>Windows 11 ARM64, 24H2 or newer, with the September 2026 cumulative update or later and working MXC support</td>
+<td>NVIDIA GB300 visible to the Windows driver. The earlier Station run used driver 621.24.</td>
+<td>Allow about 150 GiB free on the Windows user volume for roughly 82 GiB of downloads, extracted applications, the model cache and run outputs. An internet connection and permission to install Windows software are required.</td>
+</tr>
+</tbody>
+</table>
+<p>The storage allowance is an estimate. First-install time depends on bandwidth, GPU driver updates and Windows restarts. Both visual profiles have issued a proposal on a GB300 Station with the applications installed. A first installation on another clean Station still needs independent verification.</p></section><section id="station-quick-start" aria-labelledby="tab-station-quick-start"><h2 class="group-title">Station Quick Start</h2><h3>Step 1. Prepare Windows and download the kit</h3>
+<ol>
+<li>Sign in on the Station. Open <strong>Settings → Windows Update</strong>, install available updates and restart if requested. Install the Windows ARM64 display/compute driver supplied for your GB300 Station by its manufacturer. Open <strong>Start → Windows PowerShell</strong> in your own Windows session.</li>
+<li>Run the checks below. The first should report <strong>ARM64-based PC</strong>, the second should list <strong>NVIDIA GB300</strong> and a driver version, and the third should print a WinGet version. If WinGet is missing, install <strong>App Installer</strong>, then reopen PowerShell. <a href="https://apps.microsoft.com/detail/9NBLGGH4NNS1">Microsoft App Installer</a> · <a href="https://www.nvidia.com/en-us/drivers/">NVIDIA driver downloads</a></li>
+<li>Download <strong>diyara-station-public-kit.zip</strong> and its <strong>.sha256</strong> file to <strong>Downloads</strong>. This is the complete kit for the steps below. <a href="https://github.com/cbnv3d/AEC-Agentic-GB300-Station/releases/download/station-review-2026-12-12.15/diyara-station-public-kit.zip">Download the Station kit</a> · <a href="https://github.com/cbnv3d/AEC-Agentic-GB300-Station/releases/download/station-review-2026-12-12.15/diyara-station-public-kit.zip.sha256">Download its SHA-256 checksum</a></li>
+</ol>
+<pre><code class="language-powershell">(Get-CimInstance Win32_ComputerSystem).SystemType
+nvidia-smi.exe --query-gpu=name,driver_version --format=csv,noheader
+winget.exe --version
+</code></pre>
+<p>Verify the download and extract it to a permanent local folder. The following commands assume the default Downloads folder. If your browser saved the files elsewhere, set <code>$zip</code> to that local file.</p>
+<pre><code class="language-powershell">$zip = Join-Path $env:USERPROFILE 'Downloads\diyara-station-public-kit.zip'
+$expected = ((Get-Content -LiteralPath &quot;$zip.sha256&quot; -Raw).Trim() -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Kit checksum mismatch' }
+Unblock-File -LiteralPath $zip
+$installRoot = Join-Path $env:LOCALAPPDATA 'AEC-Playbook'
+Expand-Archive -LiteralPath $zip -DestinationPath $installRoot
+Set-Location (Join-Path $installRoot 'diyara-two-view')
+.\Install-Station.ps1 -Stage Plan
+</code></pre>
+<p><strong>Expected result.</strong> PowerShell lists the download filenames and publisher URLs. Plan makes no installations. If Windows blocks local scripts, run <code>Set-ExecutionPolicy -Scope Process RemoteSigned</code> in this PowerShell, subject to your organization's policy, and repeat Plan.</p>
+<h3>Step 2. Install the desktop software</h3>
+<p>Run the Desktop stage from the extracted folder. It installs 7-Zip and Git as needed, downloads the FreeCAD and Blender ARM64 portable builds, installs Calc, and runs the pinned Hermes Windows installer. Approve Windows installer prompts. You can use the publisher links in the download table below to download the same files yourself. To reuse a manual download, save the listed filename in <code>%LOCALAPPDATA%\AecLite\cache</code>. The installer checks its SHA-256.</p>
+<pre><code class="language-powershell">.\Install-Station.ps1 -Stage Desktop
+</code></pre>
+<p>When it finishes, open a <strong>new Windows PowerShell</strong> to load the updated PATH. Return to the kit and verify the CLI version.</p>
+<pre><code class="language-powershell">Set-Location (Join-Path $env:LOCALAPPDATA 'AEC-Playbook\diyara-two-view')
+hermes --version
+</code></pre>
+<p><strong>Expected result.</strong> The installer verifies the v1.0.2 commit locally. Hermes displays <strong>v1.0.2</strong>. Its optional online update check can report a GitHub rate limit after printing the installed version. The Desktop stage prints the paths to FreeCAD and Blender. If you already use a different Hermes version, review the upstream release, save your profile and sessions, and rerun the Desktop stage with -UpgradeHermes to install the linked release. Check the resulting version before continuing. <a href="https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.2">Hermes v1.0.2 release</a> · <a href="https://github.com/NousResearch/hermes-agent/blob/v1.0.2/website/docs/user-guide/windows-native.md">Native Windows installation</a></p>
+<h3>Step 3. Install the services, models and connectors</h3>
+<p>Open the portable <strong>FreeCAD.exe</strong> printed in Step 2 once. In <strong>View → Panels → Python Console</strong>, enter the following line. Make a note of the full path it prints, including the final <code>Mod</code> directory. Close FreeCAD.</p>
+<pre><code class="language-python">import FreeCAD, os; print(os.path.join(FreeCAD.getUserAppDataDir(), &quot;Mod&quot;))
+</code></pre>
+<p>In PowerShell, run the Services stage. At its prompt paste that path. The installer downloads the two Qwen files used by Hermes, llama.cpp and its matching CUDA runtime, ComfyUI with its own Python and PyTorch, the smoke-test checkpoint and the four production image weights. It also configures the Python MCP bridge, installs the FreeCAD workbench in the correct profile and installs or updates Photos and Edge. The ComfyUI MCP adapter ships with the kit. Blender uses the supplied Blender Python scripts. No extra Blender add-on is required.</p>
+<pre><code class="language-powershell">$mod = Read-Host 'Paste the FreeCAD Mod directory'
+.\Install-Station.ps1 -Stage Services -FreeCADModDirectory $mod
+</code></pre>
+<p>Reopen FreeCAD. Choose <strong>Macro → Macros → Execute</strong> and select <code>support\Repair-FreeCADShapely.FCMacro</code> from the kit, or open the macro directly using <strong>File → Open</strong> and execute it. It installs the matching ARM64 wheel if necessary, creates a wall and reopens its IFC. Run <code>support\Check-WallDrawing.FCMacro</code> to create a dimensioned PDF. In the workbench selector choose <strong>MCP Addon</strong>, then choose <strong>FreeCAD MCP → Start RPC Server</strong>. The report should show <code>127.0.0.1:9875</code>. Turn off <strong>View → Panels → Python Console</strong> when finished.</p>
+<p><strong>Expected result.</strong> The IFC test reports a 2.400 m³ wall. The drawing measures 4,000 × 3,000 mm. Each completed production model is verified in its ComfyUI directory. Setup reuses an installed FreeCAD connector when its source checksum matches, including while the connector is running.</p>
+<h3>Step 4. Configure the profile and prepare the images</h3>
+<pre><code class="language-powershell">.\Install-Station.ps1 -Stage Profile
+</code></pre>
+<p>This creates the <code>aec-lite</code> Hermes profile, sets <code>aec-qwen</code> at <code>http://127.0.0.1:8080/v1</code> with a 65,536-token context, registers the FreeCAD and ComfyUI MCP servers and installs the presenter. It also fetches the CC0 sunset panorama. Health opens an empty Blender viewport and a ComfyUI graph waiting for Blender. The workflow generates the editable scene from the installed design data and renders both final images in the new run. If you supplied your own portable locations, pass <code>-FreeCADExe</code> and <code>-BlenderExe</code> with the full paths at both Desktop and Profile.</p>
+<p><strong>Using the original studio compositions.</strong> Teams with authorized access to the original UB-03 input pack can extract it locally and rerun the Profile step with <code>-OriginalVisualInputs</code> followed by the folder containing its <code>inputs.json</code>. Keep any portable application paths from the initial Profile command. Health verifies the pack and reports <strong>Original Blender scene and Hero / Southeast ComfyUI compositions verified</strong>. The studio graphs run one 40-step Hero edit and three 40-step Southeast edits. The included redistributable edition uses the two city plates and recipes shipped with this kit.</p>
+<p><strong>Expected result.</strong> The presenter is registered. Blender starts empty during Health. The workflow saves <code>presentation.blend</code> in the run directory after rendering both views. The two API graphs are in <code>inputs\visual\hero_qwen</code> and <code>inputs\visual\ext_se_qwen</code>.</p>
+<h3>Step 5. Enable OpenShell for Hermes and verify it is running</h3>
+<p>Close Hermes Desktop if it is displaying the same profile. Run this in the same Windows account.</p>
+<pre><code class="language-powershell">.\Install-Station.ps1 -Stage OpenShell
+.\Install-Station.ps1 -Stage CheckOpenShell
+</code></pre>
+<p>OpenShell installs its Windows ARM64 MXC runtime, probes the OS and enables the sandbox for this profile. The installer invokes the upstream commands below. They can also be run individually to diagnose a failed step.</p>
+<pre><code class="language-powershell">hermes -p aec-lite plugins install NousResearch/hermes-nvidia/openshell --ref 95c41a1f61527908da7b767be7229d8a54952d28 --enable
+hermes -p aec-lite sandbox runtime install
+hermes -p aec-lite sandbox check
+hermes -p aec-lite sandbox on
+hermes -p aec-lite sandbox status
+</code></pre>
+<p><strong>Expected result.</strong> Status reports <code>profile: aec-lite</code>, <code>sandboxed: true</code> and <code>state: running</code>. Only then does the presenter print <strong>Hermes with OpenShell is running (aec-lite).</strong> Hermes handles the RFP reasoning in that profile. The Windows presenter controls the visible desktop applications. The plugin is beta. <a href="https://github.com/NousResearch/hermes-nvidia/tree/95c41a1f61527908da7b767be7229d8a54952d28/openshell">OpenShell plugin and supported platforms</a> · <a href="https://github.com/NousResearch/hermes-nvidia/blob/95c41a1f61527908da7b767be7229d8a54952d28/openshell/docs/setup-windows.md">Windows MXC setup</a></p>
+<h3>Publisher downloads and file locations</h3>
+<p>The installer reads these exact URLs and SHA-256 values from <a href="https://github.com/cbnv3d/AEC-Agentic-GB300-Station/blob/main/playbooks/diyara-two-view/assets/station-downloads.json">the download manifest</a>. The desktop packages for FreeCAD, Blender and Calc are ARM64. The pinned ComfyUI portable package, bridge Python and CUDA llama.cpp binaries are Windows x64 applications used on the ARM64 host. The NVIDIA driver must expose the GB300 to them.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Download from the publisher</th>
+<th>Installation or destination</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FreeCAD 26.3 portable with BIM and TechDraw</td>
+<td><a href="https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-arm64-experimental.7z">FreeCAD_26.3-Windows-arm64-experimental.7z</a></td>
+<td>Portable application, extract the entire archive</td>
+</tr>
+<tr>
+<td>Blender 5.3.1 portable</td>
+<td><a href="https://download.blender.org/release/Blender5.3/blender-5.3.1-windows-arm64.zip">blender-5.3.1-windows-arm64.zip</a></td>
+<td>Portable application, extract the entire archive</td>
+</tr>
+<tr>
+<td>LibreOffice 26.8.3 with Calc</td>
+<td><a href="https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/aarch64/LibreOffice_26.8.3_Win_aarch64.msi">LibreOffice_26.8.3_Win_aarch64.msi</a></td>
+<td>Run the MSI, choose Typical installation</td>
+</tr>
+<tr>
+<td>Hermes Agent v1.0.2 Windows installer</td>
+<td><a href="https://raw.githubusercontent.com/NousResearch/hermes-agent/v1.0.2/scripts/install.ps1">hermes-install-v1.0.2.ps1</a></td>
+<td>Run the installer at release commit 750c82d8c6ea29fe0d431cd71d4baef86692eb64</td>
+</tr>
+<tr>
+<td>OpenShell plugin 0.1.1</td>
+<td><a href="https://github.com/NousResearch/hermes-nvidia/tree/95c41a1f61527908da7b767be7229d8a54952d28/openshell">Nous Research plugin</a></td>
+<td>OpenShell stage, scoped to the aec-lite profile</td>
+</tr>
+<tr>
+<td>OpenShell runtime and Microsoft MXC</td>
+<td><a href="https://github.com/NousResearch/hermes-nvidia/blob/95c41a1f61527908da7b767be7229d8a54952d28/openshell/docs/setup-windows.md">Windows runtime instructions</a></td>
+<td>sandbox runtime install selects the correct Windows architecture</td>
+</tr>
+<tr>
+<td>Git for Windows</td>
+<td><a href="https://git-scm.com/downloads/win">Windows ARM64 installer</a></td>
+<td>Desktop stage, required by the Hermes installer</td>
+</tr>
+<tr>
+<td>7-Zip</td>
+<td><a href="https://www.7-zip.org/download.html">Windows ARM64 installer</a></td>
+<td>Desktop stage, archive extraction</td>
+</tr>
+<tr>
+<td>Microsoft Edge</td>
+<td><a href="https://www.microsoft.com/edge/download">Edge for Windows</a></td>
+<td>Services stage or update through Edge → Help and feedback → About</td>
+</tr>
+<tr>
+<td>Microsoft Photos</td>
+<td><a href="https://apps.microsoft.com/detail/9WZDNCRFJBH4">Microsoft Store</a></td>
+<td>Services stage or install through Store</td>
+</tr>
+<tr>
+<td>Microsoft VC++ runtime if prompted</td>
+<td><a href="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist">Microsoft redistributables</a></td>
+<td>Install the supported runtime for the architecture named by the failing application</td>
+</tr>
+<tr>
+<td>MCP Python SDK 1.30.0</td>
+<td><a href="https://pypi.org/project/mcp/1.30.0/">PyPI release</a></td>
+<td>Installed with the FreeCAD connector in the bridge environment</td>
+</tr>
+<tr>
+<td>Presenter Python packages</td>
+<td><a href="https://pypi.org/project/prompt-toolkit/3.0.52/">prompt-toolkit 3.0.52</a></td>
+<td>Services also installs <a href="https://pypi.org/project/websocket-client/1.9.0/">websocket-client 1.9.0</a> and <a href="https://pypi.org/project/PyYAML/6.0.3/">PyYAML 6.0.3</a></td>
+</tr>
+<tr>
+<td>Hermes local reasoning / vision</td>
+<td><a href="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-Q8_0.gguf">Qwen3.8-27B-Q8_0.gguf</a></td>
+<td>Verified model cache for llama-server</td>
+</tr>
+<tr>
+<td>Hermes local reasoning / vision</td>
+<td><a href="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/mmproj-F16.gguf">mmproj-F16.gguf</a></td>
+<td>Verified model cache for llama-server</td>
+</tr>
+<tr>
+<td>ComfyUI health-test checkpoint</td>
+<td><a href="https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/9cfd069101959ca3828bf9c04a4419870832b74f/v1-5-pruned-emaonly-fp16.safetensors">v1-5-pruned-emaonly-fp16.safetensors</a></td>
+<td>Extra checkpoint path configured by the kit</td>
+</tr>
+<tr>
+<td>FreeCAD MCP server and workbench</td>
+<td><a href="https://github.com/neka-nat/freecad-mcp/archive/5dbfe2c80b53c3102bff0723951676e16edf2d84.zip">freecad-mcp.zip</a></td>
+<td>Python server in bridge-py313 and FreeCADMCP in the active FreeCAD Mod folder</td>
+</tr>
+<tr>
+<td>Bridge Python 3.13.15 x64</td>
+<td><a href="https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe">python-3.13.15-amd64.exe</a></td>
+<td>Separate user-local x64 bridge interpreter</td>
+</tr>
+<tr>
+<td>ComfyUI v0.35.0</td>
+<td><a href="https://github.com/Comfy-Org/ComfyUI/releases/download/v0.35.0/ComfyUI_windows_portable_nvidia.7z">ComfyUI_windows_portable_nvidia.7z</a></td>
+<td>Extract the portable distribution including its embedded Python</td>
+</tr>
+<tr>
+<td>llama.cpp b13132 / CUDA 13.5</td>
+<td><a href="https://github.com/ggml-org/llama.cpp/releases/download/b13132/cudart-llama-bin-win-cuda-13.5-x64.zip">cudart-llama-bin-win-cuda-13.5-x64.zip</a></td>
+<td>Unpack the matching server and CUDA libraries</td>
+</tr>
+<tr>
+<td>llama.cpp b13132 / CUDA 13.5</td>
+<td><a href="https://github.com/ggml-org/llama.cpp/releases/download/b13132/llama-b13132-bin-win-cuda-13.5-x64.zip">llama-b13132-bin-win-cuda-13.5-x64.zip</a></td>
+<td>Unpack the matching server and CUDA libraries</td>
+</tr>
+<tr>
+<td>Shapely 2.2.0 for FreeCAD CPython 3.14</td>
+<td><a href="https://files.pythonhosted.org/packages/53/12/3b4977cec6bbaee5d4538d8fbd8ffc75bf764fe3519aafb09d5eefb41daa/shapely-2.2.0-cp314-cp314-win_arm64.whl">shapely-2.2.0-cp314-cp314-win_arm64.whl</a></td>
+<td>Installed by the FreeCAD repair macro</td>
+</tr>
+<tr>
+<td>CC0 exterior lighting</td>
+<td><a href="https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunset_jhbcentral_4k.hdr">sunset_jhbcentral_4k.hdr</a></td>
+<td>Profile stage, embedded in the generated Blender scene</td>
+</tr>
+<tr>
+<td>Production ComfyUI weight</td>
+<td><a href="https://huggingface.co/Comfy-Org/Qwen-Image-DiffSynth-ControlNets/resolve/8071b02aac9b4e16c3c1927afacbaef70574e1b4/split_files/model_patches/qwen_image_depth_diffsynth_controlnet.safetensors">qwen_image_depth_diffsynth_controlnet.safetensors</a></td>
+<td>ComfyUI/models/model_patches/</td>
+</tr>
+<tr>
+<td>Production ComfyUI weight</td>
+<td><a href="https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/7d41107b653d3039be20972fb82398b01b3213eb/split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors">qwen_image_edit_2511_bf16.safetensors</a></td>
+<td>ComfyUI/models/diffusion_models/</td>
+</tr>
+<tr>
+<td>Production ComfyUI weight</td>
+<td><a href="https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/144e6ea259230936cdc6f140b3fe69c8529b5c47/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors">qwen_2.5_vl_7b_fp8_scaled.safetensors</a></td>
+<td>ComfyUI/models/text_encoders/</td>
+</tr>
+<tr>
+<td>Production ComfyUI weight</td>
+<td><a href="https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/7beb7b647f04469fbe64ba8adc2bb0d7e5e9f73f/split_files/vae/qwen_image_vae.safetensors">qwen_image_vae.safetensors</a></td>
+<td>ComfyUI/models/vae/</td>
+</tr>
+</tbody>
+</table></section><section id="rfp-to-proposal-workflow" aria-labelledby="tab-rfp-to-proposal-workflow"><h2 class="group-title">RFP to Proposal Workflow</h2><h3>Run the presentation</h3>
+<p>On a fresh installation, begin at step 1. If you have already run the demo and want to clear the previous session, save your work, choose <strong>Start → Power → Restart</strong>, then sign back into Windows. Open PowerShell and continue with step 1.</p>
+<ol>
+<li>After installation, open Windows PowerShell in your signed-in desktop session and run this command from any folder. It starts the Hermes presenter and checks that OpenShell is running for your account.<pre><code class="language-powershell">&amp; "$env:LOCALAPPDATA\AEC-Playbook\diyara-two-view\Start-Station.ps1"</code></pre></li>
+<li>At <code>aec-present ›</code>, enter <strong>Initiate Health</strong>. Watch for the RFP and Hero workflow tabs in Edge, an untitled Calc workbook with one empty sheet, a blank FreeCAD document, an empty Blender viewport and the schematic in Photos. Health warms both model services on the GB300. The presenter uses the available area on the monitor hosting Hermes, with room for the taskbar and Windows display scaling. Hermes stays at the upper right. The apps get separate tiles where space permits. On smaller screens, some windows overlap and the working app comes forward at each stage. Windows can enforce a minimum size for an individual app. Health brings the schematic forward and returns keyboard focus to Hermes where Windows permits. You can move or resize the windows during Health. The RFP, ComfyUI and proposal open in the same Edge window.</li>
+<li>At the green <strong>Study the schematic</strong> prompt, enter <strong>run AEC RFP workflow</strong>. Calc fills the three RFP tabs and FreeCAD builds the BIM and drawings. Blender builds the scene and renders the Hero and Southeast cameras. Blender writes a tower beauty with a transparent background, a white building mask and a camera-depth pass for each view. ComfyUI supplies the city plate, adds the photographic finish and issues an 896 × 1,120 PNG for each view. If the ComfyUI canvas times out, Hermes retries the display and can continue rendering after verifying the graph inputs. Both fresh PNGs must pass their checks before the proposal opens in a third Edge tab.<p><strong>During the live run</strong> Arrange the windows during Health. After entering the workflow command, leave the demo apps untouched, especially FreeCAD while TechDraw generates sheets. Watch progress in Hermes. If a sheet stays on screen, check the last status message before clicking, closing, or restarting FreeCAD.</p></li>
+<li>Find <code>proposal.html</code>, <code>proposal.pdf</code>, <code>RFP.pdf</code>, <code>floor-register.ods</code>, <code>bim_live_01</code>, <code>drawings_live_01</code> and the two final PNGs under the run directory printed by Hermes. After a successful run, enter <strong>clean slate</strong>, wait for <strong>Ready for another run</strong>, and enter <strong>run AEC RFP workflow</strong> to repeat.</li>
+</ol>
+
+<h3>Start with all demo apps closed</h3>
+<p>Use this optional check after installation to repeat the first-use experience from an idle Station. A cold rehearsal on an installed Windows ARM64 GB300 issued the studio-profile proposal. A clean installation on a separate Station remains to be verified.</p>
+<ol>
+<li>If the presenter is open, enter <code>exit</code> at <code>aec-present ›</code>. Save your work and close the visible Calc, FreeCAD, Blender, Edge and Photos windows. Keep your signed-in Windows PowerShell open.</li>
+<li>Run the command below. It checks for open apps and identifies the kit’s local model services. If Windows gives an ambiguous TCP result for a reachable service, the launcher opens a fresh loopback connection to verify the owning process. It checks the Qwen model identity and active requests, or the ComfyUI queue, and asks for confirmation when it can verify the service is idle. If the launcher reports a blocker, let active jobs finish, then close the named app or service and retry.<pre><code class="language-powershell">&amp; "$env:LOCALAPPDATA\AEC-Playbook\diyara-two-view\Start-Station.ps1" -ColdStart</code></pre></li>
+<li>For a tracked demo process whose configured API port refuses connections, the launcher checks two Windows network snapshots for other clients. If the offline checks pass, it lists each process name and PID. Its queue cannot be checked while the API is offline.<p>Whenever the launcher asks for confirmation, review every listed process. Type <code>STOP</code> only at the launcher’s confirmation prompt and only when work has finished for every PID shown. Press Enter to decline and leave them running. If you see the normal <code>PS C:\…></code> prompt, the launcher has exited. To clear the session manually instead, save your work, restart Windows, sign in, and follow <strong>Run the presentation</strong>. An active client, a busy or unreadable live ComfyUI queue, or an unexpected service port owner still blocks launch.</p></li>
+<li>When <code>aec-present ›</code> appears, enter <code>Initiate Health</code>. Wait for the green <strong>Study the schematic</strong> prompt, then enter <code>run AEC RFP workflow</code>.</li>
+</ol>
+<p>For an automated rehearsal, use this PowerShell command in step 2. Once you have completed the cold checks, Hermes runs both presentation commands automatically.</p>
+<pre><code class="language-powershell">&amp; "$env:LOCALAPPDATA\AEC-Playbook\diyara-two-view\Start-Station.ps1" -ColdRehearse</code></pre>
+<p>The cold-start check writes its receipt to the path printed in PowerShell under <code>%LOCALAPPDATA%\AEC-Playbook\cold-starts</code>. When Health starts, Hermes copies the receipt to <code>cold-start.json</code> in its run directory. Use <code>timings.jsonl</code> for Health and workflow durations and <code>status.json</code> for the final issue status.</p>
+
+<h3>Verify the issue</h3>
+<p>To test the RFP turn on its own, run this command in Windows PowerShell. It uses the installed Hermes profile and verifies the seven UB-03 requirements before printing PASS. The command writes its result in the diagnostics folder it prints.</p>
+<pre><code class="language-powershell">&amp; "$env:LOCALAPPDATA\AEC-Playbook\diyara-two-view\Start-Station.ps1" -CheckRfp</code></pre>
+<p>Open the RFP and proposal PDFs. Confirm the three Calc tabs total 320 homes and 519,000 ft² across both basements and the above-ground program. Check the three A2 drawing PDFs (DW-01 through DW-03) and both 896 × 1,120 exterior PNGs. The run’s <code>openshell-status.json</code> records the sandbox profile and state used at RFP extraction. The <code>status.json</code> file records proposal issue only after the workflow finishes.</p></section><section id="troubleshooting" aria-labelledby="tab-troubleshooting"><h2 class="group-title">Troubleshooting</h2><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A download stops or a model checksum fails</td>
+<td>Retry the same stage after an interrupted transfer. For a reported checksum mismatch, inspect the named partial or cached file and download the pinned version again. Keep completed weights.</td>
+</tr>
+<tr>
+<td>WinGet or Photos is missing</td>
+<td>Install App Installer from Microsoft Store. Open the Photos listing, select Install or Update, open Photos once, then retry Services.</td>
+</tr>
+<tr>
+<td>The FreeCAD MCP workbench is absent</td>
+<td>Verify the exact version-specific Mod directory from Step 3, repeat Services with that path, restart FreeCAD and select MCP Addon.</td>
+</tr>
+<tr>
+<td>OpenShell check fails</td>
+<td>Read its reported Windows update, MXC probe or provider error. Run Windows Update if requested, restart, then repeat the check and activation. Use the local model configuration from Step 4.</td>
+</tr>
+<tr>
+<td>Hermes reports the profile runs elsewhere</td>
+<td>Use Start-Station.ps1 for the attended workflow. It sends the RFP to the selected sandbox and uses the Windows desktop for CAD and rendering.</td>
+</tr>
+<tr>
+<td>Models are present but Health reports a missing dependency</td>
+<td>Check the four image file locations below ComfyUI/models and confirm that the active ComfyUI is the one installed by this kit. Read the run's service logs.</td>
+</tr>
+<tr>
+<td>There is already an edited CAD or Blender document</td>
+<td>Save the document before closing its window. Retry Health. Clean slate preserves completed proposal files.</td>
+</tr>
+</tbody>
+</table>
+<h3>The RFP disconnects while Hermes is reading it</h3>
+<p>Keep the presenter and demo apps open. Check the diagnostic for the failed RFP turn. If authentication reports that the token was issued in the future, check the Station’s date and time in Windows Settings and use <strong>Sync now</strong> if the clock is incorrect.</p>
+<ol>
+<li>Open a second Windows PowerShell window in the same signed-in account. Close Hermes Desktop if it is displaying <code>aec-lite</code>. Run <code>hermes -p aec-lite sandbox off</code>. If it lists profile changes, inspect <code>hermes -p aec-lite sandbox handback</code>. Use <code>hermes -p aec-lite sandbox off --keep</code> only if you recognize those changes and want to keep them on the host.</li>
+<li>After the profile reports <code>off</code>, run <code>hermes -p aec-lite sandbox on</code>, then <code>hermes -p aec-lite sandbox status</code>. Wait until the profile reports <code>running</code> and <code>sandboxed</code> is true.</li>
+<li>Return to the original <code>aec-present ›</code> prompt and enter <code>run AEC RFP workflow</code> again. If authentication still fails, keep the diagnostic from this attempt for review.</li>
+</ol>
+<p>To stop the OpenShell profile after a presentation, enter <code>exit</code> in the presenter, then run <code>hermes -p aec-lite sandbox off</code>. Review any changes Hermes offers at switch-off. To resume, use <code>hermes -p aec-lite sandbox on</code> and CheckOpenShell before restarting the presenter.</p>
+<p><a href="https://github.com/NousResearch/hermes-nvidia/blob/95c41a1f61527908da7b767be7229d8a54952d28/openshell/docs/cli.md">OpenShell command reference</a> · <a href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-edit-2511">ComfyUI image model documentation</a> · <a href="https://build.nvidia.com/station/comfyui">NVIDIA Station playbook format</a></p></section></main><script>
+const tabs=[...document.querySelectorAll('nav a')];
+const sections=tabs.map(tab=>document.getElementById(tab.hash.slice(1)));
+document.documentElement.classList.add('enhanced');
+document.querySelector('nav div').setAttribute('role','tablist');
+tabs.forEach((tab,i)=>{
+ tab.setAttribute('role','tab');
+ tab.setAttribute('aria-controls',sections[i].id);
+ sections[i].setAttribute('role','tabpanel');
+ sections[i].tabIndex=0;
+ tab.addEventListener('keydown',event=>{
+   let next;
+   if(event.key==='ArrowLeft') next=(i+tabs.length-1)%tabs.length;
+   if(event.key==='ArrowRight') next=(i+1)%tabs.length;
+   if(event.key==='Home') next=0;
+   if(event.key==='End') next=tabs.length-1;
+   if(next===undefined) return;
+   event.preventDefault(); tabs[next].focus(); tabs[next].click();
+ });
+});
+function selectTab(){
+ const chosen=Math.max(0,tabs.findIndex(tab=>tab.hash===location.hash));
+ tabs.forEach((tab,i)=>{
+   const active=i===chosen;
+   tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+   sections[i].hidden=!active;
+ });
+}
+addEventListener('hashchange',selectTab);selectTab();
+</script></body></html>

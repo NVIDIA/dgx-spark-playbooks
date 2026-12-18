@@ -1,4 +1,4 @@
-# Set Up the DGX Spark HPC Devkit
+# Build and Run Scientific Applications with NVIDIA HPC SDK
 
 > Multi-node scientific applications with MPI, Kokkos, and mixed-precision LAMMPS
 
@@ -10,9 +10,9 @@
   - [Step 2. Get the setup tool on node1](#step-2-get-the-setup-tool-on-node1)
   - [Step 3. Check the Sparks and the cabling](#step-3-check-the-sparks-and-the-cabling)
   - [Step 4. Set up the cluster](#step-4-set-up-the-cluster)
-  - [Step 5. Read the test results](#step-5-read-the-test-results)
+  - [Step 5. Review the validation results](#step-5-review-the-validation-results)
   - [Step 6. Run your first program](#step-6-run-your-first-program)
-  - [Step 7. Optional: run LAMMPS](#step-7-optional-run-lammps)
+  - [Step 7. Optional practical example: run LAMMPS](#step-7-optional-practical-example-run-lammps)
   - [Step 8. Check that everything survives a restart](#step-8-check-that-everything-survives-a-restart)
   - [Undo the setup](#undo-the-setup)
   - [Next steps](#next-steps)
@@ -32,7 +32,7 @@ The DGX Spark HPC Devkit gives scientists and engineers a local platform for dev
 This playbook guides you through setting up and configuring the devkit, then building and running LAMMPS, a molecular dynamics application, as a practical example. The example uses MPI, Kokkos for performance portability, and demonstrates mixed-precision computation.
 
 A switchless ring needs a few settings that a default installation does not have. The nodes need
-routes to reach the two nodes they are not cabled to, a folder that all four share, and MPI settings
+routes to reach the one opposite node they are not cabled to, a folder that all four share, and MPI settings
 that keep traffic on the cables. This playbook sets all of that up, then checks every node and every
 network path.
 
@@ -44,7 +44,8 @@ node4 ---- node3
 
 Each Spark connects to its two neighbors with QSFP cables. Neighbors talk directly at 200 Gb/s with
 RDMA. The two pairs across the square, node1 and node3, and node2 and node4, talk through a neighbor
-over TCP, which is slower. A separate Ethernet switch is used only to log in and manage the Sparks.
+over TCP, which is slower. The QSFP ring needs no high-speed switch; a separate management network
+provides SSH access to the Sparks.
 
 ## What you'll accomplish
 
@@ -63,12 +64,9 @@ An optional step builds and runs LAMMPS, a widely used molecular dynamics code, 
 
 ## Supported hardware platforms
 
-| Hardware platform | OS | Cabling |
-|---|---|---|
-| **Four DGX Sparks** | DGX OS 7 (tested with 7.2.3 and 7.5.0) | Ring of four QSFP cables, no high-speed switch |
-
-For more than four Sparks, or for programs where every rank talks to every other rank, use a 200 GbE
-switch instead of a ring.
+| Hardware platform | OS | Memory | Recommended default local settings | Multi-node capable hardware | Cabling |
+|---|---|---|---|---|---|
+| **DGX Spark (GB10)** | DGX OS 7 | **128 GB unified memory per node** | HPC SDK 26.9, CUDA 13.3, HPC-X 2.50. Use the toolkit defaults in [`cluster.conf.example`](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/playbook-hpc-sdk/assets/spark-hpc/cluster.conf.example); `spark-hpc setup` applies the ring networking and MPI settings. | Yes — **four DGX Sparks required** for this workflow. | Four QSFP cables in a direct ring; no high-speed switch required. |
 
 ## Prerequisites
 
@@ -76,52 +74,36 @@ This playbook configures the four-node ring network itself; no separate networki
 
 **Hardware requirements**
 
-- Four DGX Sparks and four QSFP cables.
-- An Ethernet switch and four network cables, so the Sparks and your computer share a management
-  network. Use management addresses that stay the same after a restart, for example DHCP
-  reservations on your router.
+- Four DGX Sparks with 128 GB unified memory per node and four QSFP cables.
+- Ethernet connections to a shared management network, with SSH access from node1 to all four Sparks.
 - A keyboard and monitor for any Spark that still needs its first-boot setup.
 
 **Software and access requirements**
 
 - The same user account on all four Sparks, with the same user ID and group ID, and the right to use
-  `sudo`. Create it with the same user name during each Spark's first-boot setup. Passwordless
-  `sudo` is not required.
-- Internet access from the first Spark to `developer.download.nvidia.com` for the HPC SDK,
-  `mvapich.cse.ohio-state.edu` for the OSU Micro-Benchmarks and `github.com` for LAMMPS.
-- About 70 GB of free disk space on the first Spark while the HPC SDK installs. The installed SDK
-  uses 32 GB.
-- The `spark-hpc` toolkit, copied to the first Spark.
-- The NVIDIA HPC SDK 26.9 for Linux aarch64, multi-CUDA package. The toolkit downloads it for you.
-
-Do not install DOCA-OFED, MLNX_OFED or a different `rdma-core` on a DGX Spark. DGX OS 7 supports only
-its inbox RDMA stack.
+  `sudo`. Passwordless `sudo` is not required.
+- Internet access.
+- At least 70 GB of free disk space on the first Spark for SDK installation.
+- The NVIDIA HPC SDK 26.9 (or later) for Linux aarch64, single-CUDA package. The toolkit downloads
+  version 26.9 by default.
 
 ## Ancillary files
 
 All required assets are available [in this playbook's assets folder](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/playbook-hpc-sdk/assets).
 
-- [Download the toolkit](https://raw.githubusercontent.com/NVIDIA/dgx-spark-playbooks/refs/heads/main/nvidia/playbook-hpc-sdk/assets/spark-hpc.tar.gz) and its [SHA-256 checksum](https://raw.githubusercontent.com/NVIDIA/dgx-spark-playbooks/refs/heads/main/nvidia/playbook-hpc-sdk/assets/spark-hpc.tar.gz.sha256).
-- `spark-hpc/` contains the setup tool, example configuration, templates, example programs, LAMMPS scripts, and developer guides.
-- The toolkit archive does not include the HPC SDK installer; setup downloads that separately.
+- [Download the toolkit](https://raw.githubusercontent.com/NVIDIA/dgx-spark-playbooks/refs/heads/main/nvidia/playbook-hpc-sdk/assets/spark-hpc.tar.gz).
+- `spark-hpc/` contains the setup tool, example configuration, templates, example programs,
+  LAMMPS scripts to download, build, and run, and developer guides.
 
 ## Time & risk
 
-- **Estimated time:** 60 MIN for the toolkit setup (allow 30 minutes to 1 hour), most of it unattended. On the
-  test cluster the setup took 6 minutes once the HPC SDK was installed. The SDK download and
-  install add about 10 minutes on a fast connection. The approximately 16.4 GB download alone can
-  take over an hour on slower connections; allow additional time for installation. Building LAMMPS in
-  the optional LAMMPS step adds about 10 minutes.
-- **Risk level:** Medium. On every Spark, the setup adds a Netplan file for the QSFP ports, a sysctl
-  file that turns on IP forwarding, a service that lets forwarded ring traffic through the firewall,
-  entries in `/etc/hosts`, a limits file, an NFS mount and one line in `~/.bashrc`. node1 also
-  exports the shared folder. The MPI settings are added to four configuration files of the HPC-X
-  installation in the shared folder. The optional MaxReadReq service is a further change. The setup
-  does not change the management port.
-- **Stop or rollback:** The toolkit removes every change with `spark-hpc rollback`, which
-  was tested on the test cluster. The installed HPC SDK stays in the shared folder until you delete it.
-- **Last Updated:** 11/13/2026
-  * HPC SDK 26.9 and its bundled HPC-X 2.50
+- **Estimated time:** 60 MIN, depending on network speed for the 6.9 GB SDK download. Allow extra
+  time for the optional LAMMPS build.
+- **Risk level:** Medium. Setup changes ring networking, firewall forwarding, user limits, NFS,
+  MPI settings, and shell startup files. Node1 exports the shared folder. Management-port settings
+  are unchanged.
+- **Rollback:** Run `spark-hpc rollback` to undo setup changes. The installed SDK and shared data remain.
+- **Last updated:** 11/23/2026 — HPC SDK 26.9 with HPC-X 2.50.
 
 ## Instructions
 
@@ -136,32 +118,17 @@ setup.
 
 ### Step 1. Connect the cables
 
-**First, label the Sparks.**
+Label the Sparks node1 through node4, then follow the **Four-device direct ring** section of
+[Cable the Devices](https://build.nvidia.com/spark/connect-multiple-sparks/cable-devices).
+Use that section for physical cabling only; this playbook's setup tool configures the network in
+Step 4, so do not continue into the other playbook's network configuration steps.
 
-Decide which Spark is node1, node2, node3 and node4, and label them.
+Connect each Spark’s RJ45 Ethernet port to the management switch. Ensure all four Sparks and your
+computer are on the same management network. Power on the Sparks. If any QSFP cables were connected
+or moved while a Spark was running, restart that Spark before continuing.
 
-**Then, connect the QSFP cables.**
-
-Each Spark has two QSFP ports on the back, port 0 and port 1. Connect them like this:
-
-| Cable | From | To |
-|---|---|---|
-| 1 | node1 port 0 | node2 port 1 |
-| 2 | node2 port 0 | node3 port 1 |
-| 3 | node3 port 0 | node4 port 1 |
-| 4 | node4 port 0 | node1 port 1 |
-
-**Next, connect each Spark's Ethernet port to the switch, then turn on all four Sparks.**
-
-NOTE
-
-Connect the QSFP cables before you turn the Sparks on. If you plug in or move a QSFP cable while a
-Spark is running, restart that Spark afterwards. Its network card otherwise runs at about one eighth
-of its normal speed, with no other sign that anything is wrong.
-
-If you swap a cable by mistake, the check in Step 3 tells you which one.
-
-**Success:** All four Sparks are on, with four QSFP cables and four Ethernet cables connected.
+Once all four Sparks are cabled and powered on, continue to Step 2 to identify each Spark’s
+management IP address and download and configure the setup tool on node1.
 
 ### Step 2. Get the setup tool on node1
 
@@ -170,7 +137,7 @@ If you swap a cable by mistake, the check in Step 3 tells you which one.
 Open a terminal on node1, either at its screen or over SSH from your computer. On each Spark, run:
 
 ```bash
-ip -4 -br addr show enP7s7 | awk '{print $3}' | cut -d/ -f1
+ip -4 -br addr show enP7s7 | awk -v field=3 '{print $field}' | cut -d/ -f1
 ```
 
 **Then, put the tool in your home folder on node1 and enter the four addresses, node1 first.**
@@ -191,8 +158,7 @@ starting again in a new directory. The download stops rather than overwriting an
 )
 ```
 
-This small toolkit archive is separate from the approximately **16.4 GB HPC SDK download** in
-Step 4. After the checksum and extraction succeed, configure the toolkit:
+After the download succeeds, configure the toolkit:
 
 ```bash
 cd ~/spark-hpc
@@ -200,18 +166,14 @@ cp cluster.conf.example cluster.conf
 nano cluster.conf
 ```
 
-Use addresses that stay the same after a restart, for example DHCP reservations on your router.
+Use fixed management IP addresses for all four Sparks.
 In the editor, change the `mgmt =` line to the four addresses in the order node1, node2, node3,
 node4, separated by commas. Save with Ctrl+O and exit with Ctrl+X.
 
-**Next, set up passwordless SSH from node1 to all four Sparks.**
+**Next, copy node1's SSH public key to all four Sparks.**
 
-Run these commands **on node1**, as the same user account used on all four Sparks, from
-`~/spark-hpc`. A fresh cluster does not already trust node1's SSH key. Being able to SSH from your
-laptop to each Spark does not establish access from node1.
-
-Create a key only if node1 does not already have one, then install its **public key** on every
-management address in `cluster.conf`, **including node1's own address**:
+Run these commands **on node1** from `~/spark-hpc`, using the shared user account. They create a key
+if needed and copy its public key to every address in `cluster.conf`, including node1:
 
 ```bash
 [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
@@ -220,11 +182,8 @@ for h in $(sed -n 's/^mgmt *= *//p' cluster.conf | tr ',' ' '); do
 done
 ```
 
-On first connection, verify the target Spark's host-key fingerprint before accepting it. Enter the
-user account's password for each Spark when prompted. `ssh-copy-id` adds the public key without
-replacing existing authorized keys; do not copy the private key or enable passwordless sudo for
-this step. If an existing key has a passphrase, load it into `ssh-agent` for the terminal where you
-will run the toolkit.
+Verify each Spark's host-key fingerprint before accepting it, and enter the account password when
+prompted. Copy only the public key. If your key has a passphrase, load it into `ssh-agent` first.
 
 **Then, verify all four connections from that same terminal on node1:**
 
@@ -236,8 +195,7 @@ done
 ```
 
 **Success:** Every address, including node1 itself, prints the expected Spark hostname without
-asking for a password. If any connection fails, fix it before continuing to Step 3. The toolkit
-uses SSH even for node1, so the self-connection is required.
+asking for a password. Fix any failed connection before continuing to Step 3.
 
 ### Step 3. Check the Sparks and the cabling
 
@@ -247,10 +205,10 @@ uses SSH even for node1, so the self-connection is required.
 ./spark-hpc check
 ```
 
-This changes nothing. It checks that node1 can reach every Spark, that they run the same software,
+This checks that node1 can reach every Spark, that they run the same software,
 that all four QSFP cables are connected, and which Spark each cable reaches.
 
-**Then, fix every line that says `FAIL`.**
+**If any line in the output says `FAIL`, fix it using the table below.**
 
 `WARN` lines, for example a slightly different DGX OS build on one Spark, do not stop the setup. The
 most common problems:
@@ -271,15 +229,17 @@ most common problems:
 
 **First, start the setup inside `tmux`.**
 
-Setup downloads approximately **16.4 GB** for the HPC SDK on node1 and then extracts and installs it
-in the shared folder. Download time depends on network speed and can exceed an hour on a slower
-connection; extraction and installation take additional time. `tmux` keeps setup running if your
-connection drops. With the HPC SDK already installed, setup took 6 minutes on the test cluster:
+Setup downloads and installs HPC SDK 26.9 with CUDA 13.3 on node1. The download is approximately
+6.9 GB; completion time depends on network speed. tmux keeps setup running if your connection drops.
+The default stack includes HPC-X 2.50. If you select another HPC SDK release, update the SDK, CUDA,
+and HPC-X settings in `cluster.conf` together and rerun validation.
 
 ```bash
 tmux new -s setup
 ./spark-hpc setup
 ```
+
+If SDK 26.9 is already installed at the configured location, setup verifies and reuses it.
 
 **Then, answer each question.**
 
@@ -300,13 +260,14 @@ which parts are done and the next command at any time.
 If your connection drops, log in to node1 again and run `tmux attach -t setup`.
 
 **Success:** The setup prints a validation summary and ends with `Setup finished`. It then asks you
-to restart all four Sparks, which you do in Step 8.
+to restart all four Sparks later, after you review the results and run the examples.
 
-### Step 5. Read the test results
+### Step 5. Review the validation results
+
+At the end of Step 4, the setup tool automatically runs validation tests and prints a summary like
+the example below. Review the results to confirm that the cluster is ready to use.
 
 **First, read the summary.**
-
-The last part of the setup runs these tests and prints a summary:
 
 | Test | What it shows |
 |---|---|
@@ -322,7 +283,7 @@ The last part of the setup runs these tests and prints a summary:
 | `MPI_Accumulate` | MPI one-sided operations work. |
 
 `WARN` means a result is slower than expected but works. `FAIL` means something does not work. The
-report is saved in `/srv/hpc-shared/ring/reports/`.
+full report is saved in `/srv/hpc-shared/ring/reports/`.
 
 **Then, run the tests again at any time:**
 
@@ -351,34 +312,92 @@ toolkit.
 **Success:** `mpi_hello` prints four lines, one from each Spark, and `heat2d` prints its time and
 cell updates per second.
 
-### Step 7. Optional: run LAMMPS
+### Step 7. Optional practical example: run LAMMPS
 
-LAMMPS is a widely used open-source molecular dynamics code, and it runs on all four GPUs without
-changes. The build uses the LAMMPS release of September 30, 2026. Older releases cannot build for
-the GB10.
+This practical example uses the LAMMPS September 30, 2026 release with MPI communication between
+nodes, the Kokkos performance portability layer, and mixed-precision computation. The official source
+is [lammps/lammps on GitHub](https://github.com/lammps/lammps); this workflow uses the exact release tag
+[`stable_30Sep2026_update1`](https://github.com/lammps/lammps/tree/stable_30Sep2026_update1).
 
-**On node1, build it once, then run a benchmark with about 8 million atoms on one Spark and on four:**
+**First, build the mixed-precision executable on node1.**
 
 ```bash
-~/spark-hpc/apps/lammps/build.sh
-~/spark-hpc/apps/lammps/run.sh lj 1
-~/spark-hpc/apps/lammps/run.sh lj 4
+LAMMPS_TAG=stable_30Sep2026_update1 KOKKOS_PREC=mixed ~/spark-hpc/apps/lammps/build.sh
 ```
 
-Each run prints its speed in million atom-steps per second. On the test cluster, four Sparks reached
-about 624, three and a half times one Spark. For a step-by-step walkthrough that explains the output
-and how to compare runs, see `docs/RUNNING-AN-APPLICATION.md` in the toolkit.
+The `build.sh` script downloads LAMMPS from its official GitHub repository if the source is not
+already present.
 
-**Success:** The four-Spark run is about three and a half times as fast as the one-Spark run.
+The script supplies these CMake settings; you do not need to enter them separately:
+
+| Build setting | Purpose |
+|---|---|
+| `CMAKE_BUILD_TYPE=Release` | Build an optimized executable. |
+| `BUILD_MPI=yes`, `BUILD_OPENMP=no` | Use MPI ranks across the nodes, without OpenMP threads. |
+| `PKG_KOKKOS=yes`, `Kokkos_ENABLE_CUDA=yes`, `Kokkos_ENABLE_SERIAL=yes` | Enable Kokkos CUDA and serial backends. |
+| `Kokkos_ARCH_BLACKWELL121=ON` | Target the GB10 GPU architecture. |
+| `KOKKOS_PREC=mixed` | Use FP32 calculations with FP64 accumulation of forces, energy, and virial. |
+| `PKG_MANYBODY=yes` | Include Tersoff and EAM for the additional examples in the toolkit. |
+| `CMAKE_CXX_COMPILER=<source>/lib/kokkos/bin/nvcc_wrapper` | Build CUDA code with Kokkos's compiler wrapper; the script selects GCC and the HPC SDK MPI wrappers. |
+
+**Note:** This example explicitly uses
+[KOKKOS mixed precision](https://docs.lammps.org/Build_extras.html#kokkos): FP32 calculations with
+FP64 accumulation.
+
+A successful build prints the installed `KOKKOS` and `MANYBODY` packages and a `PASS` line.
+
+**Then, run the same Lennard-Jones workload on one Spark and on four.**
+
+```bash
+~/spark-hpc/apps/lammps/run.sh lj 1 1000
+~/spark-hpc/apps/lammps/run.sh lj 4 1000
+```
+
+Both commands use 8,192,000 atoms, box replication `8 4 8`, and 1,000 timesteps. They change only
+the number of MPI ranks, keeping the total problem size fixed:
+
+| Run | MPI ranks | GPU placement | Expected MPI processor grid |
+|---|---|---|---|
+| One Spark | 1 (`mpirun -np 1`) | One rank on node1, using its GPU | `1 by 1 by 1` |
+| Four Sparks | 4 (`mpirun -np 4`) | One rank and one GPU per node, in hostfile order node1, node2, node4, node3 | `2 by 1 by 2` |
+
+The run script enables Kokkos GPU execution with `-k on g 1 -sf kk`. For Lennard-Jones it uses
+`neigh full newton off comm device binsize 2.8 gpu/aware on`: halo data is packed on the GPU and
+passed to CUDA-aware MPI. The hostfile, UCX transport settings, and UCC ring tuning come from
+`spark-hpc setup`; no additional tuning command is required for this example. Use the script defaults
+and leave optional overrides such as `COLL`, `SIZE`, `COMM`, and `GPU_AWARE` unset for this comparison.
+
+Each run prints a `Result:` line with its output directory. In that directory:
+
+- `stdout.txt` should report `KOKKOS mode` enabled, the expected MPI processor grid, and a
+  `Loop time` line for 1,000 steps with 8,192,000 atoms, followed by a `Performance:` line.
+- `procmap.txt` should show one rank on node1 for the single-node run, or four ranks on four
+  distinct hosts for the four-node run. Compare the host names with the nodes in `cluster.conf`.
+- `metadata.txt` records the command and software details so you can compare equivalent runs.
+
+**Example performance for this workload:**
+
+| Sparks / MPI ranks | Reference Lennard-Jones throughput (million atom-steps/s) | Relative throughput |
+|---|---|---|
+| 1 / 1 | 175.5 | 1.00x |
+| 4 / 4 | 624.0 | Approximately 3.55x |
+
+For a step-by-step walkthrough that explains the output and how to compare runs, see
+`~/spark-hpc/docs/RUNNING-AN-APPLICATION.md` in the toolkit.
+
+**Success:** Both runs finish without errors and print `Loop time`, `Performance:`, and `Result:`
+with the rank counts shown above.
+
+This example demonstrates building and running mixed-precision LAMMPS across the cluster and
+measuring its scaling. When adapting the example to your own LAMMPS simulations, compare relevant
+physical results with a validated reference to confirm that mixed precision meets your accuracy
+requirements.
 
 ### Step 8. Check that everything survives a restart
 
 **Restart all four Sparks. When they are back, run on node1:**
 
-NOTE
-
-To restart another Spark from node1, run `ssh -t node2 'sudo systemctl reboot'`. If your terminal
-stops responding afterwards, press Enter, then type `~.` to close the connection. Restart node1 last.
+**Note:** Restart node1 last.
 
 ```bash
 cd ~/spark-hpc
@@ -411,10 +430,6 @@ stops rather than deleting that file; inspect the dated backups under `/var/back
 restore the original configuration manually. If shared-storage cleanup fails, the ring is left
 running so you can release busy mounts and retry. Restart only after cleanup succeeds.
 
-On the test cluster, IP forwarding stayed on and locked memory stayed unlimited after the undo.
-Neither comes from this playbook. DGX OS ships its own limits file, `99-nv-spark-limits.conf`, and
-something else on the system keeps forwarding on.
-
 ### Next steps
 
 - Build and run your own MPI and GPU programs with `docs/GETTING-STARTED.md` in the toolkit.
@@ -437,37 +452,55 @@ The **Applies to** column distinguishes the toolkit from the manual configuratio
 "Both" applies to both. **Toolkit** fixes use the toolkit on node1; **Reference** fixes
 refer to steps in that example, not another playbook tab.
 
+#### Downloads setup and software environment
+
 | Symptom | Applies to | Cause | Fix |
 |---|---|---|---|
-| Cabled neighbors reach only about 3.3 GB/s in MPI, while links report 200 Gb/s and nothing else looks wrong. A raw `ib_write_bw` on one NIC function reaches only about 1,600 MB/s. | Both | A QSFP cable was plugged in or moved while the Spark ran. The NIC came up again after boot, and such a NIC transmits at about one eighth speed. Receive is unaffected. | Restart the Spark with its cables attached. Restart again after any re-cabling. **Toolkit:** `./spark-hpc check` warns about this as `NIC hotplug`. |
+| Downloading the toolkit archive or checksum fails, including an HTTP 404 error. | Toolkit | The download URL is unavailable, or network/proxy access failed. | Confirm you are using the current playbook's download URLs. Check network/proxy access for connection failures. Report persistent 404 errors with the failed URL. |
+| Checksum verification reports spark-hpc.tar.gz: FAILED. | Toolkit | The archive does not match the checksum file, possibly because the files are from different releases or the download is incomplete. | Download a fresh archive and its matching checksum from the same release. Rerun verification and continue after it reports OK. |
+| `mpirun: command not found`, or `mpirun` or `prted` is not found on a remote node. | Both | The shell did not load `ring-env.sh`, or the shared folder is not mounted there. | Open a new terminal. Run `ssh node3 'command -v mpirun'` to check a remote node. **Toolkit:** run `./spark-hpc env verify`. **Reference:** fix the `~/.bashrc` line from Step 5 or the mount from Step 3. |
+| `UCX_LOG_LEVEL=info` reports `libmlx5.so.1: version MLX5_1.25 not found`, and `ucx_info -d` lists `rc_verbs` but no `rc_mlx5`. | Both | The UCX in HPC-X 2.50 was built against a newer `rdma-core` than DGX OS 7 provides. | Expected. Point-to-point and collectives work over `rc_verbs`. Do not upgrade `rdma-core` or install DOCA-OFED. A source-built UCX is described in the manual configuration reference example. |
+| Ranks report different UCX versions or library paths with `UCX_LOG_LEVEL=info`. | Both | The nodes use different MPI or UCX installations, or `ring-env.sh` is not loaded in remote shells. | Check that the `ring-env.sh` line is the first line of `~/.bashrc` on every node, and that `/srv/hpc-shared` is mounted. |
+| Sourcing `hpcx-init.sh` fails with `unbound variable`. | Both | The script that loads it uses `set -u`. | Load `ring-env.sh` before `set -u`, or do not use `set -u` in that script. |
+| `spark-hpc` stops with `sudo needs a password` or `confirmation needed`, with exit status 3. | Toolkit, with a coding agent | The command ran with `--non-interactive`, so it would not prompt. | Allow passwordless sudo for the setup, or run that step yourself in a terminal. For a confirmation, review the plan the command printed and run it again with `--yes`. |
+
+#### Network and shared storage
+
+| Symptom | Applies to | Cause | Fix |
+|---|---|---|---|
 | A ping to a neighbor fails although both QSFP interfaces are `UP`. | Both | The cable goes to the wrong port, or an older Netplan file still configures the interface. | **Toolkit:** run `./spark-hpc check`, which names the misplaced cable. **Reference:** compare the cabling with Step 1, then run `sudo grep -l -E 'enp1s0f\|enP2p1s0f' /etc/netplan/*.yaml` and disable every file except `60-spark-ring.yaml`. In a file that also configures the management port, delete only the QSFP entries. |
 | `network apply` stops and says a Netplan file configures the QSFP ports together with other interfaces. | Toolkit | The tool never disables a file that also configures the management port or another interface. | Edit that file by hand. Delete only the QSFP interface entries and keep the rest. Run `sudo netplan apply`, then `./spark-hpc network apply` again. |
 | Ranks on diagonal nodes hang, or a ping to a diagonal node gets no reply. | Both | A diagonal route, IP forwarding or the FORWARD rule is missing on at least one Spark. Restarting Docker can push its rules ahead of the ring rule. | **Toolkit:** run `./spark-hpc network verify`, then `./spark-hpc network apply` if it fails. **Reference:** on every node, check `ip route`, `sysctl net.ipv4.ip_forward` and `sudo iptables -S FORWARD \| head -3`, then run `sudo systemctl restart spark-ring-forward.service`. |
 | After a restart, the QSFP MTU is 1500 or the ring addresses are missing. | Both | Netplan did not apply `60-spark-ring.yaml`, usually because another file configures the same interfaces. | Run `sudo netplan get` to see the merged result. **Toolkit:** run `./spark-hpc network apply`. **Reference:** disable the conflicting file and run `sudo netplan apply`. |
+| `/srv/hpc-shared` is empty on a Spark, or a command on it hangs. | Both | node1 or the ring is down. The automount waits for the server. | Start node1 and check the ring. **Toolkit:** run `./spark-hpc storage verify`. **Reference:** run the pings from Step 2, then `ssh node1 systemctl status nfs-kernel-server`. |
+| `sudo ./script` fails with `Permission denied` on node2 to node4 for a script in the shared folder. | Reference | NFS root squashing: root on a client cannot read a directory that excludes other users. | Copy the script to a local directory such as `/tmp` first, or keep the shared folder at mode 0755. |
+
+#### MPI and GPU application errors
+
+| Symptom | Applies to | Cause | Fix |
+|---|---|---|---|
 | A four-rank job hangs, or aborts with `UD endpoint ... unhandled timeout error`, `Endpoint timeout` or `failed to exchange addresses`. | Both | UCX has no ring settings and tried RDMA, or the wrong interface, to a diagonal node. | **Toolkit:** run `./spark-hpc env verify`, then `./spark-hpc env apply` if it fails. **Reference:** check `ucx_info -c \| grep -E 'TLS\|SUBNET'` on every node. If the values are missing, repeat the UCX part of Step 5, at the top of both `ucx.conf` files. |
-| `mpirun: command not found`, or `mpirun` or `prted` is not found on a remote node. | Both | The shell did not load `ring-env.sh`, or the shared folder is not mounted there. | Open a new terminal. Run `ssh node3 'command -v mpirun'` to check a remote node. **Toolkit:** run `./spark-hpc env verify`. **Reference:** fix the `~/.bashrc` line from Step 5 or the mount from Step 3. |
-| A job is fast when launched from node1 and slower from another node. | Both | Without the `seq` mapping policy, rank 0 goes to the launching node and the diagonal pairs end up exchanging halos. | **Toolkit:** run `./spark-hpc env verify`. **Reference:** check that `$OMPI/etc/prte-mca-params.conf` has `rmaps_default_mapping_policy = seq` and the ring hostfile. |
-| Small collectives take hundreds of microseconds. An 8-byte `osu_allreduce` on four nodes should take about 5 us. | Both | The UCC radix settings are missing, sit below a section header in `ucc.conf`, or the launch order is not node1, node2, node4, node3. | **Toolkit:** run `./spark-hpc env verify` and look at "UCC ring settings", then `./spark-hpc env apply` if it fails. **Reference:** check `ucc_info -c \| grep KN_RADIX`. Six values must be 2. Restore the UCC block from Step 5 at the top of `$UCC/share/ucc.conf`. |
 | MPI aborts with `no active messages transport` or `Destination is unreachable`. | Both | `UCX_TLS` has no `tcp`, or `UCX_NET_DEVICES` has no QSFP network interface, so the diagonal pairs have no path. | Restore the ring settings with `./spark-hpc env apply`, or with the UCX block from Step 5 at the top of both `ucx.conf` files. Never remove `tcp` on the ring. |
-| The management port counters rise by gigabytes during an MPI run, or `UCX_PROTO_INFO=y` shows `enP7s7`. | Both | UCX or Open MPI is not limited to the QSFP interfaces, or a node name resolves to a management address. | Check `ucx_info -c \| grep NET_DEVICES` and `/etc/hosts` on every node. **Toolkit:** `./spark-hpc validate` checks this as "management port". |
 | `MPI_Accumulate` or another one-sided atomic aborts with `ucp_atomic_cswap64 failed: -1` after `Work Request Flushed Error`, or with `remote access error`. | Both | A UCX issue on the `rc_verbs` path, triggered by the fence that Open MPI 5 issues. | Check that `ucx_info -c` shows `UCX_FENCE_MODE=weak`, also in `$UCX/mt/etc/ucx/ucx.conf`. **Toolkit:** run `./spark-hpc env verify`. |
-| `UCX_LOG_LEVEL=info` reports `libmlx5.so.1: version MLX5_1.25 not found`, and `ucx_info -d` lists `rc_verbs` but no `rc_mlx5`. | Both | The UCX in HPC-X 2.50 was built against a newer `rdma-core` than DGX OS 7 provides. | Expected. Point-to-point and collectives work over `rc_verbs` at the same measured speed. Do not upgrade `rdma-core` or install DOCA-OFED. A source-built UCX is described in the manual configuration reference example. |
 | An intermittent assertion in `proto_select.c` at startup. | Both | A known UCX issue with several RDMA devices per node. | Use one PCIe path per port: `UCX_NET_DEVICES=rocep1s0f0:1,rocep1s0f1:1,enp1s0f0np0,enp1s0f1np1`. Large-message bandwidth to neighbors drops by up to half. |
-| One Spark's links reach only about 15.6 GB/s in a bandwidth test, while the others reach about 23 GB/s. | Both | The PCIe Maximum Read Request size of that Spark's NIC is 256 bytes. | **Toolkit:** run `./spark-hpc tune maxreadreq check`, then `./spark-hpc tune maxreadreq apply`. **Reference:** follow Check the PCIe Maximum Read Request size under Optional tuning. |
-| Ranks report different UCX versions or library paths with `UCX_LOG_LEVEL=info`. | Both | The nodes use different MPI or UCX installations, or `ring-env.sh` is not loaded in remote shells. | Check that the `ring-env.sh` line is the first line of `~/.bashrc` on every node, and that `/srv/hpc-shared` is mounted. |
 | `There are not enough slots available`, or a mapping error with `--host`. | Both | With the `seq` policy, each rank needs its own host entry. | Leave out `--host` to use the ring hostfile, which allows 80 ranks, or list one entry per rank, for example `--host node1,node2,node1,node2`. |
 | `UCP worker does not support MPI_THREAD_MULTIPLE` or `PML UCX could not be selected`. | Both | Open MPI loaded a UCX built without thread support. Open MPI in HPC-X 2.50 loads the multithreaded UCX by itself, so this points to another MPI stack or a changed `LD_LIBRARY_PATH`. | Put `$UCX/mt/lib` first in `LD_LIBRARY_PATH`, or load HPC-X with `hpcx-mt-init.sh`. |
 | A program crashes with a segmentation fault at startup or in an OpenMP region. | Both | The default 8 MB stack is too small. | Check that `ulimit -s` shows `unlimited` in a new login. **Toolkit:** run `./spark-hpc limits verify`. **Reference:** see Set the stack size for one run under Optional tuning. |
 | GPU-buffer MPI calls fail, or a GPU application reports an error in an MPI call. | Both | `cuda_copy` is missing from `UCX_TLS`. DGX Spark has no GPUDirect RDMA, so UCX stages GPU buffers through host memory. | Keep `cuda_copy` in `UCX_TLS`. If the application can stage buffers through the host itself, try that option. |
-| A program hangs at its first collective with `TL_UCP ERROR ... Message truncated` while it runs under Nsight Systems. | Both | MPI tracing was on for some ranks only. The MPI tracing part of Nsight Systems makes MPI calls of its own, which the other ranks do not take part in. | Trace MPI on every rank or on none. The toolkit's `nsys-rank` wrapper does this: one profiled rank traces CUDA only, and `-x NSYS_RANK=all` traces CUDA and MPI on every rank. See `docs/PROFILING.md` in the toolkit. |
 | The rank on node1 fails with `Text file busy`, or exits with status 213 and no output, after the program was built on node2, node3 or node4. | Both | A program built on an NFS client can fail to start on node1, which serves the shared folder, for a minute or more. The cause is not known yet. | Build on node1. |
-| `/srv/hpc-shared` is empty on a Spark, or a command on it hangs. | Both | node1 or the ring is down. The automount waits for the server. | Start node1 and check the ring. **Toolkit:** run `./spark-hpc storage verify`. **Reference:** run the pings from Step 2, then `ssh node1 systemctl status nfs-kernel-server`. |
-| `sudo ./script` fails with `Permission denied` on node2 to node4 for a script in the shared folder. | Reference | NFS root squashing: root on a client cannot read a directory that excludes other users. | Copy the script to a local directory such as `/tmp` first, or keep the shared folder at mode 0755. |
-| Sourcing `hpcx-init.sh` fails with `unbound variable`. | Both | The script that loads it uses `set -u`. | Load `ring-env.sh` before `set -u`, or do not use `set -u` in that script. |
+
+#### Performance profiling and system health
+
+| Symptom | Applies to | Cause | Fix |
+|---|---|---|---|
+| Cabled neighbors reach only about 3.3 GB/s in MPI, while links report 200 Gb/s and nothing else looks wrong. A raw `ib_write_bw` on one NIC function reaches only about 1,600 MB/s. | Both | A QSFP cable was plugged in or moved while the Spark ran. The NIC came up again after boot, and such a NIC transmits at about one eighth speed. Receive is unaffected. | Restart the Spark with its cables attached. Restart again after any re-cabling. **Toolkit:** `./spark-hpc check` warns about this as `NIC hotplug`. |
+| A job is fast when launched from node1 and slower from another node. | Both | Without the `seq` mapping policy, rank 0 goes to the launching node and the diagonal pairs end up exchanging halos. | **Toolkit:** run `./spark-hpc env verify`. **Reference:** check that `$OMPI/etc/prte-mca-params.conf` has `rmaps_default_mapping_policy = seq` and the ring hostfile. |
+| Small collectives take hundreds of microseconds. An 8-byte `osu_allreduce` on four nodes should take about 5 us. | Both | The UCC radix settings are missing, sit below a section header in `ucc.conf`, or the launch order is not node1, node2, node4, node3. | **Toolkit:** run `./spark-hpc env verify` and look at "UCC ring settings", then `./spark-hpc env apply` if it fails. **Reference:** check `ucc_info -c \| grep KN_RADIX`. Six values must be 2. Restore the UCC block from Step 5 at the top of `$UCC/share/ucc.conf`. |
+| The management port counters rise by gigabytes during an MPI run, or `UCX_PROTO_INFO=y` shows `enP7s7`. | Both | UCX or Open MPI is not limited to the QSFP interfaces, or a node name resolves to a management address. | Check `ucx_info -c \| grep NET_DEVICES` and `/etc/hosts` on every node. **Toolkit:** `./spark-hpc validate` checks this as "management port". |
+| One Spark's links reach only about 15.6 GB/s in a bandwidth test, while the others reach about 23 GB/s. | Both | The PCIe Maximum Read Request size of that Spark's NIC is 256 bytes. | **Toolkit:** run `./spark-hpc tune maxreadreq check`, then `./spark-hpc tune maxreadreq apply`. **Reference:** follow Check the PCIe Maximum Read Request size under Optional tuning. |
+| A program hangs at its first collective with `TL_UCP ERROR ... Message truncated` while it runs under Nsight Systems. | Both | MPI tracing was on for some ranks only. The MPI tracing part of Nsight Systems makes MPI calls of its own, which the other ranks do not take part in. | Trace MPI on every rank or on none. The toolkit's `nsys-rank` wrapper does this: one profiled rank traces CUDA only, and `-x NSYS_RANK=all` traces CUDA and MPI on every rank. See `docs/PROFILING.md` in the toolkit. |
 | One Spark shows a load average in the thousands with no CPU use, and `ps` shows many `mstflint` processes in state `D`. | Both | Seen with `dgx-dashboard` 0.29.2. Its admin service queried the NIC firmware about once a minute, and each query hung. RDMA on that Spark still worked. | A restart clears the stuck processes. Report it through [DGX Spark support](https://www.nvidia.com/en-us/support/dgx-spark/). |
-| `spark-hpc` stops with `sudo needs a password` or `confirmation needed`, with exit status 3. | Toolkit, with a coding agent | The command ran with `--non-interactive`, so it would not prompt. | Allow passwordless sudo for the setup, or run that step yourself in a terminal. For a confirmation, review the plan the command printed and run it again with `--yes`. |
-| A job is much slower than expected. | Toolkit | | Run `./spark-hpc validate` and read every `WARN` line. Then run `./spark-hpc tune maxreadreq check`. |
-| Anything else | Both | | **Toolkit:** every command writes a log under `~/.spark-hpc/logs/` on node1. Run `./spark-hpc report` and include the report and the log when you ask for help. **Reference:** run the command from Step 10 and include its file, with the command that failed, when you ask for help. |
+| A job is much slower than expected. | Toolkit | — | Run `./spark-hpc validate` and read every `WARN` line. Then run `./spark-hpc tune maxreadreq check`. |
 
 ### Known limitations
 
@@ -481,7 +514,7 @@ refer to steps in that example, not another playbook tab.
   DGX OS 7 `rdma-core` is expected to remove both limits.
 - **UCC depends on the launch order.** The radix 2 settings keep UCC on cabled pairs only with the
   hostfile order node1, node2, node4, node3 and a power-of-two number of ranks. Alltoall crosses the
-  diagonals with any setting. LAMMPS with UCC was measured at one rank per node only.
+  diagonals with any setting. For LAMMPS, use one MPI rank per node.
 - **No GPUDirect RDMA or GDRCopy on DGX Spark.** MPI with GPU buffers works through host staging.
   NCCL features that need GDRCopy are not available.
 - **Four nodes.** A ring suits up to four nodes and codes that mostly talk to neighboring ranks. For
@@ -490,6 +523,8 @@ refer to steps in that example, not another playbook tab.
   and needs no forwarding or routes.
 
 ### Get help
+
+Toolkit logs are in `~/.spark-hpc/logs/` on node1.
 
 With the toolkit, `./spark-hpc validate` runs the full set of tests and saves a report in
 `/srv/hpc-shared/ring/reports/`, and `./spark-hpc report` records the versions and the ring state.

@@ -8,14 +8,14 @@
   - [Why memory matters](#why-memory-matters)
   - [Choose an engine and model](#choose-an-engine-and-model)
 - [Set Up the PAIR App](#set-up-the-pair-app)
-  - [Windows](#windows)
-  - [Debian or Ubuntu](#debian-or-ubuntu)
-  - [macOS](#macos)
+  - [1.1. Windows](#11-windows)
+  - [1.2. Debian or Ubuntu](#12-debian-or-ubuntu)
+  - [1.3. macOS](#13-macos)
   - [llama.cpp example](#llamacpp-example)
   - [Choose a request style](#choose-a-request-style)
-  - [llama.cpp in Windows PowerShell](#llamacpp-in-windows-powershell)
-  - [llama.cpp on Linux or macOS](#llamacpp-on-linux-or-macos)
-  - [Linux or macOS: Ollama-style request](#linux-or-macos-ollama-style-request)
+  - [6.1. llama.cpp in Windows PowerShell](#61-llamacpp-in-windows-powershell)
+  - [6.2. llama.cpp on Linux or macOS](#62-llamacpp-on-linux-or-macos)
+  - [6.3. Linux or macOS: Ollama-style request](#63-linux-or-macos-ollama-style-request)
   - [Port reference](#port-reference)
   - [Change ports or engine launch options](#change-ports-or-engine-launch-options)
   - [Use an engine's command line](#use-an-engines-command-line)
@@ -217,7 +217,7 @@ older version, use the matching package from the
 | Mac with Apple silicon | `NVPAIR-Setup-1.1.0-arm64.dmg` |
 | Mac with an Intel processor | `NVPAIR-Setup-1.1.0-x64.dmg` |
 
-### Windows
+### 1.1. Windows
 
 1. Download the Windows installer that matches the system's architecture.
 2. Run the installer and approve the operating-system and firewall prompts.
@@ -226,7 +226,7 @@ older version, use the matching package from the
 RTX Spark uses the native Windows ARM64 installer and the PowerShell examples
 below.
 
-### Debian or Ubuntu
+### 1.2. Debian or Ubuntu
 
 Open a terminal in the directory that contains the downloaded package, then
 run:
@@ -238,7 +238,7 @@ sudo apt install "./NVPAIR-Setup-VERSION-ARCH.deb"
 Replace `VERSION` and `ARCH` with the values in the downloaded filename. Then
 open **NVIDIA PAIR** from the desktop application menu.
 
-### macOS
+### 1.3. macOS
 
 Use macOS 13 or later. Choose ARM64 for Apple silicon and x64 for an Intel Mac.
 
@@ -375,7 +375,7 @@ PAIR passes each request to the selected engine without rewriting it.
 If you are unsure, use the OpenAI-style request. It works with every supported
 engine.
 
-### llama.cpp in Windows PowerShell
+### 6.1. llama.cpp in Windows PowerShell
 
 Open PowerShell on the system running PAIR. Set `$pairBaseUrl` to the endpoint
 you copied. With llama.cpp's default proxy port, list the available model IDs:
@@ -406,7 +406,7 @@ The response prints the model's answer. To use another engine in PowerShell,
 copy its OpenAI-compatible endpoint and use an exact model ID returned by its
 `/v1/models` route.
 
-### llama.cpp on Linux or macOS
+### 6.2. llama.cpp on Linux or macOS
 
 In a terminal, set `PAIR_BASE_URL` to the endpoint from step 5 and list its
 models. This example uses the default llama.cpp port.
@@ -433,7 +433,7 @@ curl "$PAIR_BASE_URL/chat/completions" \
   }'
 ```
 
-### Linux or macOS: Ollama-style request
+### 6.3. Linux or macOS: Ollama-style request
 
 For the native Ollama API, use the Ollama endpoint without `/v1`. Replace
 `<MODEL_NAME>` with the exact Ollama model name. The `-N` option shows the

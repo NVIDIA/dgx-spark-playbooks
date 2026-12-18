@@ -18,8 +18,8 @@ This playbook shows how to fine-tune Vision-Language Models (VLMs) for image and
 
 Two recipes are included:
 
-- **Image VLM fine-tuning** — Qwen2.5-VL-7B for wildfire detection from satellite imagery, using GRPO (Generalized Reward Preference Optimization)
-- **Video VLM fine-tuning** — InternVL3-8B for dangerous driving analysis and structured metadata generation from driving videos
+- **Image VLM fine-tuning** — Qwen3.5-9B for wildfire detection from satellite imagery, using GRPO (Generalized Reward Preference Optimization)
+- **Video VLM fine-tuning** — InternVL3.5-8B for dangerous driving analysis and structured metadata generation, using full-model supervised fine-tuning (SFT)
 
 Both paths use Docker for a reproducible environment with the libraries needed for image and video workflows.
 
@@ -27,8 +27,8 @@ Both paths use Docker for a reproducible environment with the libraries needed f
 
 You'll have fine-tuned VLM checkpoints for image and/or video tasks on your **hardware platform**, with interactive UIs for training and comparing base vs fine-tuned models.
 
-- Fine-tune Qwen2.5-VL for wildfire detection with GRPO and LoRA
-- Fine-tune InternVL3 for dangerous driving analysis and structured video metadata
+- Fine-tune Qwen3.5-9B for wildfire detection with GRPO and LoRA
+- Fine-tune InternVL3.5-8B for dangerous driving analysis and structured video metadata
 - Run Streamlit demos for base and fine-tuned inference side by side
 - Use a shared Docker image for both image and video recipes
 
@@ -52,14 +52,14 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 
 | Hardware platform | OS | Memory | Recommended default local settings | Multi-node capable hardware |
 | :---- | :---- | :---- | :---- | :---- |
-| **DGX Spark** | DGX OS (Linux) | 64 GB or 128 GB Unified Memory | Docker image `vlm_demo` built from playbook assets | — |
+| **DGX Spark** | DGX OS (Linux) | 64 GB or 128 GB Unified Memory | Docker image `vlm_demo` built from playbook assets. Use 128 GB for video full-model training. | — |
 
 ## Prerequisites
 
 **Hardware requirements**
 
 - Supported hardware platform — see Supported hardware platforms matrix above
-- Sufficient memory for 7B–8B VLM training and inference with vision encoders loaded
+- Sufficient memory for 8B–9B VLM training and inference with vision encoders loaded
 - Enough free disk for model downloads and datasets (plan for tens of GB)
 - No other heavy GPU workloads running during training or inference
 
@@ -67,7 +67,7 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 
 - NVIDIA Docker / NVIDIA Container Toolkit: `docker --version` and `nvidia-smi` inside a GPU container
 - Network access to download models from Hugging Face and datasets (for example Kaggle)
-- Hugging Face access token (`HF_TOKEN`) for model downloads
+- Hugging Face account and access token for gated datasets or models
 - Web browser access to ports `8501` (Streamlit) and `8888` (Jupyter, video recipe)
 - Weights & Biases account for training monitoring (optional but recommended)
 
@@ -76,8 +76,8 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 All required assets can be found [in this playbook repository](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/playbook-vlm-finetuning/).
 
 - `assets/Dockerfile` / `assets/launch.sh` — Build and run the shared VLM fine-tuning container
-- `assets/ui_image/` — Streamlit app, configs, and scripts for image VLM (Qwen2.5-VL + GRPO)
-- `assets/ui_video/` — Streamlit app, training notebook, and configs for video VLM (InternVL3)
+- `assets/ui_image/` — Streamlit app, configs, and scripts for image VLM (Qwen3.5-9B + GRPO)
+- `assets/ui_video/` — Streamlit app, training notebook, and configs for video VLM (InternVL3.5-8B)
 - `assets/README.md` — Asset-level overview of both recipes
 
 ## Time & risk
@@ -87,11 +87,11 @@ All required assets can be found [in this playbook repository](https://github.co
   - Docker permission issues may require a group change and new login session
   - Large model and dataset downloads need significant disk space and time
   - Training sustains high GPU and memory use; residual cache can cause pressure after UI or notebook sessions
-  - Image dataset prep may require a Kaggle login and accepting dataset terms; video datasets need correct folder layout and `metadata.jsonl`
+  - Image dataset prep may require a Kaggle login and accepting dataset terms. Request Hugging Face access for the Nexar video dataset or supply a custom dataset with `metadata.jsonl`.
 - **Rollback:** Stop and remove Docker containers; delete downloaded models, datasets, and checkpoints under the mounted assets directory if needed
-- **Last Updated:** 10/22/2026
-  - Updated the DGX Spark memory to "64 GB or 128 GB Unified Memory"
-  - Pinned `peft` in the Dockerfile so GRPO fine-tuning no longer fails on the base image's `torchao` version, and added a troubleshooting entry
+- **Last Updated:** 12/09/2026
+  - Updated the recipes to Qwen3.5-9B for image LoRA GRPO and InternVL3.5-8B for video full-model SFT.
+  - Updated the Docker images and verified training, checkpoint export, and inference on 128 GB DGX Spark.
 
 ## Instructions
 
@@ -126,11 +126,10 @@ cd dgx-spark-playbooks/nvidia/playbook-vlm-finetuning/assets
 
 ## Step 3. Build the Docker container
 
-Export your Hugging Face token, then build the image. Warnings during the build are expected and can be ignored.
+Build the shared image from the assets directory. Sign in to Hugging Face inside the container when downloading a dataset or model that requires access.
 
 ```bash
-export HF_TOKEN=<YOUR_HF_TOKEN>
-docker build --build-arg HF_TOKEN=$HF_TOKEN -t vlm_demo .
+docker build -t vlm_demo .
 ```
 
 ## Step 4. Run the Docker container
@@ -143,17 +142,17 @@ cd /vlm_finetuning
 > [!NOTE]
 > The same Docker container and launch commands work for both image and video VLM recipes. The image includes dependencies such as FFmpeg, Decord, and libraries used by both workflows.
 
-Choose **Option A** (image) or **Option B** (video) below. You can run both over time in the same container, but stop Streamlit or Jupyter and free memory before switching heavy workloads.
+Choose **Option A** (image) or **Option B** (video) below. Before switching workflows, stop Streamlit or Jupyter and any remaining playbook inference servers as described in [Troubleshooting](troubleshooting.md).
 
 ## Step 5. [Option A] Image VLM fine-tuning (wildfire detection)
 
 #### 5.1. Model download
 
 ```bash
-hf download Qwen/Qwen2.5-VL-7B-Instruct
+hf download Qwen/Qwen3.5-9B
 ```
 
-If you already have a fine-tuned checkpoint, place it in the `saved_model/` folder. Checkpoint numbers can differ. For a comparative analysis against the base model only, skip ahead to **Fine-tuned model inference**.
+If you already have a fine-tuned Qwen3.5-9B checkpoint, place it in the `saved_model/` folder. Checkpoint numbers can differ. Move any Qwen2.5-VL checkpoints out of that folder before starting the demo. For a comparative analysis against the base model only, skip ahead to **Fine-tuned model inference**.
 
 #### 5.2. Download the wildfire dataset
 
@@ -164,7 +163,7 @@ mkdir -p ui_image/data
 cd ui_image/data
 ```
 
-Open the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) on Kaggle. Use **Download Via** → **cURL**, copy the curl command, then run it in the container.
+Open the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) on Kaggle. Use **Download Via** → **cURL**, copy the curl command, add `--http1.1 -f`, and replace its `-o` destination with `wildfire-prediction-dataset.zip` (for example, `curl --http1.1 -f -L -o wildfire-prediction-dataset.zip <kaggle-url>`). Run it from `ui_image/data` in the container. `--http1.1` avoids HTTP/2 404 responses from Kaggle with the container's `curl`, and `-f` fails fast instead of writing an empty archive.
 
 > [!NOTE]
 > You must be logged into Kaggle and may need to accept the dataset terms before the download link works.
@@ -198,9 +197,8 @@ The base model typically struggles on this domain-specific task. Use GRPO fine-t
 
 With the Streamlit demo running, scroll to the **GRPO Training** section.
 
-Configure fine-tuning method and LoRA parameters:
+Configure LoRA for image GRPO training.
 
-- **Finetuning Method:** Full Finetuning or LoRA
 - **LoRA Parameters:** rank (8–64) and alpha (8–64)
 
 Enable the VLM layers you want to train. For best quality, leave all options on (this increases training time).
@@ -208,7 +206,7 @@ Enable the VLM layers you want to train. For best quality, leave all options on 
 Training parameters:
 
 - **Steps:** 1–1000
-- **Batch Size:** 1, 2, 4, 8, or 16
+- **Batch Size:** 2, 4, 8, or 16
 - **Learning Rate:** 1e-6 to 1e-2
 - **Optimizer:** AdamW or Adafactor
 
@@ -216,7 +214,7 @@ GRPO reward settings:
 
 - **Format Reward:** 2.0 (proper reasoning format)
 - **Correctness Reward:** 5.0 (correct answers)
-- **Number of Generations:** 4 (preference optimization)
+- **Number of Generations:** 2 by default. The value must divide the batch size.
 
 Select **Start Finetuning**. Allow about 15 minutes for the model to load and for metadata to appear in the UI. Loss, step, and GRPO rewards update in a live table as training runs.
 
@@ -224,9 +222,9 @@ The default configuration is a reasonable starting point: about 100 steps can ta
 
 When training finishes, the script merges LoRA weights into the base model. Merging can take about 5 minutes after the last step.
 
-To interrupt training, use **Stop Finetuning**. Use that control only to interrupt a run; it does not guarantee that checkpoints are stored or that LoRA adapters are fully merged.
+Use **Stop Finetuning** to interrupt a run. Let training finish to export a merged model.
 
-After you stop training, the UI brings up vLLM servers for the base model and the newly fine-tuned model.
+After a successful export, the UI brings up vLLM servers for the base model and the newly fine-tuned model.
 
 #### 5.5. Fine-tuned model inference
 
@@ -254,7 +252,21 @@ cd /vlm_finetuning/ui_video
 
 #### 6.1. Prepare your video dataset
 
-Structure the dataset as follows. `metadata.jsonl` must contain one structured JSON record per video:
+For the public example, request access to the [Nexar Collision Prediction Dataset](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction) and review its [Nexar Open Data License](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction/blob/main/LICENSE). Once your account has access, download the training split from inside the container.
+
+Dataset credit goes to Nexar Inc. [Daniel C. Moura and Orly Zvitia, *Nexar Collision Dataset*, Hugging Face, 2025.](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction)
+
+```bash
+hf auth login
+hf download empiricearth/nexar_collision_prediction --repo-type dataset \
+  --include "train/**" --local-dir /vlm_finetuning/ui_video/nexar_collision_prediction
+```
+
+Run the notebook from Step 6.4 after the download. It finds the dataset automatically and builds the JSON training targets in memory from the positive and negative clip folders and scene annotations. It leaves fields missing from Nexar's labels as `null`. Use your own labeled dataset for dense captions and the full set of driving attributes.
+
+##### Use your own labeled dataset
+
+Place your labeled data in `/vlm_finetuning/ui_video/dataset` inside the container. The notebook uses it whenever `dataset/metadata.jsonl` is present. Use at least two videos so it can create training and validation splits. `metadata.jsonl` must contain one structured JSON record per video. The `video` field is relative to the dataset directory (for example, `videos/video1.mp4`). Each record also needs `caption`, `event_type`, `rule_violations`, `intended_action`, `traffic_density`, `scene`, and `visibility`.
 
 ```text
 dataset/
@@ -268,12 +280,12 @@ dataset/
 #### 6.2. Model download
 
 ```bash
-hf download OpenGVLab/InternVL3-8B
+hf download OpenGVLab/InternVL3_5-8B
 ```
 
 #### 6.3. Base model inference
 
-Evaluate base InternVL3-8B before fine-tuning:
+Evaluate base InternVL3.5-8B before fine-tuning:
 
 ```bash
 ## cd into /vlm_finetuning/ui_video if you are not already there
@@ -290,44 +302,28 @@ Select a video from the dashcam gallery (green open icon). The video plays for r
 
 Before training, stop the Streamlit demo with `Ctrl+C` in the terminal.
 
-> [!NOTE]
-> To clear buffer cache after stopping the Streamlit UI (outside the container):
->
-> ```bash
-> sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-> ```
-
 #### 6.4. Run the training notebook
 
 ```bash
-cd train
+cd /vlm_finetuning/ui_video/train
 jupyter notebook video_vlm.ipynb
 ```
 
-Open Jupyter at `http://localhost:8888` (or `http://<HARDWARE_IP>:8888`). Set the dataset path in the notebook:
+Open Jupyter at `http://localhost:8888` (or `http://<HARDWARE_IP>:8888`) and run the notebook cells in order. Set `dataset_path` only if you keep the data outside the locations in Step 6.1.
 
-```python
-dataset_path = "/path/to/your/dataset"
-```
+Move any InternVL3-8B checkpoints out of `ui_video/saved_model/` before training InternVL3.5-8B. The notebook resumes the newest checkpoint with complete weights and readable trainer state. If none qualifies, it starts from the base model. To enable optional Weights & Biases logging, sign in and set `report_to="wandb"` in the trainer configuration.
 
 Key training knobs:
 
-- **Model:** InternVL3-8B
+- **Model:** InternVL3.5-8B
 - **Video Frames:** 12 to 16 frames per video
 - **Sampling Mode:** Uniform temporal sampling
-- **LoRA:** Parameter-efficient updates for large-scale fine-tuning
+- **Training method:** Supervised fine-tuning of the full model
 - **Hyperparameters:** Adjustable suite for video VLM fine-tuning
 
 Usable video quality often needs a long training window (on the order of a day or more) because of spatio-temporal sequence processing. Monitor metrics in the notebook as training runs.
 
 When finished, shut down the Jupyter kernel and stop the Jupyter server with `Ctrl+C`.
-
-> [!NOTE]
-> To clear buffer cache after stopping Jupyter (outside the container):
->
-> ```bash
-> sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-> ```
 
 #### 6.5. Fine-tuned model inference
 
@@ -342,7 +338,9 @@ Open `http://localhost:8501/`. With sufficient training, the fine-tuned model sh
 
 ## Step 7. Cleanup (optional)
 
-Stop running Streamlit or Jupyter with `Ctrl+C`. Exit the container, then remove the local image if you no longer need it:
+Stop running Streamlit or Jupyter with `Ctrl+C`. Exit the container. The launcher removes the container on exit.
+
+If an earlier launch left a stopped container, find it with `docker ps -a --filter ancestor=vlm_demo` and remove that container with `docker rm <container_id>`. Then remove the local image if you no longer need it:
 
 ```bash
 docker rmi vlm_demo
@@ -361,20 +359,16 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 |---------|-------------------|-------|-----|
 | "permission denied" when running Docker | All hardware platforms | User not in the `docker` group | Run `sudo usermod -aG docker $USER && newgrp docker` |
 | Container fails to start with GPU error | All hardware platforms | NVIDIA Container Toolkit not configured | Configure the NVIDIA Container Toolkit for Docker and confirm `nvidia-smi` works in a GPU container |
-| Hugging Face download fails or auth error | All hardware platforms | Missing or invalid `HF_TOKEN` | Export a valid Hugging Face token; pass `--build-arg HF_TOKEN=$HF_TOKEN` when building; run `hf auth login` inside the container if needed |
+| Hugging Face download fails or auth error | All hardware platforms | Missing or invalid `HF_TOKEN` | Run `hf auth login` inside the container with a valid token and confirm your account has access to the requested repository. |
 | Kaggle dataset curl fails | All hardware platforms | Not logged in or terms not accepted | Sign in to Kaggle, accept dataset terms, regenerate the cURL download command, and retry |
 | Streamlit unreachable on port 8501 | All hardware platforms | App not running or port blocked | Confirm `streamlit run` is active; open `http://localhost:8501` or `http://<HARDWARE_IP>:8501` |
 | Jupyter unreachable on port 8888 | All hardware platforms | Notebook server not running or port blocked | Confirm `jupyter notebook` is running in `ui_video/train`; open `http://localhost:8888` or `http://<HARDWARE_IP>:8888` |
 | vLLM / model load spinner runs a long time | All hardware platforms | First-time model load or cold start | Wait up to about 15 minutes for image (vLLM) or about 10 minutes for video; confirm GPU is free and disk has the model weights |
-| Training OOM / memory pressure during train or infer | All hardware platforms | Other GPU jobs, residual cache, or workload exceeds available memory | Stop other GPU processes; bring down Streamlit or Jupyter before the next heavy step; flush buffer cache (see note); lower batch size, frames, or LoRA scope |
-| GRPO fine-tuning fails immediately with `ImportError: Found an incompatible version of torchao` | All hardware platforms | The container was built with a newer `peft` that needs `torchao` 0.16 or later, but the base image ships `torchao` 0.13 | Pull the latest playbook assets and rebuild the image as in Step 3 (the Dockerfile pins `peft==0.17.1`), then relaunch the container |
+| Training runs out of memory | All hardware platforms | Training and inference share the available GPU memory | Stop the playbook's inference workload before training. Reduce the batch size for images or the frame count for video. |
+| GRPO fails at startup with `ImportError: Found an incompatible version of torchao` | All hardware platforms | The installed `peft` and `torchao` versions are incompatible | Rebuild the shared training image with the playbook Dockerfile in Step 3, then relaunch the container to use its pinned dependency versions. |
 | Memory pressure within capacity | DGX Spark | UMA buffer cache not released | See UMA note below |
 
 > [!NOTE]
-> **Unified memory (UMA).** On hardware platforms with unified memory, GPU and CPU share memory dynamically. Some applications have not yet been updated for UMA, so you may hit memory issues even within capacity. If that happens, manually flush the buffer cache:
->
-> ```bash
-> sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
-> ```
+> **Unified memory (UMA).** The CPU and GPU share memory. After stopping Streamlit or Jupyter, run `docker ps --filter label=com.nvidia.playbook=vlm-finetuning` on the host to list any remaining playbook vLLM servers. Run `docker stop <container_id>` for each listed server, then check available capacity with `nvidia-smi` and `free -h`.
 
 For latest known issues, see the documentation linked under **Resources** for your hardware platform.

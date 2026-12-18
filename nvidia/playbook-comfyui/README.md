@@ -6,10 +6,13 @@
 
 - [Overview](#overview)
 - [Image Gen Quick Start](#image-gen-quick-start)
+  - [9.1. Access the web interface](#91-access-the-web-interface)
+  - [9.2. Load a starter workflow](#92-load-a-starter-workflow)
+  - [9.3. Monitor GPU usage](#93-monitor-gpu-usage)
 - [Video Gen Workflow](#video-gen-workflow)
-  - [Text-to-video with Wan 2.1 (Tier 1)](#text-to-video-with-wan-21-tier-1)
-  - [Intermediate workflows (Tier 2)](#intermediate-workflows-tier-2)
-  - [Advanced workflows (Tier 3)](#advanced-workflows-tier-3)
+  - [8.1. Text-to-video with Wan 2.1 (Tier 1)](#81-text-to-video-with-wan-21-tier-1)
+  - [8.2. Intermediate workflows (Tier 2)](#82-intermediate-workflows-tier-2)
+  - [8.3. Advanced workflows (Tier 3)](#83-advanced-workflows-tier-3)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -150,7 +153,7 @@ This installation targets CUDA 13.0 compatibility with Blackwell architecture GP
 Download the ComfyUI source code from the official repository.
 
 ```bash
-git clone --branch v0.33.2 https://github.com/comfyanonymous/ComfyUI.git
+git clone --branch v0.48.1 https://github.com/comfyanonymous/ComfyUI.git
 cd ComfyUI/
 ```
 
@@ -204,18 +207,26 @@ Open a web browser and navigate to `http://<HARDWARE_IP>:8188` where `<HARDWARE_
 
 Test the installation with a basic image generation workflow:
 
-1. Access the web interface at `http://<HARDWARE_IP>:8188`
+### 9.1. Access the web interface
 
-   > [!NOTE]
-   > If the page fails to load, make sure the device you are browsing from is allowed to access your local network:
-   > - **macOS:** Open **System Settings → Privacy & Security → Local Network** and enable access for your browser. macOS blocks local-network connections until an app is granted this permission. See [Control access to your local network on Mac](https://support.apple.com/guide/mac-help/control-access-to-your-local-network-on-mac-mchla4f49138/mac).
-   > - **Windows:** Set your network profile to **Private** (not Public) so the device can reach others on the network. See [Make a Wi-Fi network public or private in Windows](https://support.microsoft.com/en-us/help/4043043/windows-10-make-network-public-private).
-2. Load a starter workflow:
-   1. Click **Templates** on the left side of the menu (skip this if the template window pops up automatically)
-   2. Choose **Image** on the left side of the template window
-   3. Choose **Z-Image-Turbo: Text to Image**, the first template
-   4. Click the **Run** button at the top right
-3. Monitor GPU usage with `nvidia-smi` in a separate terminal
+Open `http://<HARDWARE_IP>:8188` in your browser.
+
+> [!NOTE]
+> If the page fails to load, make sure the device you are browsing from is allowed to access your local network:
+>
+> - **macOS:** Open **System Settings → Privacy & Security → Local Network** and enable access for your browser. macOS blocks local-network connections until an app is granted this permission. See [Control access to your local network on Mac](https://support.apple.com/guide/mac-help/control-access-to-your-local-network-on-mac-mchla4f49138/mac).
+> - **Windows:** Set your network profile to **Private** (not Public) so the device can reach others on the network. See [Make a Wi-Fi network public or private in Windows](https://support.microsoft.com/en-us/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows).
+
+### 9.2. Load a starter workflow
+
+- **9.2.1.** Click **Templates** on the left side of the menu (skip this if the template window pops up automatically)
+- **9.2.2.** Choose **Image** on the left side of the template window
+- **9.2.3.** Choose **Z-Image-Turbo: Text to Image**, the first template
+- **9.2.4.** Click the **Run** button at the top right
+
+### 9.3. Monitor GPU usage
+
+Monitor GPU usage with `nvidia-smi` in a separate terminal.
 
 The image generation should complete within 30 seconds.
 
@@ -224,16 +235,21 @@ The image generation should complete within 30 seconds.
 
 ## Step 10. Optional - Cleanup and rollback
 
-If you need to remove the installation completely, follow these steps:
+If you used the manual steps, return to the terminal where you started the server.
+
+If you need to remove the installation completely, stop the server with `Ctrl+C`, deactivate the virtual environment, and return to the parent directory that contains `comfyui-env/` and `ComfyUI/` (the manual steps leave your shell inside `ComfyUI/`):
 
 > [!WARNING]
 > This will delete all installed packages and downloaded models.
 
 ```bash
 deactivate
+cd ..
 rm -rf comfyui-env/
 rm -rf ComfyUI/
 ```
+
+If you used the Quick Start script (which leaves your shell in the parent directory), skip `cd ..` and run the `rm -rf` commands from that directory.
 
 To rollback during installation, press `Ctrl+C` to stop the server and remove the virtual environment.
 
@@ -380,7 +396,7 @@ Press `Ctrl+C` to leave the log view.
 | `assets/workflows/*.json` (mounted into the UI workflow folder) | UI workflow (`nodes` / `links`) | **Load** in the web UI, then **Queue Prompt** |
 | `assets/workflow_api/*.api.json` | API prompt graph | `POST /prompt`, `curl`, automation |
 
-Loading an `.api.json` file with **Load** shows **"Error: the workflow does not contain any nodes"** — expected; those files are for the HTTP API only.
+Use `assets/workflows/*.json` when opening workflows with **Load** in the web UI. Newer ComfyUI builds can import `.api.json` files into the UI, but `assets/workflow_api/*.api.json` files are maintained for `POST /prompt` HTTP API automation.
 
 Optional HTTP API example (from the playbook root, ComfyUI on port 8188):
 
@@ -406,18 +422,18 @@ Expected: HTTP 200. Open `http://<HARDWARE_IP>:8188` in a browser (`<HARDWARE_IP
 
 *Requires the matching model tier from Step 4.*
 
-### Text-to-video with Wan 2.1 (Tier 1)
+### 8.1. Text-to-video with Wan 2.1 (Tier 1)
 
 Load `wan-text-to-video.json`. Default graph targets ~720p, 81 frames (~5 s). Generation can take several minutes. Reduce frame count for faster iteration. Convert animated WEBP output to MP4 with `ffmpeg` if needed.
 
-### Intermediate workflows (Tier 2)
+### 8.2. Intermediate workflows (Tier 2)
 
 - `hidream-text-to-image.json` — HiDream-I1 Full (17B) with four text encoders
 - `wan-image-to-video.json` — place a source image in `input/` first
 - `flux-to-wan-pipeline.json` — FLUX still → Wan I2V in one graph
 - `cosmos-video2world.json` — NVIDIA Cosmos-Predict2 Video2World from an input image
 
-### Advanced workflows (Tier 3)
+### 8.3. Advanced workflows (Tier 3)
 
 - `hunyuan-1080p-video.json` — 1080p-class video (height divisible by 16; default 1920×1056). Needs very large GPU memory (~100–120 GB at default settings).
 - `flux-controlnet.json` — Canny-conditioned FLUX; place a reference image in `input/`

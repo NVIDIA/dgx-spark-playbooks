@@ -21,6 +21,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 
 ### NVIDIA
 
+- [Build an Architectural Proposal with Local AI](nvidia/playbook-aec-proposal/)
 - [Set Up RTX Spark as Your Always-On AI Hub](nvidia/playbook-ai-hub/)
 - [Register AI Compute with Brev](nvidia/playbook-brev/)
 - [Set Up CLI Coding Agents with Local Inference](nvidia/playbook-cli-coding-agent/)
@@ -40,7 +41,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Fine-Tune Isaac GR00T for Robot Skills](nvidia/playbook-gr00t/)
 - [Run Healthcare Agents with Local Inference](nvidia/playbook-healthcare-agent/)
 - [Run Hermes Agent with a Local LLM](nvidia/playbook-hermes-agent/)
-- [Set Up the DGX Spark HPC Devkit](nvidia/playbook-hpc-sdk/)
+- [Build and Run Scientific Applications with NVIDIA HPC SDK](nvidia/playbook-hpc-sdk/)
 - [Set Up Isaac Sim and Isaac Lab](nvidia/playbook-isaac/)
 - [Accelerate JAX Performance](nvidia/playbook-jax/)
 - [Speed Up Fine-Tuning with Triton Kernels](nvidia/playbook-kernel-dev-ft/)
@@ -80,6 +81,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Set Up Tailscale for Remote Access](nvidia/playbook-tailscale/)
 - [Example Test Playbook](nvidia/playbook-test-spark/)
 - [Example Test Playbook](nvidia/playbook-test-station/)
+- [Set Up a shared Token Server on DGX Station](nvidia/playbook-token-server-woa-for-station/)
 - [Accelerate Topic Modeling with BERTopic](nvidia/playbook-topic-modeling/)
 - [Serve LLMs with NVIDIA TensorRT-LLM](nvidia/playbook-trt-llm/)
 - [Build Knowledge Graphs with txt2kg](nvidia/playbook-txt2kg/)

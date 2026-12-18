@@ -1,0 +1,32 @@
+"""Start the installed FreeCAD MCP workbench in the signed-in presentation instance."""
+import json
+import os
+from pathlib import Path
+import runpy
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+def connect():
+    workbench=next(name for name in Gui.listWorkbenches() if "mcp" in name.lower())
+    Gui.activateWorkbench(workbench)
+    from rpc_server import rpc_server
+    settings=rpc_server.load_settings()
+    if settings.get("remote_enabled",False):
+        raise RuntimeError("The playbook requires the loopback FreeCAD RPC setting")
+    assets = os.environ.get("AEC_STATION_ASSETS")
+    run = os.environ.get("AEC_STATION_HEALTH_RUN")
+    if assets and run:
+        try:
+            runpy.run_path(str(Path(assets)/"presentation_notifications.py"))["hide_console_panels"]()
+            doc = runpy.run_path(str(Path(assets)/"freecad_reset.py"))["show_blank_view"]()
+            result = {"document":doc,"blank":len(App.getDocument(doc).Objects)==0}
+        except Exception as exc:
+            result = {"blank":False,"error":str(exc)}
+        receipt = Path(run)/"freecad-viewport.json"
+        temp = receipt.with_suffix(".partial")
+        temp.write_text(json.dumps(result),encoding="utf-8")
+        temp.replace(receipt)
+    rpc_server.start_rpc_server()
+
+QtCore.QTimer.singleShot(0, connect)

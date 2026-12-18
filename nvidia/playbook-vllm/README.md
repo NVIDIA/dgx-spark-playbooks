@@ -37,8 +37,7 @@
 [vLLM](https://vllm.ai/) is a high-performance inference engine for serving LLMs at datacenter scale.
 However, getting the desired performance requires significant background knowledge and configuration experience, especially when setting up on a local system.
 
-This playbook shows you two paths to set up vLLM and configure the endpoint on a remote DGX Spark or DGX Station ([for a Spark cluster, go here](https://build.nvidia.com/playbooks/vllm-cluster)). 
-
+This playbook shows you two paths to set up vLLM and configure the endpoint on DGX Spark ([for a Spark cluster, go here](https://build.nvidia.com/playbooks/vllm-cluster)) or a DGX Station running Linux or Windows (WSL). DGX Station with Windows (WSL) supports only Advanced path.
 
 ## What you'll accomplish
 
@@ -61,26 +60,31 @@ Check the table below to confirm which path this playbook supports for your hard
 | :---- | :---- | :---- | :----: |
 | **DGX Spark** | DGX OS (Linux) | 64 GB or 128 GB Unified Memory | ✅ |
 | **DGX Station** | Ubuntu (Linux) | Large HBM + Grace DRAM | ✅ |
+| **DGX Station** | Windows (WSL) | Large HBM + Grace DRAM | ✅ |
 
 ## Prerequisites
 
 **Hardware requirements**
 
-- One DGX Spark or DGX Station. 
+- One DGX Spark or DGX Station.
 
 **Software and access requirements**
 
-- [NVIDIA Sync installed](https://docs.nvidia.com/sync/latest/getting-started.html#installation-and-onboarding) on your laptop, with the DGX device [connected](https://docs.nvidia.com/sync/latest/direct-connections.html#adding-a-device-for-a-direct-connection). **Intermediate** 
+- [NVIDIA Sync installed](https://docs.nvidia.com/sync/latest/getting-started.html#installation-and-onboarding) on your laptop, with the DGX device [connected](https://docs.nvidia.com/sync/latest/direct-connections.html#adding-a-device-for-a-direct-connection). **Intermediate**
 - Docker installed on the DGX device and [available to your user](https://docs.docker.com/engine/install/linux-postinstall/#add-your-user-to-the-docker-group). **Intermediate · Advanced**
 - An [installed](https://huggingface.co/docs/huggingface_hub/main/en/guides/cli#standalone-installer-recommended) Hugging Face CLI on the remote device. **Intermediate · Advanced**
 - SSH access to the remote device. **Advanced**
+- **DGX Station on Windows (WSL):**
+  - Follow the [WSL2 prerequisites](https://nvidia.github.io/local-ai-inference-recipes/guides/container-prerequisites) guide to prepare your system for inference with vLLM. **Advanced**
+  - NVIDIA Sync is not yet supported on WSL so Advanced is the only supported path. **Advanced**
 
 ## Time & risk
 
 - **Estimated time:** Intermediate varies between 15 and 30 minutes depending on network speed. Advanced takes about 30 minutes more to account for manual steps.
 - **Risk level:** Low
 - **Stop or rollback:** You can stop configuration flows at any time, and you can remove the container or model from the device manually.
-- **Last Updated:** 10/19/2026
+- **Last Updated:** 12/07/2026
+  - DGX Station on Windows (WSL) instructions updated.
   - Intermediate offers two models per device and memory size, with matching NVIDIA Sync launch scripts
   - Advanced combines Spark and Station in one recipe workflow, with explanations of memory, scheduling, and model settings
   - Advanced includes API and tool-call checks, manual launch scripts, and client setup for Hermes, OpenShell, and laptop access
@@ -192,7 +196,7 @@ The recipe links give you more detail about the model settings used by these scr
 2. Run the `hf download` command from the same row and wait for it to finish
 
 > [!NOTE]
-> You can speed up the model download by temporarily setting `HF_HUB_DISABLE_XET=1` in the download command, i.e. `HF_HUB_DISABLE_XET=1 hf download <model>`. 
+> You can speed up the model download by temporarily setting `HF_HUB_DISABLE_XET=1` in the download command, i.e. `HF_HUB_DISABLE_XET=1 hf download <model>`.
 
 **If you selected Qwen3.8 27B or Nemotron 3.5 Bolt, download the draft model needed for speculative decoding.**
 
@@ -309,7 +313,7 @@ If the health check cannot connect while the model loads, wait and try again. Ch
 1. Open the NVIDIA Sync pop-up window
 2. Click the **x** beside the running custom app
 
-The supplied script stops and removes its container. The model files and cached runtime files stay on the DGX device for the next start.
+The supplied script stops the model server. The model files and cached runtime files stay on the DGX device for the next start.
 
 **Then, start the model when you need it again.**
 
@@ -346,20 +350,17 @@ Use [NVIDIA Local AI Inference Recipes](https://nvidia.github.io/local-ai-infere
 | --- | --- | --- |
 | DGX Spark | 64GB unified memory | [Qwen3.8 27B (NVFP4)](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.8-27b&os=linux&backend=vllm&memory=64&precision=nvfp4&variant=&memoryConfig=64) |
 | DGX Spark | 128GB unified memory | [Qwen3.8 27B (NVFP4)](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-spark/index.html?model=qwen%2Fqwen3.8-27b&os=linux&backend=vllm&memory=128&precision=nvfp4&variant=&memoryConfig=128) |
-| DGX Station | 748GB coherent memory | [DeepSeek V4 Flash 0731](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-station/index.html?model=deepseek%2Fdeepseek-v4-flash-0731&os=linux&backend=vllm&memory=&precision=fp4-fp8-mixed&variant=&memoryConfig=748) | 
+| DGX Station (Linux) | 748GB coherent memory | [DeepSeek V4 Flash 0731](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-station/index.html?model=deepseek%2Fdeepseek-v4-flash-0731&os=linux&backend=vllm&memory=&precision=fp4-fp8-mixed&variant=&memoryConfig=748) |
+| DGX Station (WSL) | 748GB coherent memory | [Nemotron 3.5 Super VL](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-station/index.html?model=nvidia%2Fnemotron-3.5-super-vl-120b-a12b&os=wsl2&backend=vllm&memory=248&precision=nvfp4&variant=lilicorr&memoryConfig=748) |
 
 The recommended Spark model is also one of the models in the Intermediate tab, so you can use either path.
 If you pick a different model in the recipe page, check its prerequisites before you download it.
 
 **Then, copy the "Start container" and "Launch" commands and save them to a file.**
 
-
 The checkpoint, image, environment settings, and server flags work together.
 For example, a low-precision checkpoint needs a backend that can load and run its format, and a speculative-decoding variant may need a second checkpoint.
 Start with the full configuration from one recipe.
-
-> [!NOTE]
-> [DeepSeek V4 Flash 0731 on Station](https://nvidia.github.io/local-ai-inference-recipes/hardware/dgx-station/index.html?model=deepseek%2Fdeepseek-v4-flash-0731&os=linux&backend=vllm&memory=&precision=fp4-fp8-mixed&variant=&memoryConfig=748) is the recommended Station recipe. The recipe page marks it experimental. Its setup command uses `--gpus all`, so on a Station with more than one GPU, select the GB300 as described in Step 3. Keep the recipe's setup and launch commands together.
 
 **Success:** You have saved a complete recipe for your device and chosen model.
 
@@ -412,7 +413,7 @@ See [tool calling](https://docs.vllm.ai/en/latest/features/tool_calling/) and [r
 
 **First, check the setup command in a terminal on the DGX device.**
 
-Use a local terminal on the device or an SSH session.
+Use a local terminal on the device or an SSH session. For WSL on DGX Station, run these in your WSL Ubuntu terminal.
 Set any host variables called for by the recipe, such as `HF_TOKEN`.
 
 **For Station, check that the command selects the GB300.**
@@ -420,10 +421,14 @@ Set any host variables called for by the recipe, such as `HF_TOKEN`.
 If the recipe uses `--gpus all` and your Station has more than one GPU, get the GB300's ID on the host:
 
 ```bash
-GB300_UUID=$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader | \
-  awk -F, 'tolower($2) ~ /gb300/ {gsub(/[[:space:]]/, "", $1); print $1; exit}')
-: "${GB300_UUID:?No GB300 found}"
+GB300_UUID="$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader |
+  awk -F', *' '$2 ~ /GB300/ {print $1; exit}')"
+: "${GB300_UUID:?GB300 not found}"
 ```
+
+If the command reports `GB300 not found`, stop here.
+Run `nvidia-smi` to confirm the GB300 is visible, fix the problem, and rerun the command until `echo "$GB300_UUID"` prints a UUID.
+Do not continue with an empty value, or `--gpus "device="` will fail.
 
 Before running the container, replace `--gpus all` with `--gpus "device=${GB300_UUID}"`.
 Keep any GPU selection already supplied by the recipe.

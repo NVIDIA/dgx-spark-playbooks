@@ -1,0 +1,131 @@
+"""Issue a dimensioned PDF from the active one-wall IFC test document (FreeCAD 26.3)."""
+from math import isclose
+from pathlib import Path
+from tempfile import mkdtemp
+from time import monotonic, sleep
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import TechDrawGui
+
+
+def fixture_wall():
+    active = App.ActiveDocument
+    walls = []
+    for obj in active.Objects if active else ():
+        types = (getattr(obj, "IfcClass", ""), getattr(obj, "IfcType", ""),
+                 getattr(getattr(obj, "Proxy", None), "Type", ""))
+        if any(value in ("Wall", "IfcWall", "IfcWallStandardCase") for value in types):
+            shape = getattr(obj, "Shape", None)
+            if shape and not shape.isNull() and isclose(shape.Volume, 2.4e9, rel_tol=0.001):
+                walls.append(shape)
+    if len(walls) != 1:
+        raise ValueError("Activate the source or reopened document from Check-WallIFC and retry.")
+    return walls[0].copy()
+
+
+def wall_drawing():
+    shape = fixture_wall()
+    template_path = (Path(App.getResourceDir()) / "Mod/TechDraw/Templates/ISO"
+                     / "A4_Landscape_ISO5457_minimal.svg")
+    if not template_path.is_file():
+        raise FileNotFoundError(template_path)
+    doc = App.newDocument("AecWallDrawing")
+    doc.Label = "Wall elevation"
+    source = doc.addObject("Part::Feature", "WallGeometry")
+    source.Shape = shape
+    page = doc.addObject("TechDraw::DrawPage", "WallElevation")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = str(template_path)
+    page.Template = template
+    scale_denominator = 40
+    page.Scale = 1.0 / scale_denominator
+    view = doc.addObject("TechDraw::DrawViewPart", "Elevation")
+    view.Source = [source]
+    view.Direction = App.Vector(0, -1, 0)
+    view.XDirection = App.Vector(1, 0, 0)
+    view.ScaleType = "Page"
+    page.addView(view)
+    view.X, view.Y = 140, 110
+    doc.recompute()
+    Gui.activeDocument().getObject(page.Name).show()
+    Gui.updateGui()
+
+    deadline = monotonic() + 30
+    while len(view.getVisibleEdges()) < 4:
+        if monotonic() >= deadline:
+            raise RuntimeError("TechDraw did not finish projecting the wall within 30 seconds.")
+        Gui.updateGui()
+        sleep(0.02)
+
+    horizontal = []
+    vertical = []
+    count = len(view.getVisibleEdges()) + len(view.getHiddenEdges())
+    for index in range(count):
+        bounds = view.getEdgeByIndex(index).BoundBox
+        # getEdgeByIndex returns unscaled geometry, with its Y axis pointing down.
+        if isclose(bounds.XLength, 4000, abs_tol=0.1) and bounds.YLength < 0.1:
+            horizontal.append((bounds.YMin, index))
+        if isclose(bounds.YLength, 3000, abs_tol=0.1) and bounds.XLength < 0.1:
+            vertical.append((bounds.XMax, index))
+    if not horizontal or not vertical:
+        raise ValueError("Expected a 4000 mm wide by 3000 mm high wall elevation.")
+    dims = []
+    for name, kind, edge, x, y, expected in (
+        ("WallWidth", "DistanceX", min(horizontal)[1], 0, 50, 4000),
+        ("WallHeight", "DistanceY", max(vertical)[1], 64, 0, 3000),
+    ):
+        dim = doc.addObject("TechDraw::DrawViewDimension", name)
+        dim.Type = kind
+        dim.References2D = [(view, f"Edge{edge}")]
+        page.addView(dim)
+        dim.X, dim.Y = x, y
+        dims.append((dim, expected))
+    doc.recompute()
+    Gui.updateGui()
+    for dim, expected in dims:
+        value = dim.getRawValue()
+        if not isclose(value, expected, abs_tol=0.1):
+            raise ValueError(f"{dim.Name} measured {value:g} mm; expected {expected} mm.")
+
+    # Apply the demo values after FreeCAD fills the template's default fields.
+    title_block = {
+        "title": "Wall elevation",
+        "document_type": "Concept drawing",
+        "drawing_number": "A-001",
+        "creator": "AEC Agentic",
+        "approval_person": "-",
+        "legal_owner_1": "",
+        "legal_owner_2": "",
+        "legal_owner_3": "",
+        "legal_owner_4": "",
+        "revision_index": "-",
+        "sheet_number": "1 / 1",
+        "part_material": "Unspecified",
+        "general_tolerances": "Unspecified",
+        "scale": f"1 : {scale_denominator}",
+    }
+    fields = template.EditableTexts.copy()
+    missing = title_block.keys() - fields.keys()
+    if missing:
+        raise ValueError(f"Missing ISO title-block fields: {', '.join(sorted(missing))}")
+    fields.update(title_block)
+    template.EditableTexts = fields
+    doc.recompute()
+    Gui.updateGui()
+    applied = template.EditableTexts
+    for key, value in title_block.items():
+        if applied.get(key) != value:
+            raise ValueError(f"FreeCAD did not apply the title-block value for {key}.")
+
+    output = Path(mkdtemp(prefix="aec-lite-drawing-")) / "wall-elevation.pdf"
+    TechDrawGui.exportPageAsPdf(page, str(output))
+    data = output.read_bytes()
+    if not (data.startswith(b"%PDF-") and b"%%EOF" in data[-1024:]):
+        raise RuntimeError(f"TechDraw did not finish writing a PDF at {output}.")
+    print("TechDraw measured 4000 x 3000 mm.")
+    print(f"PDF: {output}")
+    print(f"Check the ISO title block: Wall elevation, 1:{scale_denominator}, sheet 1 / 1.")
+
+
+wall_drawing()

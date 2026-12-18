@@ -6,10 +6,11 @@
 
 - [Overview](#overview)
 - [Instructions](#instructions)
+  - [4.1. Standard launch](#41-standard-launch)
+  - [4.2. Launch with MTP speculative decoding](#42-launch-with-mtp-speculative-decoding)
 - [Agent-ready Models](#agent-ready-models)
   - [Recommendations by hardware platform](#recommendations-by-hardware-platform)
   - [DGX Spark: Agent-ready Qwen3.6-35B-A3B (GGUF, MTP)](#dgx-spark-agent-ready-qwen36-35b-a3b-gguf-mtp)
-  - [Verify your server](#verify-your-server)
   - [Next steps](#next-steps)
 - [Troubleshooting](#troubleshooting)
 
@@ -130,12 +131,18 @@ All models are saved in the default Hugging Face cache directory under `~/.cache
 
 It also automatically loads an mmproj file to enable vision capabilities if supported by the model. By default, `llama-server` tries to fit the full model context with the ability to serve 4 concurrent requests, and adjusts parameters automatically if needed.
 
+Choose **4.1** (standard launch) or **4.2** (with MTP speculative decoding):
+
+### 4.1. Standard launch
+
 ```bash
 ./build/bin/llama-server \
   -hf unsloth/Qwen3.6-35B-A3B-MTP-GGUF:UD-Q4_K_XL \
   --host 0.0.0.0 \
   --port 30000
 ```
+
+### 4.2. Launch with MTP speculative decoding
 
 To run with MTP speculative decoding, provide additional parameters as shown below. MTP requires a compatible model, like `unsloth/Qwen3.6-35B-A3B-MTP-GGUF` used in this example. The following example also sets the `preserve_thinking` flag so Qwen models can use interleaved thinking by preserving prior thinking blocks in the history — useful for agentic workflows. For a dedicated agentic launch path, see the **Agent-ready Models** tab.
 
@@ -287,6 +294,8 @@ Complete **Steps 1–3** in the **Instructions** tab first (dependencies, clone,
 
 Agentic serving for the recommended model on unified-memory hardware. MTP speculative decoding and `preserve_thinking` keep interleaved thinking blocks in history for multi-turn agent sessions.
 
+#### Step 4. Launch the recipe
+
 From `~/llama.cpp`:
 
 ```bash
@@ -306,7 +315,7 @@ Settings used:
 - `--spec-type draft-mtp` / `--spec-draft-n-max 3` — Multi-Token Prediction speculative decoding for faster token generation
 - Context: for agentic or coding needs, prefer at least 32768 tokens (preferably 100000+); override with `--ctx-size` / `-c` if needed
 
-### Verify your server
+#### Step 5. Verify your server
 
 After you launch the recipe above, confirm startup using **Step 5. Test the API** in the **Instructions** tab.
 
@@ -325,7 +334,7 @@ After you launch the recipe above, confirm startup using **Step 5. Test the API*
 | "CUDA out of memory" when starting `llama-server` | All hardware platforms | Model too large for current context or available memory | Lower `--ctx-size` (e.g. 4096) or use a smaller quantization from the same repo |
 | Server runs but latency is high | All hardware platforms | Layers not on GPU | Check `nvidia-smi` during a request to confirm the model is on the GPU; if not, set `--n-gpu-layers` explicitly as described in Step 4 |
 | `curl: (7) Failed to connect` on port 30000 | All hardware platforms | No listener yet, wrong host, or crash | Wait for `server is listening`; run `curl` on the same host as `llama-server` (or use `<HARDWARE_IP>`); run `ss -tln` and confirm `:30000`; read server stderr for OOM or a bad `--model` path |
-| Chat API errors or empty replies | All hardware platforms | Wrong `--model` path or incompatible GGUF | Verify the path to the `.gguf` file; update llama.cpp if the GGUF requires a newer format |
+| Chat API errors or empty replies | All hardware platforms | Reasoning model exhausted `max_tokens` (`finish_reason: "length"` with output in `message.reasoning_content`), or wrong `--model` path / incompatible GGUF | Check `message.reasoning_content` and `finish_reason`; if `"length"`, increase `max_tokens` (for example `2048` as in Step 6). Otherwise verify the `.gguf` path or update llama.cpp if the GGUF requires a newer format |
 | Memory pressure within capacity | DGX Spark | UMA buffer cache not released | See UMA note below |
 
 > [!NOTE]

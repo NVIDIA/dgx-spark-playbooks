@@ -1,0 +1,67 @@
+"""Test one IFC4 wall with the FreeCAD 26.3 BIM exporter and native IFC importer."""
+from pathlib import Path
+from tempfile import mkdtemp
+import sys
+import sysconfig
+
+import FreeCAD as App
+
+
+def check_wall():
+    folder = Path(mkdtemp(prefix="aec-lite-ifc-"))
+    path = folder / "wall.ifc"
+    stage = "load BIM and IFC modules"
+    print("FreeCAD", App.Version()[:3], "Python", sys.version.split()[0], sysconfig.get_platform())
+    print("Test directory:", str(folder))
+    try:
+        import Arch
+        import ifcopenshell
+        from importers import exportIFC
+        from nativeifc import ifc_import, ifc_tools
+
+        print("IfcOpenShell", getattr(ifcopenshell, "version", "unknown"))
+        stage = "construct wall"
+        source = App.newDocument("AecWallSource")
+        wall = Arch.makeWall(length=4000, width=200, height=3000)
+        source.recompute()
+        expected_mm3 = 4000 * 200 * 3000
+        if abs(wall.Shape.Volume - expected_mm3) > expected_mm3 * 0.001:
+            raise ValueError("The source wall volume differs from 2.4 cubic metres.")
+
+        stage = "export IFC4"
+        prefs = exportIFC.getPreferences()
+        prefs.update(SCHEMA="IFC4", EXPORT_MODEL="arch", ADD_DEFAULT_SITE=True,
+                     ADD_DEFAULT_BUILDING=True, ADD_DEFAULT_STOREY=True)
+        exportIFC.export([wall], str(path), preferences=prefs)
+        stage = "read the exported wall"
+        model = ifcopenshell.open(str(path))
+        walls = model.by_type("IfcWall")
+        if model.schema != "IFC4" or len(walls) != 1:
+            raise ValueError(f"Expected IFC4 and one IfcWall, found {model.schema} and {len(walls)} walls.")
+        exported = walls[0]
+        if not exported.GlobalId or not exported.Representation:
+            raise ValueError("The exported wall needs a GlobalId and geometry.")
+
+        stage = "reopen wall in FreeCAD"
+        reopened = App.newDocument("AecWallReopened")
+        ifc_import.insert(str(path), reopened.Name, strategy=2, shapemode=0,
+                          switchwb=False, silent=True, singledoc=False)
+        reopened.recompute()
+        for obj in reopened.Objects:
+            if getattr(obj, "StepId", None) != exported.id():
+                continue
+            element = ifc_tools.get_ifc_element(obj)
+            if element is None or element.GlobalId != exported.GlobalId:
+                continue
+            volume = obj.Shape.Volume
+            if abs(volume - expected_mm3) > expected_mm3 * 0.001:
+                raise ValueError(f"Reopened wall measures {volume / 1e9:.6f} cubic metres, expected 2.4.")
+            print(f"PASS: IFC4 wall {element.GlobalId} reopened, volume {volume / 1e9:.3f} m3.")
+            return
+        raise ValueError("The native importer did not expose the exported wall in the new document.")
+    except Exception as exc:
+        print(f"FAIL at {stage}: {type(exc).__name__}: {exc}")
+        raise
+
+
+check_wall()

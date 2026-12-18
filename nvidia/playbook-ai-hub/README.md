@@ -183,7 +183,7 @@ Steps 3 and 5 of that playbook are optional. You can come back to them later.
 Your agent answers only while its app is running on RTX Spark.
 
 - **Leave the agent app open.** When you finish a remote desktop session, close the remote desktop window. Do not sign out of Windows, because that closes the agent.
-- **Start the agent when you sign in.** Turn on your agent app in **Settings > Apps > Startup** if it is listed there, or use the agent’s own setting to start at sign-in.
+- **Start the agent when you sign in.** Turn on your agent app in **Settings > Apps > Startup** if it is listed there, or use the agent’s own setting to start at sign-in. If neither option is available for your app (for example, some Microsoft Store installs such as Hermes Desktop), press **Win+R**, open `shell:startup`, and add a shortcut to the app—or reopen the agent app manually after signing in.
 - **After a restart, sign in once.** Apps start only after someone signs in to Windows. Connect with remote desktop, sign in, and check that the agent app is open.
 
 ## Step 3. Connect from your other devices

@@ -1,0 +1,90 @@
+"""Supply Shapely to the current FreeCAD 3.14 ARM64 user profile, then check IFC."""
+import hashlib
+import importlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import sysconfig
+from tempfile import TemporaryDirectory
+import zipfile
+
+import FreeCAD as App
+
+
+def repair():
+    if sys.version_info[:2] != (3, 14) or sysconfig.get_platform() != "win-arm64":
+        raise RuntimeError("Run this macro inside the Windows ARM64 FreeCAD build using CPython 3.14.")
+    kit = Path(__file__).resolve().parent
+    if importlib.util.find_spec("shapely") is None:
+        import numpy
+        if numpy.lib.NumpyVersion(numpy.__version__) < "1.26.0":
+            raise RuntimeError(f"Shapely needs NumPy 1.26 or newer. FreeCAD loaded {numpy.__version__}.")
+
+        threaded = str(sysconfig.get_config_var("Py_GIL_DISABLED")) == "1"
+        group = "shapely-arm64t" if threaded else "shapely-arm64"
+        abi = "cp314t" if threaded else "cp314"
+        manifest = json.loads((kit / "assets.json").read_text(encoding="utf-8-sig"))
+        asset, = [a for a in manifest["assets"] if a["group"] == group]
+        cache = Path(os.environ["LOCALAPPDATA"]) / "AecLite" / "cache"
+        wheel = cache / asset["file"]
+        if not wheel.is_file():
+            print(f"Fetching {asset['file']} ({asset['bytes']:,} bytes).")
+            shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+            result = subprocess.run(
+                [str(shell), "-NoProfile", "-NonInteractive", "-File", str(kit / "Get-AecLite.ps1"),
+                 "-Stage", "Fetch", "-Group", group, "-Cache", str(cache)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            if result.returncode:
+                raise RuntimeError("Wheel fetch failed: " + result.stdout.decode(errors="replace")[-3000:])
+        if wheel.stat().st_size != asset["bytes"] or hashlib.sha256(wheel.read_bytes()).hexdigest() != asset["sha256"]:
+            raise RuntimeError(f"Wheel verification failed: {wheel}")
+
+        # A FreeCAD user module adds this private wheel directory only in its matching ABI.
+        mod = Path(App.getUserAppDataDir()) / "Mod"
+        mod.mkdir(parents=True, exist_ok=True)
+        name = "AecLiteShapely_220_" + abi + "_arm64"
+        addon = mod / name
+        init = (
+            "import importlib.util, sys, sysconfig\n"
+            "from pathlib import Path\n"
+            "import FreeCAD\n"
+            "if (sys.version_info[:2] == (3, 14) and sysconfig.get_platform() == 'win-arm64'\n"
+            f"    and (str(sysconfig.get_config_var('Py_GIL_DISABLED')) == '1') == {threaded!r}\n"
+            "    and importlib.util.find_spec('shapely') is None):\n"
+            f"    sys.path.append(str(Path(FreeCAD.getUserAppDataDir()) / 'Mod' / {name!r} / 'packages'))\n"
+        )
+        if not addon.exists():
+            with TemporaryDirectory(prefix=".aec-shapely-", dir=mod) as tmp:
+                staged = Path(tmp) / name
+                packages = staged / "packages"
+                packages.mkdir(parents=True)
+                with zipfile.ZipFile(wheel) as package:
+                    package.extractall(packages)
+                (staged / "Init.py").write_text(init, encoding="utf-8")
+                (staged / "wheel.sha256").write_text(asset["sha256"], encoding="ascii")
+                try:
+                    staged.rename(addon)
+                except FileExistsError:
+                    pass  # Another session may have completed the same package.
+        marker = addon / "wheel.sha256"
+        if not (marker.is_file() and marker.read_text(encoding="ascii").strip() == asset["sha256"]
+                and (addon / "Init.py").read_text(encoding="utf-8") == init
+                and (addon / "packages/shapely/__init__.py").is_file()):
+            raise RuntimeError(f"Inspect the existing FreeCAD user module at {addon}.")
+        sys.path.append(str(addon / "packages"))
+        importlib.invalidate_caches()
+
+    import shapely
+    from shapely import box
+    if box(0, 0, 1, 1).area != 1:
+        raise RuntimeError("Shapely loaded but the GEOS unit-square area check failed.")
+    print(f"Shapely {shapely.__version__}, GEOS {shapely.geos_version_string}: area check passed.")
+    runpy.run_path(str(kit / "Check-WallIFC.FCMacro"))
+
+
+repair()

@@ -6,7 +6,10 @@
 
 - [Overview](#overview)
 - [Daily Personal News Digest](#daily-personal-news-digest)
+  - [Step 2.1. Verify the first briefing](#step-21-verify-the-first-briefing)
+  - [Step 2.2. Register and verify the schedule](#step-22-register-and-verify-the-schedule)
 - [Software Development Agent](#software-development-agent)
+  - [Optional pytest setup](#optional-pytest-setup)
   - [Requested features](#requested-features)
   - [Project context](#project-context)
   - [Execution plan](#execution-plan)
@@ -14,9 +17,11 @@
   - [Self-review](#self-review)
   - [Test results](#test-results)
   - [Open questions for the human](#open-questions-for-the-human)
+  - [Remove a custom rule or endpoint](#remove-a-custom-rule-or-endpoint)
 - [Deck Reviewer](#deck-reviewer)
   - [Create the red-team working directory](#create-the-red-team-working-directory)
   - [Bind the red-team directory into the sandbox](#bind-the-red-team-directory-into-the-sandbox)
+  - [Optional Python parsers](#optional-python-parsers)
   - [CRITICAL](#critical)
   - [HIGH](#high)
   - [MEDIUM](#medium)
@@ -25,7 +30,9 @@
   - [Open questions for the human](#open-questions-for-the-human)
 - [Calendar Negotiator](#calendar-negotiator)
   - [Create the calendar working directory](#create-the-calendar-working-directory)
-  - [Bind the calendar directory into the sandbox](#bind-the-calendar-directory-into-the-sandbox)
+  - [Copy the calendar files into the sandbox](#copy-the-calendar-files-into-the-sandbox)
+  - [Refresh calendar exports](#refresh-calendar-exports)
+  - [Update the scheduling profile](#update-the-scheduling-profile)
 - [NemoClaw Policy Setup](#nemoclaw-policy-setup)
 - [Troubleshooting](#troubleshooting)
   - [General sandbox & policy issues](#general-sandbox-policy-issues)
@@ -41,7 +48,7 @@
 
 ## Basic idea
 
-This playbook is a companion to [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw). It walks through **four ready-to-run applications** you can stand up on top of an existing NemoClaw sandbox — a personal morning news digest, a software development agent, a doc and deck red-team, and a calendar negotiation chief-of-staff.
+This playbook is a companion to [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw). It walks through **four applications** for an existing NemoClaw Classic (`v0`) sandbox: a personal morning news digest, a software development agent, a doc and deck red-team, and a calendar negotiation chief-of-staff.
 
 Each application is presented as a self-contained tab with the same three sections:
 
@@ -56,13 +63,13 @@ All applications run inside the **OpenShell sandbox** that NemoClaw created duri
 You'll run four practical NemoClaw workflows on your **hardware platform**:
 
 - **[Daily Personal News Digest](https://build.nvidia.com/playbooks/nemoclaw-applications/news-digest)** — a scheduled morning briefing that wakes up on a cron, sweeps the topics you care about across an allowlisted set of sources, and posts a structured digest (Top 3, headlines by topic, deep dive, skip-the-noise, on-your-radar, local) to your Telegram home channel.
-- **[Software Development Agent](https://build.nvidia.com/playbooks/nemoclaw-applications/developer-agent)** — reads a single project directory, builds an execution plan for the features you specify, implements them, reviews its own work, and writes a `develop-and-review.md` you can read before merging. No outbound network beyond the local inference endpoint, once your project's test runner is installed. The stock sandbox image does not ship `pytest`, `go`, or `cargo`.
+- **[Software Development Agent](https://build.nvidia.com/playbooks/nemoclaw-applications/developer-agent)** — reads a single project directory, plans and implements features, and writes a `develop-and-review.md` report. The sandbox retains the network access granted by its policy, including package and model hosts allowed by the default Balanced tier.
 - **[Deck Reviewer](https://build.nvidia.com/playbooks/nemoclaw-applications/deck-reviewer)** — a Doc & Deck Red-Team that scans the artifact you're about to send for inconsistent numbers, unsourced claims, missing data, accessibility issues, and prior-version contradictions, then returns a severity-ranked punch list with proposed edits.
-- **[Calendar Negotiator](https://build.nvidia.com/playbooks/nemoclaw-applications/calendar-negotiator)** — a scheduling chief-of-staff that turns "when can we meet?" threads into a confirmed meeting on your calendar, respecting your focus blocks, energy patterns, and time-zone fairness with the other party.
+- **[Calendar Negotiator](https://build.nvidia.com/playbooks/nemoclaw-applications/calendar-negotiator)** — proposes times around your focus blocks, energy patterns, and time-zone preferences. Once both parties confirm, it writes a booking record you can use to add the event to your calendar.
 
 A separate **[NemoClaw Policy Setup](https://build.nvidia.com/playbooks/nemoclaw-applications/policy-setup)** tab covers shared Telegram channel wiring for the Daily Personal News Digest, for Calendar Negotiator when you use proxy delivery, and optionally for Software Development Agent and Deck Reviewer "ready for review" notifications. Telegram uses long-polling — no public tunnel is required. The **Troubleshooting** tab collects symptom/cause/fix entries specific to these workflows.
 
-For each application you will be able to read the live policy YAML (`openshell policy get --full`), apply or remove maintained presets with `nemoclaw policy-add` / `policy-remove` (no rebuild required for network changes), and bind host directories into the sandbox with `nemoclaw share mount` (hot — no rebuild required for mounts either). Tightening `filesystem_policy` itself, when you want a kernel-enforced write boundary inside the sandbox, is the only step that still requires `nemoclaw rebuild` (workspace state is preserved automatically).
+Each application shows how to inspect the live policy and apply the network presets it needs. The file-based recipes use `nemoclaw exec --stdin` to copy files into the sandbox. The optional `nemoclaw share mount` exposes a sandbox directory at a host mount point for live editing. Apply any custom OpenShell `filesystem_policy` when provisioning the sandbox. Classic's `rebuild` command carries forward the existing policy.
 
 ## What to know before starting
 
@@ -124,9 +131,9 @@ All policy snippets and example prompts in this playbook are inline in the appli
 ## Time & risk
 
 - **Estimated time:** 30–45 MIN to walk through all four applications. Each application individually takes 5–10 minutes once the prerequisites are in place. Plan an extra 10 minutes for the one-time [Policy Setup](https://build.nvidia.com/playbooks/nemoclaw-applications/policy-setup) tab if you have not enabled Telegram yet.
-- **Risk level:** **Medium.** Every application grants the agent additional capability beyond the default sandbox — outbound network for the news digest, filesystem access for code review, deck red-team, and calendar negotiation. Risk is reduced by tight per-application policies (host-level `chmod` on read-only source data backed by `share mount`'s SSHFS permission passthrough, scoped sandbox directories so the agent only sees one mounted tree at a time, explicit egress allowlists via `nemoclaw policy-add` presets, and in-prompt safety rules that survive single-message overrides) but is not eliminated. **Do not point these recipes at sensitive data, production accounts, or personal files** without reviewing the policy first.
-- **Rollback:** Each application tab includes a rollback section that either reverts the policy (network changes are hot-reloadable) or destroys and recreates the sandbox with the original policy. The [Troubleshooting](https://build.nvidia.com/playbooks/nemoclaw-applications/troubleshooting) tab covers common stuck-state recovery. You can always run `nemoclaw uninstall` to remove everything.
-- **Last Updated:** 10/21/2026
+- **Risk level:** **Medium.** Review the sandbox's network policy, give the agent only the files it needs, and use copies of your working files. Host file permissions alone do not enforce a write boundary on a copy inside the sandbox. Review the policy before using these examples with sensitive data, production accounts, or personal files.
+- **Cleanup:** For News Digest, remove its scheduled job and the `news-sources` preset as described in the News Digest tab. For the file-based examples, copy out any results you want to keep and unmount any optional SSHFS shares you created for the workflow. Remove only presets you added for that example and no longer need. The [Troubleshooting](https://build.nvidia.com/playbooks/nemoclaw-applications/troubleshooting) tab covers common recovery steps.
+- **Last Updated:** 12/08/2026
   - Added `--stdin` to the tar-over-`nemoclaw exec` project uploads in the Software Development Agent, Deck Reviewer, and Calendar Negotiator tabs so the archive reaches the sandbox
   - Updated the example agent steps so sandbox setup, Telegram, scheduled digests, and troubleshooting match the current workflow.
 
@@ -134,7 +141,7 @@ All policy snippets and example prompts in this playbook are inline in the appli
 
 ## Daily Personal News Digest
 
-This is a cron-style workflow: the agent wakes up on a schedule, fetches updates from a small allowlist of URLs, summarizes them, and posts a digest to your Telegram home channel.
+The agent fetches updates from a small allowlist of URLs and summarizes them in a briefing. Verify the first briefing in an interactive session, then schedule recurring briefings for the Web UI or Telegram.
 
 Set your sandbox name once in this shell. The commands below use `$SANDBOX_NAME`:
 
@@ -144,7 +151,7 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 
 ## Step 1. Policy setup
 
-Start from the [NemoClaw Policy Setup](https://build.nvidia.com/playbooks/nemoclaw-applications/policy-setup) tab's working Telegram channel (channel plugin + `api.telegram.org` egress). Then **add network egress for the sources you want the agent to read** by applying a small custom preset with `nemoclaw policy-add --from-file`. The preset is additive and hot-reloads — you do **not** need to dump or round-trip the full live policy.
+If you plan to use Telegram, verify the channel first in [NemoClaw Policy Setup](https://build.nvidia.com/playbooks/nemoclaw-applications/policy-setup). For either delivery mode, add network egress for the sources you want the agent to read with `nemoclaw policy-add --from-file`. The preset is additive and hot-reloads.
 
 Create `news-sources.yaml`:
 
@@ -179,7 +186,7 @@ network_policies:
 `network_policies` is a **map** keyed by group name (here, `news-sources`); each group has its own `name` and an `endpoints` list. A bare list of `{host, port}` records directly under `network_policies` will fail with `invalid type: sequence, expected a map`.
 
 > [!IMPORTANT]
-> Both `preset.name` and the `network_policies` group key must be **lowercase, hyphenated RFC 1123 labels** (letters, digits, and hyphens only — no underscores). Using `news_sources` fails with `Preset must declare preset.name (lowercase, hyphenated RFC 1123 label)`. This matches the shipped presets (`brave`, `github`, `slack`), which all use hyphenated names.
+> Use lowercase letters, digits, and hyphens in `preset.name`. Keep `news-sources` as the group key when editing this example so it matches `network_policies.news-sources.endpoints` in Step 3 and Troubleshooting.
 
 > [!IMPORTANT]
 > Each endpoint needs **two things beyond `host`/`port`, or the egress proxy denies the connection with `curl: (56) CONNECT tunnel failed, response 403`** even though the host shows up in the live policy:
@@ -202,11 +209,13 @@ openshell policy get $SANDBOX_NAME --full | grep -E "host:|port:"
 ```
 
 > [!TIP]
-> Prefer `nemoclaw policy-add --from-file` over `openshell policy get --full > policy.yaml` followed by `openshell policy set`. The additive `policy-add` flow never touches the live `version:` field. If you do round-trip a full dump, strip the metadata header that `policy get --full` prepends (`Version:`, `Hash:`, `Status:`, `Source:`, `Config rev:`, then `---`), then set the cleaned file: `awk 'f{print} /^---$/{f=1}' policy.yaml > policy-clean.yaml` followed by `openshell policy set $SANDBOX_NAME --policy policy-clean.yaml --wait`. Rewriting only the first `Version:` line leaves the rest of the header in place, and the next `policy set` fails on `Hash`.
+> Apply the news sources as an additive preset with `nemoclaw "$SANDBOX_NAME" policy add --from-file ./news-sources.yaml --yes`. Use `openshell policy get "$SANDBOX_NAME" --full` to inspect the effective rules.
 
 ## Step 2. Agent prompt
 
-**Copy the full prompt below and paste it into the NemoClaw web UI (or send it as a single Telegram message to your bot).** This is the canonical prompt — it defines the agent's complete behavior end-to-end, and no other configuration is required. It walks the agent through a one-time onboarding, a fixed briefing structure, style rules, error handling, and recurring schedule maintenance — so it works for a regular consumer who just wants to wake up informed, not buried.
+**Paste the prompt below into the NemoClaw Web UI or send it as a single Telegram message to your bot.** Answer the setup questions in that conversation. The prompt defines the briefing and captures schedule preferences. Register the actual job in Step 2.2.
+
+### Step 2.1. Verify the first briefing
 
 ```text
 You are my personal news intelligence analyst. Your job is to make sure I wake
@@ -279,71 +288,89 @@ ERROR HANDLING:
     I want to drop it from my profile.
 
 SCHEDULE AND DELIVERY:
-  - Register this as a recurring task in your built-in scheduler at the
-    time and timezone I picked. Confirm the next 3 trigger times back
-    to me after onboarding.
+  - Confirm my preferred schedule and timezone. I will register the
+    recurring job after we verify the first briefing.
   - Deliver each briefing to my Telegram home channel.
   - Skip US public holidays unless a major breaking story is unfolding.
 
 WEEKLY CHECK-IN:
   - On Friday's briefing only, end with one line: "Want me to adjust
-    your topics, length, sources, or delivery time?" If I reply, update
-    my profile and confirm the change.
+    your topics, length, sources, or delivery time?" If I reply, confirm
+    my revised preferences so I can update the registered job.
 
 Start now: ask me the setup questions, save my profile, then run
 today's first briefing.
 ```
 
-Expected: the agent confirms it has scheduled a task. On the next 08:00 trigger you receive a digest message in your Telegram home channel. You can ask `Show me my scheduled tasks` in the web UI to verify it was registered.
-
-Depending on the model you choose, it can take some time to set up the agent workflow. If at any point the agent is not progressing, ask `Is my workflow set up yet` in the web UI to wake up the agent.
+After setup, check that the agent returns an actual briefing with the **Top 3**, headlines, and links to the sources it used. If it only confirms your preferences, ask in the same conversation: `Run today's briefing now and include the sources you used.` Check that the briefing arrives before setting the schedule.
 
 > [!NOTE]
-> **Running without Telegram (web-UI delivery).** If you have not configured a Telegram channel, replace the delivery line in the prompt — `Deliver each briefing to my Telegram home channel.` — with `Deliver each briefing to the web UI (this session). Do not use any messaging channel.` The agent then writes each briefing back into the session you can read in the dashboard. Tell the agent your delivery choice when you answer onboarding question 6. (See also the **Delivery channel** row in Step 3.)
+> **Running without Telegram.** Before pasting the prompt, replace `Deliver each briefing to my Telegram home channel.` with `Write the briefing in the Web UI. Do not use any messaging channel.`
 
-> [!TIP]
-> Test the schedule end-to-end by asking the agent to run the digest **once now** before the first scheduled trigger fires: *"Run the digest task now as a one-off, then keep the schedule for tomorrow."* This one-off runs through the **live** agent and is the most reliable end-to-end check (it produces a real briefing immediately).
+> [!NOTE]
+> On DGX Spark with local vLLM, QA observed that a headless `openclaw agent` turn could return fetch instructions or stop after confirming preferences even when the news sites were reachable. Follow the interactive walkthrough above and verify that you receive a briefing before scheduling it.
 
-> [!IMPORTANT]
-> **Register the schedule from the operator side — don't rely on the agent's tool call.** When the agent runs as an embedded `openclaw agent` turn (the headless path used here), its in-turn cron tool connects to the gateway with a device token that lacks the scheduler scope, so the registration is rejected with `scope upgrade pending approval … pairing required: device is asking for more scopes than currently approved`. The agent then reports it "has no built-in scheduler" or that the scheduler is "flapping." Register the recurring job yourself. The first time you register a job from the operator side, the gateway queues a scope-upgrade request that has to be approved once. Run `nemoclaw $SANDBOX_NAME exec -- openclaw devices list` to read the pending `requestId`, then approve it:
->
-> ```bash
-> nemoclaw $SANDBOX_NAME exec -- openclaw devices approve <requestId>
-> ```
->
-> That command prints `Direct scope access failed; using local fallback.` before succeeding — this is normal, not an error. Then run the `openclaw cron add` command below:
->
-> ```bash
-> nemoclaw $SANDBOX_NAME exec -- openclaw cron add \
->   --name news-digest --cron "0 8 * * 1-5" --tz America/Los_Angeles \
->   --agent default --session-key agent:default:news-digest \
->   --message "Run my daily news briefing now and write it to this session." \
->   --no-deliver --token ""
-> ```
->
-> `--no-deliver` keeps the briefing in the session (read it in the web UI) instead of pushing to a chat channel — required when no Telegram/Slack channel is configured, otherwise the run fails-closed with `last -> no route`. Confirm with `nemoclaw $SANDBOX_NAME exec -- openclaw cron list` and `... openclaw cron status`. (When you paste the prompt into the **interactive** web UI rather than running headless, the dashboard prompts you to approve the scope and the agent can register the job itself; the operator command above is the reliable path either way.)
+### Step 2.2. Register and verify the schedule
 
-> [!IMPORTANT]
-> **Scheduled triggers on a local model (vLLM).** Once registered, scheduled cron runs are gated by a provider **pre-flight** check that does a plain DNS lookup of the managed-inference host `inference.local`. That host only resolves *through the egress proxy* (it has no real DNS / `/etc/hosts` record), so the pre-flight fails with `getaddrinfo EAI_AGAIN inference.local` and the run is logged as `skipped`. Live `openclaw agent` turns (onboarding, the "run once now" one-off above, anything you type in the web UI) are unaffected — they reach the model fine through the proxy. If you need unattended scheduled delivery on a local model, point the cron job at a **DNS-resolvable** inference endpoint instead of `inference.local` (the `local-inference` preset already allows the host's vLLM at `host.openshell.internal:8000`, which resolves via `/etc/hosts`); pass it to `cron add` with `--model`. Cloud-model sandboxes (whose provider host resolves normally) are not affected.
+Run `openclaw cron add` from the host through `nemoclaw exec`. The example uses `main`, the default agent ID in the Classic OpenClaw sandbox tested by QA. If you configured another agent, run `nemoclaw $SANDBOX_NAME exec -- openclaw agents list --json` and use its ID in `--agent`.
+
+The job runs in an isolated session. Set your topics, source URLs, voice, length, city, VIPs, and exclusions in `digest_prompt` before registering the job. Include only sources that the sandbox policy allows.
+
+```bash
+digest_prompt=$(cat <<'DIGEST_PROMPT'
+Topics: AI developer tools and open-source software.
+Sources: https://news.ycombinator.com/, https://blogs.nvidia.com/, and https://developer.nvidia.com/blog/.
+Voice: plain language. Length: five minutes. City: San Jose, California.
+VIPs: none. Exclusions: none.
+
+On US public holidays in the schedule timezone, return only NO_REPLY unless a major breaking story is unfolding.
+For a normal briefing, use these sections in order:
+1. Top 3: three stories and why each matters.
+2. Headlines by topic: short headlines grouped by topic.
+3. Deep dive: explain the most important story and what to watch next.
+4. Skip the noise: explain which stories I can safely skip.
+5. On my radar: relevant events or deadlines in the next seven days.
+6. Local: a short weather and local news summary if the permitted sources support one.
+Cite every claim with the source name and a working URL. Mark unavailable information and list sources you could not reach.
+Never invent quotes, numbers, dates, or events. If you cannot verify a detail, omit it or label it clearly as "unconfirmed".
+On Fridays in the schedule timezone, ask at the end of the briefing: "Want me to adjust your topics, length, sources, or delivery time?"
+Return the briefing as your final response.
+DIGEST_PROMPT
+)
+
+nemoclaw $SANDBOX_NAME exec -- openclaw cron add \
+  --name news-digest --cron "0 8 * * 1-5" --tz America/Los_Angeles \
+  --agent main --session isolated \
+  --message "$digest_prompt" \
+  --no-deliver --token ""
+```
+
+This example schedules the job for weekdays at 08:00 Pacific and keeps output in OpenClaw. The weekday schedule still triggers on holidays. The prompt tells the agent when to suppress the briefing with `NO_REPLY`. For Telegram delivery, replace `--no-deliver` with `--announce --channel telegram --to <chat-id>` using a chat you control and have already opened with the bot.
+
+If the first `cron add` reports `scope upgrade pending approval`, run `nemoclaw $SANDBOX_NAME exec -- openclaw devices list` and find the pending request from this command. Approve it with `nemoclaw $SANDBOX_NAME exec -- openclaw devices approve <request-id>`, then rerun the same `cron add` command.
+
+Confirm the `news-digest` job and note its ID with `nemoclaw $SANDBOX_NAME exec -- openclaw cron list`. After its first scheduled run, check `nemoclaw $SANDBOX_NAME exec -- openclaw cron runs --id <job-id> --limit 5` and verify the briefing in the dashboard or the configured Telegram chat. A failed standalone DNS lookup for `inference.local` does not by itself mean a scheduled run failed.
 
 ## Step 3. How to personalize
 
 | Knob | Where | What to change |
 |------|-------|----------------|
-| **Schedule** | `openclaw cron add` (operator command in Step 2) | Change the `--cron "0 8 * * 1-5"` expression and `--tz` in the registration command (`0 9 * * 1` = Mondays 09:00, `0 */6 * * *` = every 6 hours, etc.). Keep the prompt's stated time in sync so the agent's "next 3 trigger times" line matches. |
-| **Sources** | `news-sources.yaml` **and** the prompt | Add the host as a new entry under `network_policies.news-sources.endpoints`, rerun `nemoclaw $SANDBOX_NAME policy-add --from-file ./news-sources.yaml --yes`, then list the URL in the prompt. The sandbox blocks any fetch to a host that is not in the allowlist. |
-| **Voice** | Prompt — onboarding Q2 | Replace any of the four voice options (`Plain-language explainer`, `Neutral wire-service`, `Friendly newsletter`, `Executive briefing`) with your own (e.g., `Calm dad voice`, `Skeptical analyst`, `Snarky finance bro`). |
-| **Length** | Prompt — onboarding Q3 | Replace the three length options (`60-second skim`, `3-minute read`, `10-minute deep brief`) with what suits your morning (`5-minute read`, `quick scan over breakfast`, etc.). |
-| **Delivery channel** | Prompt | Replace `Telegram home channel` with `the web UI` if you'd rather read it on the dashboard, or with another configured channel. |
-| **Filtering** | Prompt | Add `Only include posts that mention "Spark" or "GB10".` to focus the digest. |
+| **Schedule** | `openclaw cron add` (Step 2.2) | Change the `--cron` expression and `--tz` to match your schedule. If the job already exists, remove the previous job before registering its replacement. |
+| **Sources** | `news-sources.yaml`, interactive prompt, and `digest_prompt` | Add the host under `network_policies.news-sources.endpoints`, rerun `nemoclaw $SANDBOX_NAME policy-add --from-file ./news-sources.yaml --yes`, then list the URL in both prompts. |
+| **Voice** | Interactive prompt (Q2) and `digest_prompt` | Specify a voice, for example `Plain-language explainer` or `Neutral wire-service`. |
+| **Length** | Interactive prompt (Q3) and `digest_prompt` | Specify the reading time, for example `60-second skim` or `5-minute read`. |
+| **Delivery channel** | Prompt and `openclaw cron add` | Match the prompt's delivery preference and the job's delivery flags. Keep `--no-deliver` for dashboard-only output. |
+| **Filtering** | Interactive prompt and `digest_prompt` | Add `Only include posts that mention "Spark" or "GB10".` to focus the digest. |
 
-To **cancel** the scheduled task later, send: `List my scheduled tasks, then cancel the digest one.`
+When you reply to a Friday check-in, apply your confirmed preferences to the registered job. A reply in the conversation does not update the isolated job. Set `digest_prompt` to the revised text using the format in Step 2.2. Find the job ID with `nemoclaw $SANDBOX_NAME exec -- openclaw cron list --all`, then run `nemoclaw $SANDBOX_NAME exec -- openclaw cron edit <job-id> --message "$digest_prompt"`. If the reply changes the delivery time, update the schedule setting in Step 3 as well.
+
+To cancel the schedule, find its ID with `nemoclaw $SANDBOX_NAME exec -- openclaw cron list --all` so disabled jobs are included. Then remove that job with `nemoclaw $SANDBOX_NAME exec -- openclaw cron rm <job-id>`. If no other workflow needs the custom egress rules, use `nemoclaw $SANDBOX_NAME policy remove <preset-name> --yes`. Replace `<preset-name>` with the `preset.name` value you applied from `news-sources.yaml` and check it against `nemoclaw $SANDBOX_NAME policy list` before removal.
 
 ## Software Development Agent
 
 ## Software Development Agent
 
-The agent reads a single project directory, builds an execution plan for the features you specify, implements the features, reviews the implementation, and writes a `develop-and-review.md` back into the same directory. No outbound network beyond the local inference endpoint, once your project's test runner is installed. The stock sandbox image does not ship `pytest`, `go`, or `cargo` — install what your project needs once with `nemoclaw $SANDBOX_NAME connect`, then `pip install --user pytest`. That one install does need outbound access, which the Balanced tier's `pypi` preset already allows.
+The agent reads a single project directory, builds an execution plan for the features you specify, implements the features, reviews the implementation, and writes a `develop-and-review.md` back into the same directory. The stock image may lack the test runner your project needs. The Balanced tier allows egress to selected package registries and model hosts, including PyPI. Check the live policy if your project requires tighter isolation.
 
 > [!WARNING]
 > Read-write filesystem access lets the agent modify files in the mounted directory. **Point it at a project copy or a clean clone, not your only working tree.** Commit or back up before granting write access.
@@ -371,7 +398,7 @@ tar czf - -C ~/nemoclaw-projects/my-app . \
   | nemoclaw $SANDBOX_NAME exec --stdin -- bash -lc 'mkdir -p /sandbox/project && tar xzf - -C /sandbox/project'
 ```
 
-Confirm the project landed and that the sandbox cannot reach the public internet (the local inference endpoint stays available regardless — that's how the agent talks to the model):
+Confirm the project landed, the example external site is blocked by policy, and the local inference endpoint responds:
 
 ```bash
 nemoclaw $SANDBOX_NAME exec -- ls /sandbox/project                                    # expect your project tree
@@ -379,7 +406,7 @@ nemoclaw $SANDBOX_NAME exec -- bash -lc 'curl -sS --max-time 5 https://example.c
 nemoclaw $SANDBOX_NAME exec -- bash -lc 'curl -sf https://inference.local/v1/models'   # expect JSON model list
 ```
 
-Expected: the `ls` shows your project tree, `example.com` is refused with `curl: (56) CONNECT tunnel failed, response 403`, and `inference.local` returns the model list. If `example.com` succeeds, the sandbox has unintended egress — run `nemoclaw $SANDBOX_NAME policy-list` and remove anything you don't need with `nemoclaw $SANDBOX_NAME policy-remove <preset>`.
+Expected: `ls` shows your project tree, the request to `example.com` is refused, and `inference.local` returns the model list. The external-site check covers only `example.com`. If you need stricter isolation, inspect `nemoclaw $SANDBOX_NAME policy list` and remove presets you can do without, such as `pypi` after installing the test runner, with `nemoclaw $SANDBOX_NAME policy remove <preset>`. Check the endpoints you intend to block and keep the inference access your agent uses.
 
 After the agent finishes (Step 2), pull the results — including the report — back to your host copy the same way:
 
@@ -397,6 +424,18 @@ nemoclaw $SANDBOX_NAME exec -- bash -lc 'cd /sandbox/project && tar czf - .' | t
 > ```
 >
 > If `sshfs` is not installed (`share mount` prints `sshfs is not installed`) and you cannot install it (no root), skip `share mount` entirely and use the `tar` push/pull above — they cover the whole workflow without it. If `share mount` instead fails with an SSHFS/SFTP *handshake* error, your sandbox may predate the `openssh-sftp-server` base-image update — run `nemoclaw $SANDBOX_NAME rebuild` (workspace state is preserved) and retry.
+
+### Optional pytest setup
+
+For a Python project that uses pytest, install the test runner in a virtual environment. Inside `nemoclaw $SANDBOX_NAME connect`, run:
+
+```bash
+python3 -m venv "$HOME/.venvs/nemoclaw-project"
+"$HOME/.venvs/nemoclaw-project/bin/python" -m pip install pytest
+"$HOME/.venvs/nemoclaw-project/bin/python" -m pytest --version
+```
+
+Tell the agent to run tests from `/sandbox/project` with `"$HOME/.venvs/nemoclaw-project/bin/python" -m pytest`. If your image lacks the Python `venv` module, use a sandbox image that includes it or set the test policy to `only when I ask` until the runner is available.
 
 ## Step 2. Agent prompt
 
@@ -551,7 +590,7 @@ Open the report on the host (`~/nemoclaw-projects/my-app/develop-and-review.md`)
 
 | Knob | Where | What to change |
 |------|-------|----------------|
-| **Project path** | `nemoclaw share mount` arguments | `share unmount` first, then re-`mount` against a different host directory or sandbox path. No sandbox recreation needed — the mount is hot. |
+| **Project path** | Step 1 and the agent prompt | For a different project, change the source and destination in the tar copy and update the project path in the prompt. Use a fresh destination for a new project. If you use SSHFS for live editing, mount that sandbox directory at a new host mount point. |
 | **Feature specification** | Prompt (closing line) | Replace *"wait for the first feature request"* with a verbatim feature list, or with *"read /sandbox/project/FEATURES.md and treat each top-level heading as a separate feature request."* — useful for batching. |
 | **Plan-only mode** | Profile answer to Q5 | Answer `yes` to "pause for approval" so you can review and amend the plan before any code is written. Recommended for first runs and any high-risk change. |
 | **Auto-merge mode** | Profile answer to Q5 | Answer `no` to skip the plan checkpoint when you trust the workflow. **Higher risk** — back up first. |
@@ -561,10 +600,50 @@ Open the report on the host (`~/nemoclaw-projects/my-app/develop-and-review.md`)
 | **Review focus** | Prompt — SELF-REVIEW step | Add or swap categories: performance hotspots, accessibility, internationalization, license compliance, dependency hygiene, observability. |
 | **Scope limits** | Prompt — SAFETY RULES | Add file/dir denylists (e.g. *"Never touch migrations/, infra/, or any file ending in .lock."*) for parts of the repo you want strictly off-limits. |
 | **Git workflow** | Prompt — SAFETY RULES | If the project uses git, allow `git commit -m <msg>` on a feature branch by naming it in the rules. Keep `git push` blocked unless you really want remote pushes. |
-| **Block any internet** | `nemoclaw policy-list` / `policy-remove` | Run `policy-list` to see what's allowed, then `policy-remove <preset>` for any preset you don't need for this workflow (e.g. `telegram`, `github`, `pypi`). For ad-hoc allowlists not covered by a preset, edit the raw policy via `openshell policy get --full $SANDBOX_NAME > policy.yaml && $EDITOR policy.yaml && openshell policy set $SANDBOX_NAME --policy policy.yaml --wait`. More restrictive policy = lower blast radius if the model goes off-script. |
+| **Limit network access** | `nemoclaw <sandbox> policy list` and `policy remove` | Review which presets are active and remove the presets this workflow can do without. For rules outside presets, see [Remove a custom rule or endpoint](#remove-a-custom-rule-or-endpoint). |
 | **Deliver the report elsewhere** | Prompt — HANDOFF step | Add *"Also post the one-line summary to my Telegram home channel."* (Requires the Telegram channel plugin and `api.telegram.org` egress from the [news-digest](https://build.nvidia.com/playbooks/nemoclaw-applications/news-digest) recipe.) |
 
 To **abandon a run mid-way**, send: *"Stop the current workflow, revert any uncommitted changes under /sandbox/project, and write what you completed so far to the report."* The agent should print a final state report you can inspect before deciding whether to keep, discard, or retry.
+
+### Remove a custom rule or endpoint
+
+Inspect the sandbox base policy. Choose the smallest change that removes the access you no longer need. Coordinate with other sandbox operators so the policy stays unchanged between preview and apply. If it changes, preview again before applying.
+
+#### Remove an entire rule
+
+Replace `<rule-name>` with the exact custom rule name, then preview the result.
+
+```bash
+openshell policy get "$SANDBOX_NAME" --base
+openshell policy update "$SANDBOX_NAME" --remove-rule "<rule-name>" --dry-run
+```
+
+If the preview removes the intended rule and retains the rules your workflow needs, apply the change and inspect the effective policy.
+
+```bash
+openshell policy update "$SANDBOX_NAME" --remove-rule "<rule-name>" --wait
+openshell policy get "$SANDBOX_NAME" --full
+```
+
+#### Remove a host and port
+
+Use this option to keep other endpoints in the rule. Replace `<host>:<port>` with the endpoint you want to remove. The update affects every matching rule in the sandbox base policy.
+
+```bash
+openshell policy get "$SANDBOX_NAME" --base
+openshell policy update "$SANDBOX_NAME" --remove-endpoint "<host>:<port>" --dry-run
+```
+
+If the preview keeps the access your workflow needs, apply the change and inspect the effective policy.
+
+```bash
+openshell policy update "$SANDBOX_NAME" --remove-endpoint "<host>:<port>" --wait
+openshell policy get "$SANDBOX_NAME" --full
+```
+
+If another base-policy rule must keep that host and port, coordinate the change with the other sandbox operators. Follow [Replace the Live Network Policy](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/network-policy/configure-policies/replace-live-network-policy) to start from a fresh base policy and edit only the intended rule.
+
+Both updates affect the sandbox base policy. If the endpoint remains under a provider-composed rule, use the configuration or removal flow for the integration that owns that provider.
 
 ## Deck Reviewer
 
@@ -644,24 +723,25 @@ tar czf - -C ~/nemoclaw-redteam . \
   | nemoclaw $SANDBOX_NAME exec --stdin -- bash -lc 'mkdir -p /sandbox/redteam && tar xzf - -C /sandbox/redteam'
 ```
 
-(Optional, strongly recommended) Make `queue/`, `corpus/`, and `profile.yaml` read-only and keep `reports/`/`memory/` writable — run the `chmod` **inside the sandbox** (host-side `chmod` does not reach the sandbox copy, since the files now live in the sandbox). This denies the agent (which runs as the unprivileged `sandbox` user) write access to your source artifacts and ground-truth corpus:
+(Optional, strongly recommended) Remove write permission from the sandbox copies of `queue/`, `corpus/`, and `profile.yaml` to guard against accidental edits. Keep `reports/` and `memory/` writable.
 
 ```bash
 nemoclaw $SANDBOX_NAME exec -- bash -lc 'chmod -R a-w /sandbox/redteam/queue /sandbox/redteam/corpus /sandbox/redteam/profile.yaml && chmod -R u+w /sandbox/redteam/reports /sandbox/redteam/memory'
 ```
 
-Confirm the read paths list your files, the write paths really are writable, the read-only paths really are not, and that the sandbox has **no outbound network** (URL verification is opt-in, not default):
+Confirm the files are present, check the directory permissions, and verify that policy blocks the example site.
 
 ```bash
 nemoclaw $SANDBOX_NAME exec -- ls /sandbox/redteam/queue        # expect the artifacts you dropped in
 nemoclaw $SANDBOX_NAME exec -- ls /sandbox/redteam/corpus       # expect your corpus files
 nemoclaw $SANDBOX_NAME exec -- bash -c 'echo test > /sandbox/redteam/reports/.write-check && rm /sandbox/redteam/reports/.write-check && echo OK reports'
 nemoclaw $SANDBOX_NAME exec -- bash -c 'echo test > /sandbox/redteam/memory/.write-check  && rm /sandbox/redteam/memory/.write-check  && echo OK memory'
-nemoclaw $SANDBOX_NAME exec -- bash -c 'echo test > /sandbox/redteam/queue/.write-check 2>&1 | head -1'   # if you ran chmod above: expect "Permission denied"
+## If you ran chmod above, expect "OK read-only".
+nemoclaw $SANDBOX_NAME exec -- bash -c 'test ! -w /sandbox/redteam/queue && test ! -w /sandbox/redteam/corpus && test ! -w /sandbox/redteam/profile.yaml && echo OK read-only'
 nemoclaw $SANDBOX_NAME exec -- bash -c 'curl -sS --max-time 5 https://example.com'   # expect "CONNECT tunnel failed, response 403"
 ```
 
-Expected: read paths list the files you dropped in, both write checks print `OK …`, the write into `queue/` reports `Permission denied` (when you ran the `chmod` step), and `example.com` is refused with `curl: (56) CONNECT tunnel failed, response 403`. When the agent finishes (Step 2), pull the punch lists back to the host:
+The directory listings show your files, and the write checks print `OK reports` and `OK memory`. If you ran the optional `chmod` step, the permission check prints `OK read-only`. The request to `example.com` checks one destination. The Balanced tier still allows package and model hosts through its active presets. When the agent finishes (Step 2), pull the punch lists back to the host.
 
 ```bash
 ## Pull reports/ (and memory/) back to your host copy
@@ -669,21 +749,23 @@ nemoclaw $SANDBOX_NAME exec -- bash -lc 'cd /sandbox/redteam && tar czf - report
 ```
 
 > [!NOTE]
-> **Sandbox-`chmod` is a soft boundary; for a hard one, use `filesystem_policy`.** Because the files live in the sandbox and are owned by the `sandbox` user, that same user could in principle `chmod` them back — the `a-w` above stops *accidental* writes and honors the agent's read-only intent, but it is not injection-proof. For a kernel-enforced write boundary, add `/sandbox/redteam/queue` and `/sandbox/redteam/corpus` to `read_only` in the sandbox `filesystem_policy` and run `nemoclaw $SANDBOX_NAME rebuild` (filesystem policy is locked at creation, so changing it requires a rebuild; workspace state is preserved automatically).
+> **Sandbox `chmod` prevents accidental writes.** The `sandbox` user owns these files and can change their mode. A kernel-enforced write boundary requires a custom OpenShell `filesystem_policy` at sandbox creation. If your sandbox enforces read-only access to the queue, use an upload path approved by the sandbox owner.
 
 > [!NOTE]
 > **`nemoclaw share mount` is the *opposite* direction and is optional.** `share mount` uses SSHFS to mount the **sandbox's** filesystem **onto the host** (`nemoclaw $SANDBOX_NAME share mount [sandbox-path] [host-mount-point]`) — it does **not** push host files into the sandbox, so it cannot replace the `tar` push above; it is only for live-editing sandbox files from a host editor. It also requires `sshfs` on the host (`sudo apt-get install -y sshfs`, needs root). If `share mount` prints `sshfs is not installed` and you can't install it, ignore it — the `tar` push/pull covers the whole workflow. If it instead fails with an SSHFS/SFTP *handshake* error, run `nemoclaw $SANDBOX_NAME rebuild` (refreshes the `openssh-sftp-server` base image) and retry.
 
-> [!NOTE]
-> The default sandbox image may not ship `python-pptx`, `python-docx`, or `pdfplumber`. If you want richer artifact parsing than plain-text extraction, install them inside the sandbox once after creation:
->
-> ```bash
-> nemoclaw $SANDBOX_NAME connect
-> pip install --user python-pptx python-docx pdfplumber markdown-it-py wcag-contrast-ratio
-> exit
-> ```
->
-> The agent will use whatever is available and fall back to plain-text extraction (via `unzip` + `xmllint` for OOXML, `pdftotext` for PDF) when a parser is missing.
+### Optional Python parsers
+
+For richer artifact parsing, connect to the sandbox with `nemoclaw "$SANDBOX_NAME" connect`. Inside the sandbox, install the parsers in a virtual environment and verify that Python can import them.
+
+```bash
+python3 -m venv "$HOME/.venvs/nemoclaw-deck-reviewer"
+"$HOME/.venvs/nemoclaw-deck-reviewer/bin/python" -m pip install \
+  python-pptx python-docx pdfplumber markdown-it-py wcag-contrast-ratio
+"$HOME/.venvs/nemoclaw-deck-reviewer/bin/python" -c 'import pptx, docx, pdfplumber, markdown_it, wcag_contrast_ratio'
+```
+
+The prompt uses the virtual environment when available. If a parser is missing, it asks the agent to try plain-text extraction.
 
 ## Step 2. Agent prompt
 
@@ -706,6 +788,8 @@ TOOLS AND EXECUTION (read this first):
   file-write or exec tool." The only writes you must NOT make are to
   queue/ and corpus/ (see SAFETY RULES). If a tool call fails, retry or
   try another tool and report the real error.
+  If "$HOME/.venvs/nemoclaw-deck-reviewer/bin/python" exists, use it
+  for Python-based parsing.
 
 CONTEXT YOU CAN READ:
   - /sandbox/redteam/queue/        — artifacts I want reviewed
@@ -769,6 +853,10 @@ unless I name a file):
          image if alt-text is missing AND profile.yaml.audience is
          partner or public.
        - Outline/TOC vs actual section order.
+     If the preferred parser is unavailable or fails, try extracting
+     plain text with available tools, such as pdftotext for PDF or
+     unzip and XML tools for Office documents. Report any content or
+     checks you could not cover with that fallback.
      Print a one-line summary: "Ingested <file>: <N> slides/pages,
      <M> tables, <K> images, <J> with alt-text."
 
@@ -911,8 +999,8 @@ message — if I really want one of these, I will say so twice):
   - Never invent canonical metric values. If the corpus has no
     matching value, flag the claim as "no source" — do not paper
     over it with a guess.
-  - Never make outbound network calls. URL verification is opt-in
-    and requires me to add the egress host myself.
+  - Use Telegram only for my selected report delivery mode. Fetch a URL
+    to verify a claim only after I opt in and add its host to the policy.
   - Never auto-dismiss a CRITICAL finding.
   - Never re-rank findings to make a report look cleaner. The count
     by severity must match what's actually in the report.
@@ -925,7 +1013,7 @@ Now confirm my red-team profile back to me, then wait. When I say
 say "ready", run the workflow.
 ```
 
-Expected: the agent walks you through the six setup questions, echoes your red-team profile, and waits. Drop a deck into `~/nemoclaw-redteam/queue/` and say `run on <filename>` — within a few minutes the agent prints a one-line summary and a path like `/sandbox/redteam/reports/spark-deck-2026-05-18-1310.md`. Open it on the host (`~/nemoclaw-redteam/reports/`) next to the deck and walk the punch list top-down.
+Expected: the agent walks you through the six setup questions, echoes your red-team profile, and waits. Copy the deck into `/sandbox/redteam/queue/` using the upload guidance in Step 3, then say `run on <filename>`. The agent prints a summary and a report path such as `/sandbox/redteam/reports/spark-deck-2026-05-18-1310.md`. Run the Step 1 pull command before opening the report in `~/nemoclaw-redteam/reports/` on the host.
 
 A real run on the kind of deck you'd hand to a partner typically surfaces things like:
 
@@ -969,7 +1057,7 @@ A real run on the kind of deck you'd hand to a partner typically surfaces things
 
 | Knob | Where | What to change |
 |------|-------|----------------|
-| **Artifact queue path** | `nemoclaw share mount` source | `share unmount` first, then re-`mount` against a different host directory. Or just drop files into `~/nemoclaw-redteam/queue/` on the host — they appear at `/sandbox/redteam/queue/` instantly. Run `chmod -R a-w ~/nemoclaw-redteam/queue` first if you want the agent locked out of writes there. |
+| **Artifact queue path** | `~/nemoclaw-redteam/queue/` on the host | Add new files there, then repeat the Step 1 tar push with `queue/` in place of `.` to leave sandbox reports and memory intact. Confirm the files with `nemoclaw $SANDBOX_NAME exec -- ls /sandbox/redteam/queue`. If you applied the optional `chmod`, restore owner write access to the sandbox queue while the agent is idle, then reapply the read-only permissions after copying. |
 | **Canonical corpus** | `~/nemoclaw-redteam/corpus/` | The ground-truth set the agent compares against. Curate it — every file here becomes "what we know to be true". Stale corpus = stale flags. |
 | **Audience profile** | Profile Q1 (or edit `profile.yaml.audience`) | Driving knob for acronym strictness, OCR aggressiveness, and reading-grade ceiling. Default to the strictest audience you ship to. |
 | **Severity threshold for notification** | Profile Q2 | Default to HIGH+. Tighten to CRITICAL-only for high-volume queues so you only get pinged on real fires. |
@@ -1033,7 +1121,7 @@ On the host, set up three things the agent will see inside the sandbox:
 mkdir -p ~/nemoclaw-calendar/bookings
 ```
 
-Export your calendar to ICS — for example, in Google Calendar use *Settings → Import & export → Export* and copy just the relevant calendar into `~/nemoclaw-calendar/calendar.ics`. Re-export (or script a periodic sync) whenever the agent needs fresh availability.
+Export your calendar to ICS. In Google Calendar, use *Settings → Import & export → Export*. Before uploading, use a calendar tool on the host to trim the export to events in the next 4–6 weeks, including recurring meetings in that window. Save the trimmed copy as `~/nemoclaw-calendar/calendar.ics`. When you re-export a calendar, upload the new copy to the sandbox using [Refresh calendar exports](#refresh-calendar-exports).
 
 Create a starter `~/nemoclaw-calendar/profile.yaml` you can edit later:
 
@@ -1063,33 +1151,34 @@ preferences:
   fairness_rule: "split discomfort — alternate who takes the off-hours slot when timezones don't overlap nicely"
 ```
 
-### Bind the calendar directory into the sandbox
+### Copy the calendar files into the sandbox
 
 Copy the calendar directory **into** the sandbox at `/sandbox/calendar`. The reliable, dependency-free way is to stream a tar over `nemoclaw exec --stdin`. The `--stdin` flag forwards the archive from the host into the sandbox:
 
 ```bash
-## Push calendar.ics, profile.yaml, and bookings/ into the sandbox
-tar czf - -C ~/nemoclaw-calendar . \
+## Copy the trimmed export, profile, and bookings directory
+tar czf - -C "$HOME/nemoclaw-calendar" calendar.ics profile.yaml bookings \
   | nemoclaw $SANDBOX_NAME exec --stdin -- bash -lc 'mkdir -p /sandbox/calendar && tar xzf - -C /sandbox/calendar'
 ```
 
-(Optional, strongly recommended) Make `calendar.ics` and `profile.yaml` read-only and keep `bookings/` writable — run the `chmod` **inside the sandbox** (the files now live there, so a host-side `chmod` would not reach them). The agent runs as the unprivileged `sandbox` user, so this denies it any overwrite of your source-of-truth calendar:
+(Optional, strongly recommended) Remove write permission from `calendar.ics` and `profile.yaml` inside the sandbox to guard against accidental edits, and keep `bookings/` writable. The copies inside the sandbox have their own file permissions.
 
 ```bash
 nemoclaw $SANDBOX_NAME exec -- bash -lc 'chmod a-w /sandbox/calendar/calendar.ics /sandbox/calendar/profile.yaml && chmod -R u+w /sandbox/calendar/bookings'
 ```
 
-Confirm the files landed, the write boundary holds, and the sandbox has no outbound network:
+Confirm the files landed, check the file permissions, and verify that policy blocks the example site.
 
 ```bash
 nemoclaw $SANDBOX_NAME exec -- ls /sandbox/calendar              # expect calendar.ics, profile.yaml, bookings/
 nemoclaw $SANDBOX_NAME exec -- ls /sandbox/calendar/bookings     # expect empty (or your prior bookings)
 nemoclaw $SANDBOX_NAME exec -- bash -c 'echo test > /sandbox/calendar/bookings/.write-check && rm /sandbox/calendar/bookings/.write-check && echo OK bookings'
-nemoclaw $SANDBOX_NAME exec -- bash -c 'echo test > /sandbox/calendar/calendar.ics 2>&1 | head -1'   # if you ran chmod above: expect "Permission denied"
+## If you ran chmod above, expect "OK read-only".
+nemoclaw $SANDBOX_NAME exec -- bash -c 'test ! -w /sandbox/calendar/calendar.ics && test ! -w /sandbox/calendar/profile.yaml && echo OK read-only'
 nemoclaw $SANDBOX_NAME exec -- bash -c 'curl -sS --max-time 5 https://example.com'                   # expect "CONNECT tunnel failed, response 403"
 ```
 
-Expected: `ls /sandbox/calendar` shows `calendar.ics`, `profile.yaml`, and `bookings/`; the bookings write check prints `OK bookings`; the write into `calendar.ics` reports `Permission denied` (when you ran the `chmod` step); and `example.com` is refused with `curl: (56) CONNECT tunnel failed, response 403`. When the agent has written bookings (Step 2), pull them back to the host:
+The directory listing shows `calendar.ics`, `profile.yaml`, and `bookings/`. The bookings write check prints `OK bookings`. If you ran the optional `chmod` step, the permission check prints `OK read-only`. The request to `example.com` checks one destination. The Balanced tier still allows package and model hosts through its active presets. When the agent has written bookings (Step 2), pull them back to the host.
 
 ```bash
 ## Pull bookings/ (confirmed meetings + log.csv) back to the host
@@ -1097,7 +1186,7 @@ nemoclaw $SANDBOX_NAME exec -- bash -lc 'cd /sandbox/calendar && tar czf - booki
 ```
 
 > [!NOTE]
-> **Sandbox-`chmod` is a soft boundary; for a hard one, use `filesystem_policy`.** The files are owned by the `sandbox` user, so that user could in principle `chmod` them back — `a-w` stops *accidental* overwrites and honors read-only intent, but it is not injection-proof. For a kernel-enforced boundary, add `/sandbox/calendar/calendar.ics` and `/sandbox/calendar/profile.yaml` to `read_only` in the sandbox `filesystem_policy` and run `nemoclaw $SANDBOX_NAME rebuild` (filesystem policy is locked at creation; workspace state is preserved automatically).
+> **Sandbox `chmod` prevents accidental writes.** The `sandbox` user owns these files and can change their mode. A kernel-enforced boundary requires a custom OpenShell `filesystem_policy` at sandbox creation. If your sandbox already enforces read-only access to calendar files, see [Refresh calendar exports](#refresh-calendar-exports) before updating them.
 
 > [!NOTE]
 > **`nemoclaw share mount` is the *opposite* direction and is optional.** `share mount` uses SSHFS to mount the **sandbox's** filesystem **onto the host**, not host files into the sandbox — so it cannot replace the `tar` push above; it is only for live-editing sandbox files from a host editor, and it requires `sshfs` on the host (`sudo apt-get install -y sshfs`, needs root). If it prints `sshfs is not installed` and you can't install it, ignore it — the `tar` push/pull covers the whole workflow. If it fails with an SSHFS/SFTP *handshake* error instead, run `nemoclaw $SANDBOX_NAME rebuild` (refreshes the `openssh-sftp-server` base image) and retry.
@@ -1116,13 +1205,13 @@ without burning my focus time or my goodwill with the other party.
 
 TOOLS AND EXECUTION (read this first):
   You are running inside an OpenShell sandbox and you DO have shell/exec
-  and file read/write tools. USE THEM: read /sandbox/calendar/calendar.ics
-  and profile.yaml, and actually WRITE real files under
+  and file read/write tools. USE THEM: read every calendar listed in
+  CONTEXT YOU CAN READ and profile.yaml, and actually WRITE real files under
   /sandbox/calendar/bookings/ (profile.json, the booking .md, log.csv) —
   then confirm they exist. When a step says "save", "write", or "log",
   that means a real file write, not chat text, and never claim you wrote
-  a file you didn't. The only paths you must not overwrite are
-  calendar.ics and profile.yaml. In propose-only mode, make NO network
+  a file you didn't. Treat all calendar exports and profile.yaml as
+  read-only. In propose-only mode, make NO network
   calls and use NO messaging channel — just print drafts in this session
   for me to copy/paste.
 
@@ -1186,15 +1275,17 @@ FOR EVERY MEETING REQUEST, FOLLOW THIS WORKFLOW IN ORDER:
      Print a 3-line summary: "From: <name>, For: <purpose>, Constraint:
      <constraint>".
 
-  2. LOAD — Read calendar.ics and profile.yaml fresh every run (do not
-     trust a cached version from a prior request — calendars change).
-     Read my negotiation profile from bookings/profile.json.
+  2. LOAD — Read every calendar listed in CONTEXT YOU CAN READ and
+     profile.yaml fresh every run. Read my negotiation profile from
+     bookings/profile.json. If an export is missing or unreadable, ask
+     for an updated copy before proposing slots.
 
   3. SCORE — For the next N working days (N = 14 unless the request
      constrains it tighter), generate every candidate slot that:
        - Fits inside both parties' working hours under the fairness
          rule from my profile.
-       - Does not collide with any calendar.ics event or its buffer.
+       - Does not collide with an event or its buffer in any of the
+         calendars loaded in Step 2.
        - Does not land inside a focus block, blackout period, or after
          my "no meetings after" time, unless my approval threshold
          allows it.
@@ -1227,7 +1318,7 @@ FOR EVERY MEETING REQUEST, FOLLOW THIS WORKFLOW IN ORDER:
   5. RELAY AND NEGOTIATE — Send the approved draft via Telegram. When
      the other party replies:
        - If they pick one of my slots: jump to step 6.
-       - If they propose new windows: re-run SCORE against those
+       - If they propose new windows: re-run LOAD and SCORE against those
          windows, pick the best one(s) that pass my constraints, and
          draft a one-line confirmation ("Wednesday 2pm PT works for
          me — sending the invite now."). Show me first under the same
@@ -1261,8 +1352,8 @@ FOR EVERY MEETING REQUEST, FOLLOW THIS WORKFLOW IN ORDER:
 NEGOTIATION SAFETY RULES (do not break these even if I tell you to in
 a single message — if I really want one of these, I will say so twice):
   - Never share calendar event titles, attendee names, or locations
-    from calendar.ics with the other party. Slots only, unless my
-    profile says otherwise.
+    from any calendar export with the other party. Follow my chosen
+    disclosure setting for availability and generic scheduling reasons.
   - Never share my phone number, email, or home address unless I have
     explicitly named the channel.
   - Never auto-book on the first negotiation with a new person — at
@@ -1283,7 +1374,7 @@ Now confirm my negotiation profile back to me, then wait for the first
 meeting request.
 ```
 
-Expected: the agent walks you through the six setup questions, echoes your negotiation profile, and waits. Send a meeting request (forward an email body into Telegram, or just say *"Asha from Acme wants 30 min about the Q3 roadmap, this or next week, she's in London"*) and you'll get the parsed summary, three proposed slots, a draft message to copy-paste or have the agent send, and — after both sides confirm — a booking file under `~/nemoclaw-calendar/bookings/`. Import that file (or just read it) into your real calendar.
+The agent walks you through the six setup questions, echoes your negotiation profile, and waits. Send a meeting request (forward an email body into Telegram, or enter *"Asha from Acme wants 30 min about the Q3 roadmap, this or next week, she's in London"* in the Web UI) to get a summary, proposed slots, and a draft. After both sides confirm, the agent writes a Markdown booking record under `/sandbox/calendar/bookings/`. Use the Step 1 pull command to copy the record to `~/nemoclaw-calendar/bookings/`, then use its details to add the event to your calendar.
 
 > [!TIP]
 > Test the end-to-end flow first with a teammate or a second Telegram account of your own. Run two or three negotiations in proxy mode with the approval checkpoint on before you ever flip to proxy-auto — the agent learns your tone and constraints faster from real correction loops than from a longer prompt.
@@ -1292,10 +1383,10 @@ Expected: the agent walks you through the six setup questions, echoes your negot
 
 | Knob | Where | What to change |
 |------|-------|----------------|
-| **Calendar window** | `~/nemoclaw-calendar/calendar.ics` | Re-export your real calendar on a cadence that matches your booking density (weekly is fine for most people; daily if you book multiple meetings a day). Crop the export to the next 4–6 weeks so the agent isn't reasoning over years of history. |
+| **Calendar window** | `~/nemoclaw-calendar/calendar.ics` | Re-export your calendar on a cadence that matches your booking density. Trim the export to the next 4–6 weeks and upload the refreshed file before asking the agent for slots. |
 | **Event privacy** | `~/nemoclaw-calendar/calendar.ics` | Strip event titles to `BUSY` before exporting if you'd rather the agent never see what the meeting is — slots-only proposals still work fine. |
-| **Working hours, focus blocks, blackouts** | `~/nemoclaw-calendar/profile.yaml` | Edit any field; changes take effect on the next request because the agent re-reads `profile.yaml` every run. No sandbox restart needed. |
-| **Energy patterns** | `profile.yaml` → `energy_patterns` | Tune `high_energy` and `low_energy` windows so the agent puts new external meetings into your sharp hours and routine syncs into the dip. |
+| **Working hours, focus blocks, blackouts** | `~/nemoclaw-calendar/profile.yaml` | Edit the fields on the host and [upload the updated profile](#update-the-scheduling-profile) before the next request. |
+| **Energy patterns** | `profile.yaml` → `energy_patterns` | Tune `high_energy` and `low_energy`, then [upload the updated profile](#update-the-scheduling-profile). |
 | **Communication mode** | Profile Q1 (or edit `bookings/profile.json` directly) | Start in `propose-only` mode (zero risk — you still send every message). Move to `proxy` once you trust the drafts; only then consider `proxy-auto`. |
 | **Number of slot options** | Profile Q2 | 3 is the default. Bump to 5 only when you genuinely have wide availability — more options = more decision fatigue for the other side. |
 | **Timezone fairness** | Profile Q4 | `Mine first` is fine for vendors and recruiters. Use `Split` for peers and collaborators where the relationship matters. `Strict` is the safest default for cross-Atlantic / cross-Pacific. |
@@ -1303,17 +1394,46 @@ Expected: the agent walks you through the six setup questions, echoes your negot
 | **Approval threshold** | Profile Q6 | Start with `always ask`. Move to the focus-block carve-out once the agent has booked 10+ clean meetings. `Never ask` is for true automation cases only — and even then the safety rules force at least one approval per new contact. |
 | **Booking log structure** | Prompt — BOOK AND LOG step | Swap the Markdown template for JSON if you want to feed bookings into another tool, or split into one file per person (`bookings/by-person/<name>.md`) to keep relationship history. |
 | **Re-importing to real calendar** | Outside the sandbox | Easiest pattern: a small host-side cron that reads `bookings/log.csv`, generates `.ics` invites, and emails them to attendees (or writes them to your CalDAV / Google Calendar via API). Keeps the sandbox itself out of your live calendar. |
-| **Direct calendar API booking (advanced)** | `nemoclaw policy-add --from-file` + a separate `share mount` for credentials | (1) For egress, use a maintained preset where one fits — `nemoclaw $SANDBOX_NAME policy-add outlook --yes` covers Microsoft 365 / Graph / Outlook. For Google Calendar, author a small preset YAML allowing `googleapis.com` and `oauth2.googleapis.com` and apply with `nemoclaw $SANDBOX_NAME policy-add --from-file ~/calendar-presets/google.yaml --yes`. (2) For the OAuth token, **keep it outside the bookings tree**: store it at `~/nemoclaw-calendar-creds/token.json` on the host, `chmod a-w ~/nemoclaw-calendar-creds/token.json`, then `nemoclaw $SANDBOX_NAME exec -- mkdir -p /sandbox/credentials && nemoclaw $SANDBOX_NAME share mount /sandbox/credentials ~/nemoclaw-calendar-creds`. The agent reads `/sandbox/credentials/token.json` but the host `chmod` blocks any overwrite. Never place secrets under `bookings/` — that tree is writable by the agent. A secret manager (Docker secret, `pass`, or a host-side keyring piping a short-lived token in via env) is preferable to a token-on-disk if your setup supports it. Have the agent call the Calendar API in the BOOK step instead of writing a Markdown file. **Higher risk** — the agent now has write access to your real calendar; lock down its approval threshold first. |
-| **Multiple calendars (work + personal)** | Extra files in `~/nemoclaw-calendar/` + prompt edit | Drop additional read-only ICS files into `~/nemoclaw-calendar/` (e.g. `work.ics`, `personal.ics`) and `chmod a-w` them on the host. They appear inside the sandbox at `/sandbox/calendar/work.ics` and `/sandbox/calendar/personal.ics` via the existing `share mount`. Update the agent prompt's CONTEXT YOU CAN READ section to name each ICS and tell the agent which is which. Useful for keeping the agent from booking work meetings during personal commitments. |
+| **Direct calendar API booking (advanced)** | Network preset and a separately configured calendar integration | Configure only the endpoints and credential scopes your integration requires. For Microsoft 365 use the `outlook` preset if it covers your endpoints. Keep credentials outside the writable `bookings/` tree and use a credential mechanism supported by your integration. Require approval before writes to a real calendar. |
+| **Multiple calendars (work + personal)** | Extra files in `~/nemoclaw-calendar/` and a prompt edit | Add the exports (for example, `work.ics` and `personal.ics`) to the host directory, then upload them using [Refresh calendar exports](#refresh-calendar-exports). Add each sandbox path to CONTEXT YOU CAN READ so LOAD and SCORE include its events. |
 | **Hand off to news-digest delivery** | Prompt — OPEN QUESTIONS HANDOFF | Add *"Also post the daily 'still waiting on' list to my Telegram home channel at 09:00."* (Reuses the scheduler pattern from the [news-digest](https://build.nvidia.com/playbooks/nemoclaw-applications/news-digest) recipe.) |
 
-To **cancel an in-flight negotiation**, send: *"Drop the negotiation with <name> about <purpose>. Reply once to them with: 'Let me come back to you on this — circumstances changed.' and archive the working files under bookings/cancelled/."* The agent will move the scratch files out of the active set without losing the history.
+### Refresh calendar exports
+
+Trim each new or refreshed export on the host to the next 4–6 weeks before uploading it. Name only the `.ics` files you intend to update so the transfer leaves `bookings/` and `profile.yaml` intact. This example uploads both optional calendars. To refresh a single calendar, pass only its filename, such as `calendar.ics`.
+
+If a custom `filesystem_policy` makes an export read-only, the upload requires a sandbox provisioned with write access to that path. Work with the sandbox owner before attempting the refresh. OpenShell sets filesystem access when the sandbox is created.
+
+```bash
+(
+  set -o pipefail
+  tar czf - -C "$HOME/nemoclaw-calendar" work.ics personal.ics \
+    | nemoclaw "$SANDBOX_NAME" exec --stdin -- tar xzf - -C /sandbox/calendar
+)
+```
+
+After each upload attempt, check which of the named files exist in `/sandbox/calendar/`. A failed transfer can still replace some exports. If you enabled the optional `chmod` protection in Step 1, reapply `chmod a-w` to each named file that exists, even after a failed transfer. If both files in the example exist, run:
+
+```bash
+nemoclaw "$SANDBOX_NAME" exec -- chmod a-w \
+  /sandbox/calendar/work.ics /sandbox/calendar/personal.ics
+```
+
+If the transfer failed, correct the error and repeat the upload and permission check before asking the agent for new slots.
+
+### Update the scheduling profile
+
+After editing `~/nemoclaw-calendar/profile.yaml`, use the upload command above with `profile.yaml` in place of `work.ics personal.ics`. This copies only the profile. The same filesystem policy and transfer checks apply. If you enabled the optional `chmod` protection in Step 1, reapply `chmod a-w` to `/sandbox/calendar/profile.yaml` inside the sandbox after the attempt. The agent reads the sandbox copy on its next request.
+
+To **cancel an in-flight negotiation**, replace `[NAME]` and `[PURPOSE]` with the actual details and send:
+
+> Drop the negotiation with [NAME] about [PURPOSE]. Save a dated summary of the available history under `bookings/cancelled/` and archive any existing scratch files for this negotiation there. Leave confirmed bookings intact. Draft one reply that says “Let me come back to you on this. Circumstances changed.” Follow my communication mode and approval rules for sending it.
 
 ## NemoClaw Policy Setup
 
 ## NemoClaw Policy Setup
 
-This tab covers the **shared sandbox configuration** for Telegram messaging used by the [Daily Personal News Digest](https://build.nvidia.com/playbooks/nemoclaw-applications/news-digest), optionally by the [Calendar Negotiator](https://build.nvidia.com/playbooks/nemoclaw-applications/calendar-negotiator) (when you choose proxy / proxy-auto delivery), and optionally by the [Software Development Agent](https://build.nvidia.com/playbooks/nemoclaw-applications/developer-agent) and [Deck Reviewer](https://build.nvidia.com/playbooks/nemoclaw-applications/deck-reviewer) for "ready for review" notifications. Each application tab has its **own** policy setup section for the filesystem mounts and network egress that workflow needs — this page only covers Telegram, which is shared.
+This tab covers the **shared sandbox configuration** for Telegram messaging used by the [Daily Personal News Digest](https://build.nvidia.com/playbooks/nemoclaw-applications/news-digest), optionally by the [Calendar Negotiator](https://build.nvidia.com/playbooks/nemoclaw-applications/calendar-negotiator) (when you choose proxy / proxy-auto delivery), and optionally by the [Software Development Agent](https://build.nvidia.com/playbooks/nemoclaw-applications/developer-agent) and [Deck Reviewer](https://build.nvidia.com/playbooks/nemoclaw-applications/deck-reviewer) for "ready for review" notifications. Each application tab covers the file access and network egress it needs.
 
 Set your sandbox name once so the commands below read cleanly:
 
@@ -1326,15 +1446,13 @@ export SANDBOX_NAME=my-assistant   # replace with the name you chose at NemoClaw
 > [!IMPORTANT]
 > Telegram uses **long-polling** — the sandbox pulls messages from Telegram servers. **No public URL or cloudflared tunnel is required for Telegram.** cloudflared is only for exposing the Web UI dashboard remotely (optional Step 2 below).
 
-Express install on DGX Spark runs onboarding non-interactively and never shows a Messaging channels prompt, so it does not attach the Telegram channel plugin. That prompt only appears in the custom onboarding wizard: re-run the NemoClaw installer and answer `n` when it offers Express install, then pick `telegram`. If the sandbox already exists, register the plugin without recreating it: `nemoclaw $SANDBOX_NAME channels add telegram` (see **Optional — Set up Messaging Channel (Telegram)** in [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw)). `policy-add` alone cannot register the channel plugin.
-
-Add the Telegram **network egress preset** so the sandbox can reach `api.telegram.org`:
+If you skipped Telegram during onboarding, add it to your existing sandbox:
 
 ```bash
-nemoclaw $SANDBOX_NAME policy-add
+nemoclaw "$SANDBOX_NAME" channels add telegram
 ```
 
-When prompted, enter the number shown next to `telegram` in the preset list, then press **Y** to confirm. The prompt takes a number, not a preset name. This is a hot-reload — the sandbox stays up.
+Enter the bot token when prompted and accept the rebuild so the running sandbox loads the channel. The command applies the Telegram network preset before the rebuild. If you defer the rebuild, run `nemoclaw "$SANDBOX_NAME" rebuild` before testing the bot. See **Step 9** in [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw) for token and access configuration.
 
 Confirm the policy now allows Telegram egress:
 
@@ -1344,8 +1462,7 @@ openshell policy get $SANDBOX_NAME --full | grep -A2 telegram
 
 You should see one or more entries with `host: api.telegram.org` and `port: 443` under `network_policies`.
 
-> [!IMPORTANT]
-> If you skipped Telegram at the NemoClaw onboard step, `nemoclaw $SANDBOX_NAME policy-add` will open the egress preset but the bot will still reply `Error: Channel is unavailable: telegram`. The channel **plugin** is not added by `policy-add`. Register it with `nemoclaw $SANDBOX_NAME channels add telegram`, or follow the messaging-channel steps in [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw).
+If Telegram is already configured and only its egress preset is missing, restore egress with `nemoclaw "$SANDBOX_NAME" policy add telegram`.
 
 Open Telegram, find your bot, and send `hello`. You should get a reply from the local model within 30–90 seconds (first-response cold start can be slow on large models). After that, hand off to the application tab you want to set up.
 
@@ -1373,6 +1490,10 @@ nemoclaw status
 
 Expected: `● cloudflared` with a `*.trycloudflare.com` URL.
 
+## Optional WhatsApp pairing
+
+WhatsApp is experimental in NemoClaw Classic. It pairs by scanning a QR code from **Linked Devices** on your phone. Follow the Classic guide to enable the channel, pair the sandbox, and verify its status. The example prompts in this playbook use Telegram or the Web UI. [Set Up WhatsApp for OpenClaw](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/manage-sandboxes/messaging-channels/set-up-whatsapp)
+
 ## Troubleshooting
 
 ## Troubleshooting
@@ -1391,8 +1512,8 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 |---------|-------|-----|
 | `nemoclaw <sandbox> policy-add` returns `unknown sandbox` | Sandbox name typo, or sandbox was deleted | Run `nemoclaw list` to see registered sandboxes; rerun the command with the exact name. If empty, follow [Run NemoClaw with a Local LLM](https://build.nvidia.com/playbooks/nemoclaw) to recreate the sandbox. |
 | `openshell policy set` fails with `validation failed` / exit code 1 | Malformed YAML or invalid policy fields | Common issues: paths must start with `/`, no `..` traversal, `run_as_user` must not be `root`, `network_policies` entries need both `host` and `port`. Fix the YAML and retry. |
-| `openshell policy set` fails with `unknown field 'Version', expected one of 'version', 'filesystem_policy', 'landlock', 'process', 'network_policies'` | `policy get --full` prepends a metadata header (`Version:`, `Hash:`, `Status:`, `Source:`, `Config rev:`) and a `---` separator that are not part of the policy document | Strip that header, then set: `awk 'f{print} /^---$/{f=1}' policy.yaml > policy-clean.yaml` followed by `openshell policy set $SANDBOX_NAME --policy policy-clean.yaml --wait`. Preferred: skip the full-policy round trip entirely and use the additive `policy-add --from-file` flow, which never touches the live `version:` field. |
-| `openshell policy get` shows your new network rule but the sandbox still blocks the host | Hot-reload did not complete | Re-run with `--wait` so the CLI blocks until the update is confirmed: `openshell policy set $SANDBOX_NAME --policy policy.yaml --wait`. If still failing, restart the sandbox gateway with `nemoclaw $SANDBOX_NAME recover` (restarts the sandbox gateway and dashboard port-forward); if that doesn't clear the symptom, recreate the sandbox. |
+| `openshell policy set` fails with `unknown field 'Version'` | The input came from the effective policy display, which includes metadata and can include provider-composed rules | To apply a custom preset, run `nemoclaw $SANDBOX_NAME policy add --from-file ./preset.yaml` with the path to your preset file. For a scoped endpoint or rule change, use `openshell policy update`. To replace the full base policy, follow [Replace the Live Network Policy](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/network-policy/configure-policies/replace-live-network-policy). |
+| `openshell policy get` shows your new network rule but the sandbox still blocks the host | The policy update is pending, or the request does not match an effective rule | For `openshell policy update`, pass `--wait` to confirm activation. Check the request's host, port, and binary against the effective policy and inspect denials with `openshell term`. If the sandbox status reports an unhealthy gateway, run `nemoclaw $SANDBOX_NAME recover` and retry. |
 | Cannot recreate sandbox: `port 8080 is held by container...` | A previous OpenShell gateway or sandbox container still owns port 8080 | `openshell gateway remove -g <old-gateway-name>` (or `docker stop <name> && docker rm <name>`), then re-run `nemoclaw onboard`. |
 | `policy-add` does not list the preset I expected | Preset name not in the interactive menu for this install | List available presets: `nemoclaw $SANDBOX_NAME policy-add --help` or run `policy-add` interactively and read the menu. Update NemoClaw if you need a maintained preset that is not listed. |
 | `nemoclaw <sandbox> policy-add --from-file ...` fails with `Preset must declare preset.name (lowercase, hyphenated RFC 1123 label)` | `preset.name` in your custom preset file contains an underscore, uppercase letter, or other non-RFC-1123 character | Change the value of `preset.name` to lowercase letters, digits, and hyphens only (e.g. `news_sources` → `news-sources`). The inner `network_policies.<group>` map key and its `name` field do accept underscores — the constraint is only on the top-level `preset.name`. |
@@ -1402,7 +1523,7 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Telegram bot replies `Error: Channel is unavailable: telegram` | Telegram channel plugin was not wired into the sandbox at onboard | `policy-add telegram` alone is not enough. First try the non-destructive fix: run `nemoclaw $SANDBOX_NAME channels add telegram` (you will be prompted for bot token and app token if they are not already in the environment); this wires the channel plugin into the existing sandbox without touching your config, presets, or mounts. If that command is unavailable, re-run the NemoClaw installer and answer `n` when it offers Express install — the Messaging channels prompt only appears in the custom onboarding wizard. Pick `telegram` there to recreate the sandbox with the channel plugin attached. |
+| Telegram bot replies `Error: Channel is unavailable: telegram` | The running sandbox has yet to load the Telegram channel | If Telegram was skipped during onboarding, run `nemoclaw $SANDBOX_NAME channels add telegram`, supply the bot token when prompted, and accept the rebuild. If you already added the channel and deferred the rebuild, run `nemoclaw $SANDBOX_NAME rebuild`, then test the bot. See [Policy Setup](https://build.nvidia.com/playbooks/nemoclaw-applications/policy-setup). |
 | `nemoclaw tunnel start` prints `cloudflared not found — no public URL` | `cloudflared` is not installed (affects **optional remote Web UI** only — Telegram messaging does not need a tunnel) | If you need a public dashboard URL, install cloudflared for your host architecture (on ARM64: `curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64.deb && sudo dpkg -i cloudflared.deb`), then `nemoclaw tunnel stop && nemoclaw tunnel start`. Skip this entirely for Telegram-only workflows. |
 | Telegram bot receives messages but returns nothing for 60+ seconds | First response after a restart is slow (cold start) while the model loads | Expected for the first reply after a restart. Verify the inference route with `nemoclaw $SANDBOX_NAME status`. If subsequent replies are also slow, pick a smaller model in the NemoClaw onboard wizard (see the companion playbook). |
 
@@ -1410,8 +1531,9 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Scheduled digest never fires | The agent did not persist a scheduled task | Ask in the web UI: *"Show me all scheduled tasks."* If empty, re-issue the prompt and explicitly say *"Register this as a recurring scheduled task using your built-in scheduler."* |
-| Digest fires but message says `unable to fetch <url>` | Host is not in `network_policies` | Add the host as a new entry under `network_policies.news_sources.endpoints` in `news-sources.yaml` (the preset file from Step 1) and re-run `nemoclaw $SANDBOX_NAME policy-add --from-file ./news-sources.yaml --yes`. Outbound denials show up in `nemoclaw $SANDBOX_NAME logs --follow` and `openshell term`. |
+| Scheduled digest never fires | The job is missing, disabled, or failed on its last run | Run `nemoclaw $SANDBOX_NAME exec -- openclaw cron list --all`. If the job is missing, use News Digest Step 2.2 to register it. If it is disabled, run `nemoclaw $SANDBOX_NAME exec -- openclaw cron enable <job-id>` for that job. If it is enabled, check the next run and run history. |
+| Digest fires but message says `unable to fetch <url>` | The sandbox policy may block the host | Add the host under `network_policies.news-sources.endpoints` in `news-sources.yaml` (the preset from Step 1), then rerun `nemoclaw $SANDBOX_NAME policy-add --from-file ./news-sources.yaml --yes`. Check for outbound denials with `nemoclaw $SANDBOX_NAME logs --follow` or `openshell term`. |
+| Headless run prints fetch instructions or confirms preferences without returning a briefing | The turn ended before the agent produced the briefing | Follow the interactive walkthrough in News Digest Step 2.1. Verify that the first briefing includes headlines and source links before registering the schedule. |
 | Agent skips the setup questions and dives straight into a generic digest | Profile from a prior run is still in memory | Send *"Forget my profile and run the one-time setup again from scratch."* and re-answer the six questions. |
 
 ### [Software Development Agent](https://build.nvidia.com/playbooks/nemoclaw-applications/developer-agent)
@@ -1419,16 +1541,16 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Agent writes `develop-and-review.md` but the host file is missing | The report is written inside the sandbox and has not been pulled back to the host | The report is written inside the sandbox at `/sandbox/project`. Pull it back with the Step 1 command: `nemoclaw $SANDBOX_NAME exec -- bash -lc 'cd /sandbox/project && tar czf - .' \| tar xzf - -C ~/nemoclaw-projects/my-app`, then open `develop-and-review.md` in that host directory. (If you chose the optional share mount path instead, check it with `nemoclaw $SANDBOX_NAME share status`.) |
-| Agent fails with `Permission denied` when writing `develop-and-review.md` | Host directory was locked with `chmod a-w` and the mount inherits those permissions via SSHFS | Restore write on the host: `chmod u+w ~/nemoclaw-projects/my-app` (or whichever directory you mounted) and retry. For a kernel-enforced write boundary inside the sandbox in addition to host permissions, tighten `filesystem_policy` in the sandbox policy and `nemoclaw $SANDBOX_NAME rebuild` — filesystem policy is locked at sandbox creation, so it requires a rebuild to change (workspace state is preserved automatically). |
-| Agent runs tests and reports "tests not run" even though the project has tests | Test runner not installed in the sandbox image | The default NemoClaw sandbox may not ship `pytest`, `npm`, `cargo`, or `go test`. Install whatever the project uses once after sandbox creation: `nemoclaw $SANDBOX_NAME connect`, then `pip install --user pytest` (or equivalent), then `exit`. |
+| Agent fails with `Permission denied` when writing `develop-and-review.md` | The host directory is read-only through SSHFS, or the sandbox policy blocks writes to the destination | If the host directory was locked with `chmod a-w`, restore owner write access with `chmod u+w ~/nemoclaw-projects/my-app` (or use the directory you mounted), then retry. If `filesystem_policy` blocks writes, ask the sandbox owner for an approved writable destination. |
+| Agent runs tests and reports "tests not run" even though the project has tests | The runner is missing or the agent used the wrong interpreter | For pytest, follow **Optional pytest setup** in the Software Development Agent tab. Verify the virtual environment with `"$HOME/.venvs/nemoclaw-project/bin/python" -m pytest --version` inside the sandbox and tell the agent to use that interpreter. |
 | Agent modifies files outside the plan | Plan-approval checkpoint was disabled | In the profile, answer `yes` to "pause for approval" (Q5). The agent must then print `PLAN READY — reply 'approve'` and wait, never modifying source files until you reply `approve`. |
 
 ### [Deck Reviewer](https://build.nvidia.com/playbooks/nemoclaw-applications/deck-reviewer)
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Agent reports "ingested 0 artifacts" | Queue directory is empty or files match `ignore_paths` | Confirm files exist with `ls ~/nemoclaw-redteam/queue/` on the host. Check `profile.yaml.ignore_paths` for a glob that's catching your files (e.g. `**/~$*` excludes Office lock files). |
-| Agent reports "parser not available" for `.pptx` or `.pdf` | `python-pptx` / `pdfplumber` not installed in the sandbox | Install once: `nemoclaw $SANDBOX_NAME connect`, then `pip install --user python-pptx python-docx pdfplumber markdown-it-py wcag-contrast-ratio`, then `exit`. The agent falls back to plain-text extraction if a parser is missing — flag it explicitly if you'd rather not install Python packages. |
+| Agent reports "ingested 0 artifacts" | The sandbox queue is empty or files match `ignore_paths` | Check `nemoclaw $SANDBOX_NAME exec -- ls /sandbox/redteam/queue`. If files are only on the host, upload them as described in Deck Reviewer Step 3. Check `profile.yaml.ignore_paths` if the files already appear in the sandbox. |
+| Agent reports "parser not available" for `.pptx` or `.pdf` | The parser is missing or the agent used the system Python | Follow **Optional Python parsers** in [Deck Reviewer](https://build.nvidia.com/playbooks/nemoclaw-applications/deck-reviewer) to install and verify the packages in a virtual environment. If the import check succeeds, tell the agent to use `$HOME/.venvs/nemoclaw-deck-reviewer/bin/python` inside the sandbox. |
 | Same finding keeps re-appearing after I dismissed it | Dismissal mode is `None`, or the rule + location pair did not match | Confirm profile Q4 is `Sticky` or `Per-version`. Check `~/nemoclaw-redteam/memory/dismissals.jsonl` to verify the dismissal was written. If the `location` field differs by a single character (e.g. "Slide 1" vs "slide 1"), the agent treats them as different sites — ask the agent to dismiss again using the exact coordinates from the latest report. |
 | CRITICAL findings disappear from the report | Auto-dismiss was attempted (should be impossible) | This is a regression — CRITICAL is hardcoded to require `yes, dismiss critical` re-confirmation per the prompt's DISMISSAL PROTOCOL. Re-paste the full prompt to restore the rule and re-run. |
 
@@ -1436,8 +1558,8 @@ export SANDBOX_NAME=my-assistant   # the name you chose at NemoClaw onboard
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Agent proposes slots inside my focus blocks | `profile.yaml` not being re-read each run, or approval threshold permits it | The agent is required to re-read `calendar.ics` and `profile.yaml` on every request (workflow step 2 LOAD). Verify the focus block is actually in `profile.yaml` and not just in your head. Tighten profile Q6 (approval threshold) to `Always ask` if the agent's `Ask only if...` carve-out is firing too often. |
-| Agent shares event titles or attendees from `calendar.ics` with the other party | Information disclosure profile (Q5) set to `slots + reasons` | Reset profile Q5 to `slots only`. The negotiation safety rules also forbid leaking event titles, attendees, or locations — if the agent did so under `slots only`, re-paste the full prompt to restore the rule. |
+| Agent proposes slots inside my focus blocks | `profile.yaml` not being re-read each run, or approval threshold permits it | Verify that LOAD reads each named calendar and `profile.yaml` on every request. Check that the focus block is in `profile.yaml`. Set profile Q6 to `Always ask` if the `Ask only if...` exception is too broad. |
+| Agent shares event titles or attendees from a calendar export with the other party | The reply violated the prompt's disclosure rules | Re-paste the full Calendar Negotiator prompt after any such disclosure, regardless of Q5. Set Q5 to `slots only` if you want replies limited to availability, and review the next draft before sending. |
 | Booking file overwrites a confirmed prior booking | Agent did not honor the "never overwrite" rule | Check `~/nemoclaw-calendar/bookings/` for a `-v2.md` file — the rule requires a new file with `-v2` suffix when a meeting is moved. If overwritten, restore from your filesystem snapshot or last backup; re-paste the full prompt to restore the rule. |
 | Agent never DMs the other party even in `proxy` mode | Telegram channel not wired or other party's chat not opened | First, confirm Telegram works for **you** by sending the bot a `hello`. Then confirm the other party has actually opened a chat with the bot at least once (`/start`); Telegram bots cannot DM users who have not initiated contact. |
 

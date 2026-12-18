@@ -49,6 +49,17 @@ fi
 # into `ps`, syslog, and shell history.
 export HF_TOKEN
 
+# Track active staging directory so partial downloads are cleaned up on EXIT
+# (including set -e aborts, where a function-local RETURN trap does not fire).
+CURRENT_STAGING=""
+cleanup_staging() {
+  if [ -n "${CURRENT_STAGING:-}" ] && [ -d "$CURRENT_STAGING" ]; then
+    rm -rf "$CURRENT_STAGING"
+    CURRENT_STAGING=""
+  fi
+}
+trap cleanup_staging EXIT
+
 # Optional 4th argument: when two different repos publish a file with
 # the same basename (e.g. ae.safetensors from FLUX vs HiDream), the
 # caller can ask hf_download to save under a custom local name. When
@@ -64,9 +75,10 @@ hf_download() {
   fi
   echo "  Downloading: $repo/$file -> $dest_dir/$dest_name"
   mkdir -p "$dest_dir"
-  staging=$(mktemp -d)
-  cleanup() { rm -rf "$staging"; }
-  trap cleanup RETURN
+  # Stage under $dest_dir on disk instead of /tmp (which is tmpfs on Ubuntu 26.04
+  # and can OOM/exceed quota on 28+ GB model shards), then move atomically.
+  staging=$(mktemp -d "$dest_dir/.download-staging.XXXXXX")
+  CURRENT_STAGING="$staging"
 
   HF_HUB_DISABLE_PROGRESS_BARS="${HF_HUB_DISABLE_PROGRESS_BARS:-0}" \
     hf download "$repo" "$file" \
@@ -78,7 +90,8 @@ hf_download() {
     echo "       Repo: $repo  File: $file" >&2
     exit 1
   fi
-  cp "$src" "$dest_dir/$dest_name"
+  mv "$src" "$dest_dir/$dest_name"
+  cleanup_staging
   echo "  Done: $dest_name"
 }
 

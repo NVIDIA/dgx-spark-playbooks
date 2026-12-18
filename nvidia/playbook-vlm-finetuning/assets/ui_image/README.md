@@ -68,7 +68,7 @@ cd ui_image/data
 
 ### 2.2 Dataset Download
 
-For this finetuning playbook, we will use the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) from Kaggle. Visit the [Kaggle dataset page](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) and click the download button. Select the `cURL` option in the `Download Via` dropdown and copy the curl command. Replace its `-o` destination with `wildfire-prediction-dataset.zip`.
+For this finetuning playbook, we will use the [Wildfire Prediction Dataset](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) from Kaggle. Visit the [Kaggle dataset page](https://www.kaggle.com/datasets/abdelghaniaaba/wildfire-prediction-dataset) and click the download button. Select the `cURL` option in the `Download Via` dropdown and copy the curl command. Add `--http1.1 -f` (to avoid HTTP/2 404 responses and silent 0-byte downloads inside the container) and replace its `-o` destination with `wildfire-prediction-dataset.zip`.
 
 > **Note**: You will need to be logged into Kaggle and may need to accept the dataset terms before the download link works.
 

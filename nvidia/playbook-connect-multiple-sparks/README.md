@@ -46,7 +46,7 @@ Both paths start with following the Cable the Devices tab to make sure the devic
 
 - How to [plug a QSFP cable into a DGX Spark](https://docs.nvidia.com/dgx/dgx-spark/spark-clustering.html#plugging-in-a-qsfp-cable) and configure switch settings if required. **Beginner - Advanced**
 - How to [set up a DGX Spark](https://docs.nvidia.com/dgx/dgx-spark/first-boot.html) on a LAN. **Beginner - Advanced**
-- How to create and edit `json` files. **Advanced** 
+- How to create and edit `json` files. **Advanced**
 - How to interpret and run `bash` scripts. **Advanced**
 - A basic grasp of network configuration and [Netplan files](https://netplan.readthedocs.io/en/stable/) and IP . **Advanced**
 - A basic grasp of [ConnectX-7 networking](https://docs.nvidia.com/dgx/dgx-spark/spark-clustering.html). **Advanced**
@@ -65,7 +65,7 @@ Check the table below to see if this playbook is for your hardware.
 
 - Two to four DGX Sparks.
 - The number of QSFP cables for your layout in Cable the Devices.
-- (if using a switch) A switch with one 200 Gbit/s Ethernet link for each device. 
+- (if using a switch) A switch with one 200 Gbit/s Ethernet link for each device.
 
 **Software requirements**
 
@@ -89,7 +89,7 @@ If NVIDIA Sync has already configured your cluster successfully, continue to you
 
 ## Cable the Devices
 
-## Creating a cluster requires physical cables 
+## Creating a cluster requires physical cables
 
 You can connect the devices directly with the QSFP cables, or you can use a switch and connect each device to the switch with one QSFP cable per device.
 
@@ -148,7 +148,7 @@ Choose **one** of the port correspondence options below to meet the NVIDIA provi
 
 ### Three-device direct ring
 
-Use three QSFP cables to make a ring. 
+Use three QSFP cables to make a ring.
 Each Spark will have **two** QSFP cables plugged into it.
 
 Use the following cabling pattern to meet the NVIDIA provided helper's interface requirements used in the Configure Manually tab.
@@ -215,7 +215,7 @@ For MikroTik CRS804 and CRS812 switches, see [MikroTik wired interface compatibi
 
 ## Step 4. Move on to configure the network
 
-Continue with tab Configure with NVIDIA Sync for a click-through, managed clustering process. 
+Continue with tab Configure with NVIDIA Sync for a click-through, managed clustering process.
 
 Or, go under the hood with the Configure Manually tab to use NVIDIA provided helper scripts to set things up.
 
@@ -264,7 +264,7 @@ For each device:
 
 ## Step 5. Resolve any issues NVIDIA Sync finds in the device and link checks
 
-After you select the devices, NVIDIA Sync will check the devices and physical connections are appropriately set up. 
+After you select the devices, NVIDIA Sync will check the devices and physical connections are appropriately set up.
 
 These checks are divided into stages.
 
@@ -289,12 +289,12 @@ These checks are divided into stages.
 
 ## Step 6. NVIDIA Sync sets up inter-device SSH
 
-Once the network plan is confirmed, NVIDIA Sync will set up key-based SSH with an alias between the devices on the ConnectX-7 network for process management across devices. 
+Once the network plan is confirmed, NVIDIA Sync will set up key-based SSH with an alias between the devices on the ConnectX-7 network for process management across devices.
 
-This SSH **does not** use the LAN that you use for SSH connections to the devices. 
+This SSH **does not** use the LAN that you use for SSH connections to the devices.
 It goes across the physical connections.
 
-This step can take a few minutes. 
+This step can take a few minutes.
 If one device times out after five minutes, try the step again.
 
 **Success**: You see the success screen with steps to move on to configuring an actual workload on the cluster.

@@ -31,10 +31,10 @@
 
 If you want to run a workload or a model that won't fit on a single DGX Spark, you can connect two or more Sparks into a cluster and distribute the workload or model across the devices.
 
-However, this takes a bit of set up and experience. 
-Even if you have done it before, it can still involve a lot of trial and error. 
+However, this takes a bit of set up and experience.
+Even if you have done it before, it can still involve a lot of trial and error.
 
-This playbook shows you two paths to set up containerized vLLM to run a model distributed across the nodes ([see here for a single node](https://build.nvidia.com/playbooks/vllm)). 
+This playbook shows you two paths to set up containerized vLLM to run a model distributed across the nodes ([see here for a single node](https://build.nvidia.com/playbooks/vllm)).
 
 
 ## What you'll accomplish
@@ -46,7 +46,7 @@ Pick a path below to set up the cluster, distribute the model and make it availa
 
 ## What to know before starting
 
-- Using [NVIDIA Sync](https://docs.nvidia.com/sync/latest/index.html) to connect to devices and launch an application. **Intermediate** 
+- Using [NVIDIA Sync](https://docs.nvidia.com/sync/latest/index.html) to connect to devices and launch an application. **Intermediate**
 - Choosing a model recipe and understanding model size, precision, and hardware fit. **Intermediate · Advanced**
 - Reading Docker and Hugging Face CLI commands. **Intermediate · Advanced**
 - Reading shell scripts and vLLM launch options, including tensor parallelism. **Advanced**
@@ -81,7 +81,7 @@ Use DGX Sparks with the same memory size in one cluster: all 64 GB or all 128 GB
 
 ## Find model recipes
 
-The two-Spark worked example uses [`qwen3.8-27b-nvfp4-dflash2.yaml`](https://github.com/eugr/spark-vllm-docker/blob/main/recipes/qwen3.8-27b-nvfp4-dflash2.yaml) from `spark-vllm-docker` to serve `nvidia/Qwen3.8-27B-NVFP4`. 
+The two-Spark worked example uses [`qwen3.8-27b-nvfp4-dflash2.yaml`](https://github.com/eugr/spark-vllm-docker/blob/main/recipes/qwen3.8-27b-nvfp4-dflash2.yaml) from `spark-vllm-docker` to serve `nvidia/Qwen3.8-27B-NVFP4`.
 
 ## Time & risk
 

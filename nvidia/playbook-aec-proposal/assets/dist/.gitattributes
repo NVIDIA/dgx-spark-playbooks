@@ -1,0 +1,2 @@
+# Preserve the supplied distribution's SHA-256 checksums, including CRLF files.
+* -text

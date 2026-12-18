@@ -1,0 +1,7 @@
+# Public edition credits
+
+AEC Lite contributors license the playbook scripts, scene generator, two ComfyUI recipes and guide under the included MIT license. The UB-03 tower design data and RFP are licensed under CC BY 4.0. Credit **AEC Lite contributors** when reusing them. The public edition recalculates floor profiles and apartment allocations, builds its own Blender scene and uses the original Hero and Southeast camera transforms and optics. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The exterior lighting panorama is *Sunset JHBcentral* by Greg Zaal, provided by Poly Haven under CC0. Setup downloads it directly. The two generated city background plates are supplied with the tower materials for reuse under CC BY 4.0. Credit AEC Lite contributors. ComfyUI adds the city plates. Blender uses the panorama for illumination and reflections and exports the architecture on alpha. The separately licensed original studio pack can be selected locally by users with access to it. [Asset and credit](https://polyhaven.com/a/sunset_jhbcentral) · [Poly Haven license](https://polyhaven.com/license)
+
+Desktop applications, Hermes, the NVIDIA OpenShell runtime, Microsoft components, Python packages and model weights are obtained from their respective publishers under their own terms. The download table links to those sources. This kit contains no model weights, third-party application installers, original photograph plates, archived helper modules or prebuilt native Blender scene.

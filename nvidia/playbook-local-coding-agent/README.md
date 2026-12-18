@@ -6,6 +6,10 @@
 
 - [Overview](#overview)
 - [Claude Code](#claude-code)
+  - [6.1. Option A: Per-session in the Ollama REPL](#61-option-a-per-session-in-the-ollama-repl)
+  - [6.2. Option B: Globally on the Ollama service](#62-option-b-globally-on-the-ollama-service)
+  - [9.1. Remove the model](#91-remove-the-model)
+  - [9.2. Stop the Ollama service](#92-stop-the-ollama-service)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -165,32 +169,55 @@ claude --version
 
 Expected output should show a version string such as `claude 0.x.x`. If you see `claude: command not found`, ensure the install script added the CLI to your PATH (for example, restart the terminal or source your shell profile); see [Troubleshooting](troubleshooting.md).
 
-## Step 6. Increase context length (optional)
+## Step 6. Configure context length (optional)
 
-Ollama defaults to a 4096 token context length. For coding agents and larger codebases, set it to 64K tokens. This increases memory usage. For more details on configuring context length and other parameters, see the [Ollama documentation](https://ollama.com/docs).
+Ollama sets the default context length automatically based on your hardware platform's GPU memory and the model's limit. On high-memory systems, the default is already well above 64K tokens, so setting `64000` reduces context size and memory usage rather than increasing them.
 
-Set the context length per session in the Ollama REPL:
+Check the active `CONTEXT` column while a model is loaded:
+
+```bash
+ollama ps
+```
+
+To override the default, choose **6.1** (Ollama REPL only) or **6.2** (global Ollama service, including Claude Code). See the [Ollama context length documentation](https://docs.ollama.com/context-length) for details.
+
+### 6.1. Option A: Per-session in the Ollama REPL
+
+Applies only to this `ollama run` session:
 
 ```bash
 ollama run qwen3.6:27b
 ```
 
-Then, in the Ollama prompt:
-
 ```text
 /set parameter num_ctx 64000
 ```
 
-Exit when done: type `/bye` or press **Ctrl+D**.
+Exit with `/bye` or **Ctrl+D**.
 
-Optional method (set globally when serving Ollama):
+### 6.2. Option B: Globally on the Ollama service
+
+Edit the `ollama` service (preserves existing models and settings):
 
 ```bash
-sudo systemctl stop ollama
-OLLAMA_CONTEXT_LENGTH=64000 ollama serve
+sudo systemctl edit ollama
 ```
 
-Keep this terminal open and run the next step in a new terminal.
+Add under `[Service]`:
+
+```ini
+[Service]
+Environment="OLLAMA_CONTEXT_LENGTH=64000"
+```
+
+Reload and restart Ollama, then verify `CONTEXT` with `ollama ps`:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+To restore the default, remove the line with `sudo systemctl edit ollama` and restart `ollama`. Use a current Ollama release so `ollama launch claude` matches the server's context limit.
 
 ## Step 7. Connect Claude Code to Ollama
 
@@ -247,13 +274,15 @@ Remove the model and stop the Ollama service if you no longer need them. Cleanup
 > [!WARNING]
 > The following removes the downloaded model files from disk.
 
-**1. Remove the model** (Ollama must be running). Use the same name you pulled:
+### 9.1. Remove the model
+
+Ollama must be running. Use the same name you pulled:
 
 ```bash
 ollama rm qwen3.6:27b
 ```
 
-**2. Stop the Ollama service**:
+### 9.2. Stop the Ollama service
 
 ```bash
 sudo systemctl stop ollama
@@ -261,7 +290,7 @@ sudo systemctl stop ollama
 
 ## Step 10. Next steps
 
-- Use larger context (for example, 64K–198K) for big codebases
+- Tune context length for your workload (check `CONTEXT` with `ollama ps`, then use Step 6.2 to raise or cap it)
 - Use Claude Code on multi-file refactors or test-generation tasks
 - Browse additional models in the [Ollama library](https://ollama.com/library)
 

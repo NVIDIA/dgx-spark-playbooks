@@ -1,16 +1,18 @@
 # Run NemoClaw with a Local LLM
 
-> Build a local AI assistant in an OpenShell sandbox with vLLM inference and optional Telegram
+> Build a local AI assistant in an OpenShell sandbox with local inference and optional Telegram
 
 ## Table of Contents
 
 - [Overview](#overview)
+  - [DGX Station with Windows and WSL 2](#dgx-station-with-windows-and-wsl-2)
 - [Instructions](#instructions)
   - [Interaction Rules](#interaction-rules)
   - [Goal](#goal)
   - [Agent Selection](#agent-selection)
   - [Hardware and Readiness](#hardware-and-readiness)
   - [Administrator Access](#administrator-access)
+  - [Execution Sandbox](#execution-sandbox)
   - [Platform-Specific Instructions](#platform-specific-instructions)
   - [Runtime and Provider Selection](#runtime-and-provider-selection)
   - [Local Models](#local-models)
@@ -28,18 +30,12 @@
   - [Step 6. Update NemoClaw](#step-6-update-nemoclaw)
   - [Step 7. Stop services](#step-7-stop-services)
   - [Step 8. Uninstall NemoClaw](#step-8-uninstall-nemoclaw)
+  - [Step 9. Set up a Telegram messaging channel (optional)](#step-9-set-up-a-telegram-messaging-channel-optional)
 - [Multi-node](#multi-node)
-  - [Step 1. Prerequisites](#step-1-prerequisites)
-  - [Step 2. Verify the fabric](#step-2-verify-the-fabric)
-  - [Step 3. Download and copy the model cache](#step-3-download-and-copy-the-model-cache)
-  - [Step 4. Start the head container on node-1](#step-4-start-the-head-container-on-node-1)
-  - [Step 5. Start the worker container on node-2](#step-5-start-the-worker-container-on-node-2)
-  - [Step 6. Monitor startup without interrupting it](#step-6-monitor-startup-without-interrupting-it)
-  - [Step 7. Validate the API, reasoning, and tool calls](#step-7-validate-the-api-reasoning-and-tool-calls)
-  - [Step 8. Perform routine health checks](#step-8-perform-routine-health-checks)
-  - [Step 9. Troubleshoot common failures](#step-9-troubleshoot-common-failures)
-  - [Step 10. Stop or remove the deployment](#step-10-stop-or-remove-the-deployment)
-  - [Related resources](#related-resources)
+  - [Step 1. Prepare both Stations](#step-1-prepare-both-stations)
+  - [Step 2. Install on the head Station](#step-2-install-on-the-head-station)
+  - [Step 3. Verify inference](#step-3-verify-inference)
+  - [Troubleshoot and clean up](#troubleshoot-and-clean-up)
 - [Troubleshooting](#troubleshooting)
   - [Optional — Messaging (Telegram)](#optional-messaging-telegram)
 
@@ -49,9 +45,9 @@
 
 ## Basic idea
 
-**NVIDIA NemoClaw** is an open-source reference stack that simplifies running OpenClaw always-on assistants more safely. It installs the **NVIDIA OpenShell** runtime — an environment designed for executing agents with additional security — and connects them to **local vLLM** inference on your hardware platform. A single installer command (`nemoclaw.sh`) handles Node.js, OpenShell, and the NemoClaw CLI; the **onboard** wizard (or **Express Install** when offered) then creates a sandboxed agent, optional **Brave Search**, optional **messaging channels** (Telegram, Discord, or Slack), and a **policy tier** with network presets.
+**NVIDIA NemoClaw** is an open-source reference stack that simplifies running OpenClaw always-on assistants more safely. It installs the **NVIDIA OpenShell** runtime — an environment designed for executing agents with additional security — and connects them to **local inference** on your hardware platform. A single installer command (`nemoclaw.sh`) handles Node.js, OpenShell, and the NemoClaw CLI; the **onboard** wizard (or **Express Install** when offered) then creates a sandboxed agent, optional **Brave Search**, optional **messaging channels** (Telegram, Discord, or Slack), and a **policy tier** with network presets.
 
-By the end of this playbook you will have a working AI agent inside an OpenShell sandbox, reachable through the **Web UI** or **terminal TUI**, with inference routed to **local vLLM** on your hardware platform. You can optionally add **Telegram** (and optional **web search**) — all without exposing your host filesystem or network beyond what you explicitly allow in policy.
+By the end of this playbook you will have a working AI agent inside an OpenShell sandbox, reachable through the **Web UI** or **terminal TUI**, with inference routed to a local model. You can optionally add **Telegram** (and optional **web search**) — all without exposing your host filesystem or network beyond what you explicitly allow in policy.
 
 ## What you'll accomplish
 
@@ -59,7 +55,7 @@ By the end of this playbook you will have a working AI agent inside an OpenShell
 - Complete **Express Install** (when offered) or walk through `nemoclaw onboard` with recommended settings
 - Open the **Web UI** to interact with the agent
 - Optionally enable **Brave Search** after onboarding
-- Optionally set up **Telegram** (or another messaging channel) — see Instructions, optional section at the bottom
+- Optionally set up **Telegram** (or another messaging channel) — see Instructions, Step 9
 - **Cleanup and uninstall** with the documented uninstall flags when finished
 
 ## What to know before starting
@@ -82,7 +78,8 @@ Use the matrix below to confirm your hardware platform, OS, memory, and multi-no
 | Hardware platform | OS | Memory  | Multi-node workflow |
 | :---- | :---- | :---- | :---- |
 | **DGX Spark** | DGX OS (Linux) | 64 GB or 128 GB Unified Memory | [Separate two-Spark guide](https://docs.nvidia.com/nemoclaw/latest/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-sparks) (Experimental; evaluation only) |
-| **DGX Station** | DGX OS (Linux) | Large HBM + Grace DRAM | ✅ (dual-node fabric) |
+| **DGX Station** | DGX OS (Linux) | Large HBM + Grace DRAM | Two Stations on private dual-node fabric (Deferred evaluation) |
+| **DGX Station** | Windows 11 on Arm with Ubuntu 24.04 in WSL 2 | Large HBM + Grace DRAM | Single-node only |
 
 
 ## Prerequisites
@@ -91,16 +88,17 @@ Use the matrix below to confirm your hardware platform, OS, memory, and multi-no
 
 - Supported hardware platform — see Supported hardware platforms matrix above
 - Keyboard and monitor attached, or SSH access
-- Sufficient storage for the model download, vLLM container, and temporary download space (large Express models can require hundreds of GB)
+- Sufficient storage for the model download, runtime container images, and temporary download space (large native Linux Express models can require hundreds of GB)
 - DGX Station multi-node setup: validated fabric connectivity between nodes using [Connect Two Nodes for Distributed Workloads](https://build.nvidia.com/playbooks/connect-two-stations) (see the **Multi-node** tab)
 
 **Software requirements**
 
-- Fresh install of DGX OS with latest updates (or equivalent supported OS on your hardware platform)
-- Docker installed and running
+- Native Linux: up-to-date DGX OS with Docker installed and running
+- Native DGX Station: follow [Classic Station preparation](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/get-started/additional-setup/dgx-station-preparation) for supported OS profiles and host readiness
+- Windows: complete the WSL prerequisites below
 - Network access to download the NemoClaw installer, container images, and model weights
 
-Verify your system before starting:
+On native Linux, verify your system before starting:
 
 ```bash
 head -n 2 /etc/os-release
@@ -109,6 +107,23 @@ docker info --format '{{.ServerVersion}}'
 ```
 
 Expected: Ubuntu 24.04 (or your platform's supported OS), a detected NVIDIA GPU, Docker 28.x+.
+
+### DGX Station with Windows and WSL 2
+
+- Install the NVIDIA Windows driver with WSL CUDA support. The managed llama.cpp path requires driver version 580.65.06 or later and at least 48,000 MiB of memory visible to both Docker and the GPU readiness check.
+- Use Ubuntu 24.04 ARM64 in WSL 2. In PowerShell, run `wsl --update` and `wsl --list --verbose` to verify Ubuntu reports version 2. See [Windows preparation](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/get-started/additional-setup/windows-preparation) for Ubuntu installation and initial setup.
+- Install and start Docker Desktop for Windows Arm with the WSL 2 backend. Under **Settings > Resources > WSL Integration**, enable integration for your Ubuntu distro. This playbook uses Docker Desktop for WSL. A native Docker Engine inside Ubuntu does not satisfy the Windows-host Ollama or managed llama.cpp requirements.
+- Open the Ubuntu terminal as your regular WSL user with `sudo` access. Leave `DOCKER_HOST` unset and verify the local Docker context and GPU before installing.
+
+```bash
+unset DOCKER_HOST DOCKER_CONTEXT
+docker context show
+docker info --format '{{.OperatingSystem}}'
+uname -m
+nvidia-smi
+```
+
+Expected: context `default`, operating system `Docker Desktop`, architecture `aarch64`, and an NVIDIA GB300 in the GPU list. If a different context is selected, use `docker context use default` and retry. If `nvidia-smi` is missing from `PATH`, run `/usr/lib/wsl/lib/nvidia-smi`. The installer also verifies GPU passthrough from a container.
 
 ## Have ready before you begin
 
@@ -120,7 +135,7 @@ Expected: Ubuntu 24.04 (or your platform's supported OS), a detected NVIDIA GPU,
 
 ## Find model recipes
 
-NemoClaw uses **local vLLM** for inference. Express Install selects a maintained model for your hardware platform. Browse tested vLLM launch settings on [vLLM Recipes](https://recipes.vllm.ai/browse).
+On native Linux, NemoClaw uses **local vLLM** for inference. Express Install selects a maintained model for your hardware platform. On WSL, the installer selects its Windows WSL inference path. Browse tested vLLM launch settings on [vLLM Recipes](https://recipes.vllm.ai/browse).
 
 | Hardware platform | Browse recipes |
 | ----------------- | -------------- |
@@ -128,7 +143,7 @@ NemoClaw uses **local vLLM** for inference. Express Install selects a maintained
 | **DGX Station**   | [recipes.vllm.ai — DGX Station](https://recipes.vllm.ai/browse?panel=open&hw=dgx_station_gb300) |
 
 > [!NOTE]
-> **Memory and storage determine what you can run.** Express Install is supported on DGX Spark and DGX Station. On DGX Station, Express recommends NVIDIA Nemotron 3 Ultra; DeepSeek-V4-Flash is also supported. Large models need substantially more storage and load time.
+> **Memory and storage determine what you can run.** Express Install is supported on DGX Spark and DGX Station. On native Linux, a fresh single-Station Express install selects the Experimental NVIDIA Nemotron 3.5 Super VL NVFP4 recipe. A qualifying trusted pair selects distributed Nemotron 3 Ultra, and an existing legacy single-Station Ultra workload retains Ultra. You can also select DeepSeek-V4-Flash explicitly. Large models need substantially more storage and load time.
 
 ## Notice and disclaimers
 
@@ -172,7 +187,8 @@ All required assets are handled by the NemoClaw installer. No manual cloning is 
 
 - **Estimated time:** 30–60 MIN for a first full pass (install, onboard, model download depending on choice and network). Large Express models can add substantial download time. Optional Brave, Telegram, and cloudflared steps add time if you do them in a second session. Multi-node model download and first start can take more than an hour.
 - **Risk level:** Medium — you are running an AI agent in a sandbox; risks are reduced by isolation but not eliminated. Use a clean environment and do not connect sensitive data or production accounts.
-- **Last Updated:** 10/22/2026
+- **Last Updated:** 12/07/2026
+  - Added single-node WSL 2 setup for DGX Station and documented installer recovery
   - Added 64 GB DGX Spark to the supported hardware matrix
   - Documented the Hugging Face CLI prerequisite for multi-node, the optional HF token for the Express download, the DGX Spark Express model, the uninstall step counter, and the preserved `portable` config subdirectory
   - The Multi-node tab now states that multi-node is not supported on DGX Station with Windows and WSL2
@@ -182,17 +198,19 @@ All required assets are handled by the NemoClaw installer. No manual cloning is 
 
 ## Set Up from Your Coding Agent
 
-You can ask a local coding agent such as Cursor, Claude Code, Codex, or Copilot to guide this setup and run approved commands for you. When the agent asks which computer you are using, select **Linux**.
+You can ask a local coding agent such as Cursor, Claude Code, Codex, or Copilot to guide this setup and run approved commands for you. When the agent asks which computer you are using, select **Linux** for native DGX OS or **Windows WSL** when working inside Ubuntu on Windows.
 
 Copy the starter prompt below and paste it into your coding agent. Use the code block's copy control when available, or select the text manually.
 
 <!-- BEGIN NEMOCLAW STARTER PROMPT
-Canonical source: https://github.com/NVIDIA/NemoClaw/blob/522ad1ea9c479eb874e7a7eb33079de2be3919bd/docs/resources/starter-prompt.md
-Pinned upstream commit: 522ad1ea9c479eb874e7a7eb33079de2be3919bd
-Keep the prompt text unchanged when updating this synchronized block.
+Canonical source: https://github.com/NVIDIA/NemoClaw/blob/939b4aaf6088a19a9ff7943c0358e5855e8c6d35/docs/resources/starter-prompt.md
+Pinned upstream commit: 939b4aaf6088a19a9ff7943c0358e5855e8c6d35
+The platform routing note precedes the unchanged upstream prompt.
 -->
 
 ````markdown
+On Windows WSL, load the Windows WSL instructions linked below, including on DGX Station hardware. Use the native platform assets for native Linux setup.
+
 ## NemoClaw Instructions for a Non-Technical User
 
 Help me install and run NVIDIA NemoClaw from this coding-agent UI.
@@ -230,8 +248,9 @@ Choices:
 2. Hermes.
 3. LangChain Deep Agents Code.
 
-Use `NEMOCLAW_AGENT=hermes` or `nemohermes onboard` for Hermes.
-Use `NEMOCLAW_AGENT=langchain-deepagents-code` or `nemo-deepagents onboard` for Deep Agents.
+Set `NEMOCLAW_AGENT=openclaw` for OpenClaw.
+Set `NEMOCLAW_AGENT=hermes` for Hermes, or use `nemohermes onboard`.
+Set `NEMOCLAW_AGENT=langchain-deepagents-code` for Deep Agents, or use `nemo-deepagents onboard`.
 
 ### Hardware and Readiness
 
@@ -239,7 +258,9 @@ Use `NEMOCLAW_AGENT=langchain-deepagents-code` or `nemo-deepagents onboard` for 
 - Check distribution, architecture, product and firmware identity, GPU and memory, NVIDIA driver, Container Toolkit, Docker, Node.js, disk space, existing NemoClaw, Ollama, vLLM, relevant ports, and administrator access.
 - Classify the computer as DGX Spark, DGX Station, NVIDIA GB300, another NVIDIA computer, ordinary macOS/Linux, or unknown.
 - Do not identify DGX Spark from the GPU name alone; combine product, firmware, architecture, and GPU evidence.
-- Classify a system as DGX Station when its firmware identifies a Station GB300 platform, or when its exact OEM model is documented by NVIDIA or the manufacturer as based on DGX Station architecture.
+- Treat DGX Station GB300 hardware as confirmed only when the Station hardware qualification passes. Do not load Station instructions for unsupported or inconclusive hardware.
+- If Station hardware is confirmed but its software profile is unqualified, load Station instructions only for the documented explicit validation-only recovery. This does not authorize Station Express onboarding.
+- Treat the host as qualified for Station Express only when the combined Station qualification passes.
 - A confirmed NVIDIA GB300 can independently qualify for expanded local-runtime choices.
 - If uncertain, explain that and let NemoClaw's official preflight make the final platform decision.
 
@@ -251,26 +272,44 @@ Use `NEMOCLAW_AGENT=langchain-deepagents-code` or `nemo-deepagents onboard` for 
 - Let the real `sudo` program collect the password; never use chat or the API-key form for the computer password.
 - If neither passwordless sudo nor a secure password prompt is available, stop before the affected install or system change.
 - Never pipe a password, store it in a file, generate a password helper, or put it in command arguments.
-- Offer a user-local alternative only when official documentation supports it for that exact operation.
+- Offer a user-local alternative only when official documentation supports it for that operation.
 - Do not silently use user-local Ollama for a system Ollama upgrade when the old system service would remain active.
+
+### Execution Sandbox
+
+- If the coding agent's execution sandbox blocks a Docker command, use its command-scoped approval flow, if available.
+- Request permission to rerun only that command outside the sandbox.
+- Before requesting approval, explain that Docker daemon access can modify containers, images, and host files.
+- Do not change Docker socket permissions or request broad host access only to bypass the execution sandbox.
+- If the user or managed policy denies approval, stop before the command.
+- Explain that `NEMOCLAW_NON_INTERACTIVE=1` removes NemoClaw prompts.
+- Explain that `NEMOCLAW_NON_INTERACTIVE=1` does not bypass execution-sandbox permissions.
 
 ### Platform-Specific Instructions
 
 After the readiness check, load exactly one matching instruction asset before provider selection:
 
-- Confirmed DGX Spark: [DGX Spark Express instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/f3682a5be7069e58303d3345e682424d5c2453b2/docs/resources/prompt-assets/dgx-spark.md).
-- Confirmed DGX Station: [DGX Station installation instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/f3682a5be7069e58303d3345e682424d5c2453b2/docs/resources/prompt-assets/dgx-station.md).
-- Officially detected Windows WSL: [Windows WSL Express instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/f3682a5be7069e58303d3345e682424d5c2453b2/docs/resources/prompt-assets/windows-wsl.md).
+- Confirmed DGX Spark: [DGX Spark Express instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/2593269511c4c850a60cb2423a436be1f2fb9da9/docs/resources/prompt-assets/dgx-spark.md).
+- Confirmed DGX Station: [DGX Station installation instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/2593269511c4c850a60cb2423a436be1f2fb9da9/docs/resources/prompt-assets/dgx-station.md).
+- Officially detected Windows WSL: [Windows WSL Express instructions](https://raw.githubusercontent.com/NVIDIA/NemoClaw/2593269511c4c850a60cb2423a436be1f2fb9da9/docs/resources/prompt-assets/windows-wsl.md).
 
 Read the matching raw Markdown file completely and follow it before continuing.
 Do not load a platform asset for any other computer.
 
 ### Runtime and Provider Selection
 
-If no platform asset applies, or its offered install path is declined, ask: "Which inference runtime or provider would you like?"
+If the Windows WSL platform asset applies, follow that asset's provider selection and skip the native-N1x branch below.
+If the readiness check confirms native N1x (not Windows WSL), offer the Deferred managed-vLLM preview before the generic provider menu.
+If the user accepts, set `NEMOCLAW_PROVIDER=install-vllm`.
+Explain that N1x remains outside the supported-platform set pending complete physical NemoClaw Express E2E validation, accepting this path is explicit preview intent, and the preview uses one-host managed vLLM with `nvidia/Qwen3.6-35B-A3B-NVFP4`.
+If the user declines, continue to the provider question below and explain that each provider retains its existing requirements.
+Do not offer local NVIDIA NIM on native N1x.
+If the user selects managed vLLM and the configured port, `${NEMOCLAW_VLLM_PORT:-8000}`, is occupied, stop and ask the user to stop that server before trying the Deferred preview again.
+
+If no platform asset applies or its offered install path is declined, ask: "Which inference runtime or provider would you like?"
 Choices:
 
-1. Existing vLLM, only when a ready server is detected on `localhost:8000`.
+1. Existing vLLM, when a ready server is detected on `localhost:${NEMOCLAW_VLLM_PORT:-8000}`; native N1x requires explicit standard-onboarding intent.
 2. Managed vLLM, optimized local inference with a large download.
 3. Local Ollama, only when the selected agent and platform support it.
 4. NVIDIA Endpoints, which requires an NVIDIA API key.
@@ -278,10 +317,9 @@ Choices:
 6. OpenAI, which requires an OpenAI API key.
 7. Anthropic, which requires an Anthropic API key.
 8. Google Gemini, which requires a Gemini API key.
-9. Model Router, which requires an NVIDIA API key.
-10. Other OpenAI-compatible endpoint, which requires an endpoint, model, and usually a key.
-11. Other Anthropic-compatible endpoint, which requires an endpoint, model, and usually a key.
-12. Hermes Provider, only when Hermes is selected.
+9. Other OpenAI-compatible endpoint, which requires an endpoint, model, and usually a key.
+10. Other Anthropic-compatible endpoint, which requires an endpoint, model, and usually a key.
+11. Hermes Provider, only when Hermes is selected.
 
 On ordinary supported macOS or Linux:
 
@@ -311,17 +349,21 @@ Ask required model, endpoint, credential, and download questions one at a time.
 - Collect every choice before running the installer.
 - Ask one question at a time for model, endpoint, sandbox name, web search, messaging when the selected agent supports it, policy when no platform-asset install path is selected, credentials, administrator access, and downloads.
 - Use non-interactive environment variables whenever supported.
+- For installation outside an accepted platform-asset path, set `NEMOCLAW_AGENT` and `NEMOCLAW_PROVIDER` from my selections.
+- Use the maintained release unless I request a specific version.
+- For a specific version, clear any inherited `NEMOCLAW_INSTALL_REF`, then set `NEMOCLAW_INSTALL_TAG=vX.Y.Z` to its versioned release tag.
 - Never leave a command waiting at `Choose [1]:`.
 - If a choice cannot be supplied non-interactively, stop before starting and explain the supported alternative.
+- The DGX Station asset is the exception for the official third-party-software notice and Express confirmation. Keep those installer prompts visible, wait for the user's response, and do not pre-answer them.
 
 ### Handle Tokens Securely and Visually
 
-Before collecting secrets, determine the exact environment-variable names and exact command argv, explain them, and ask permission.
+Before collecting secrets, determine every environment-variable name and the complete command argv, explain them, and ask permission.
 Do not generate, rewrite, or redesign the helper or form.
 Use this reviewed pair without modification:
 
-- Helper: `https://raw.githubusercontent.com/NVIDIA/NemoClaw/dd61a307d7ddf7be99de8ff1e2678fb8ef42f8e6/scripts/local-credential-helper.mts` (SHA-256 `1a42bbe8dbc9003cb79d4e641b53760571aacd85293671aee97c09c0746fef33`).
-- Form: `https://raw.githubusercontent.com/NVIDIA/NemoClaw/dd61a307d7ddf7be99de8ff1e2678fb8ef42f8e6/docs/resources/local-credential-form.html` (SHA-256 `5512a256e0ad7c63a26ab82cf4f5924e98652097172ab8a5dc9d9358dd4f6ae8`).
+- Helper: `https://raw.githubusercontent.com/NVIDIA/NemoClaw/15bd0dd25b185eafae02a067532fe18718b2be23/scripts/local-credential-helper.mts` (SHA-256 `f7c255120735307c93767c348bfcd54e7c7008275f9f5215f249e4c1a9daa9be`).
+- Form: `https://raw.githubusercontent.com/NVIDIA/NemoClaw/15bd0dd25b185eafae02a067532fe18718b2be23/docs/resources/local-credential-form.html` (SHA-256 `cdd85dc6a0b31a8b9773e7ddaacb38a4e8162b0a13b70bebef3dc297ae7a6c44`).
 
 - Treat the two immutable URL and digest pairs as one reviewed trust boundary; before executing the helper, compute the SHA-256 digest of both downloaded files and compare each result with its pinned digest.
 - If either digest differs, do not execute the helper; delete both temporary files and stop.
@@ -332,11 +374,11 @@ Use this reviewed pair without modification:
 - Use `:secret` for secrets and `:text` only for non-secret values.
 - Use `--execution-profile isolated` for stateless commands.
 - For persistent install or onboarding, use `--execution-profile account-home --cwd <approved-absolute-directory>` and ask permission for both.
-- Pass every `--field NAME:type`, then a literal `--`, an absolute executable path, and the exact approved argv.
+- Pass every `--field NAME:type`, then a literal `--`, an absolute executable path, and the approved argv.
 - Never omit the literal `--`.
 - Never use a relative, alias-only, or PATH-only approved executable.
 - Never put credentials in argv.
-- Command shape: `node --experimental-strip-types <helper> --execution-profile <profile> --form <form> --field NAME:secret -- <absolute-executable> <approved-args...>`.
+- Command shape: `node <helper> --execution-profile <profile> --form <form> --field NAME:secret -- <absolute-executable> <approved-args...>`.
 - Use **Preview Credentials**, **Edit**, then **Confirm and Run Approved Command**.
 - If the outcome is unknown, check whether the command ran; do not retry or resubmit blindly.
 - Keep secrets in memory only long enough to start the command.
@@ -354,12 +396,11 @@ Use this provider mapping for non-interactive setup:
 - Anthropic: `NEMOCLAW_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`.
 - Gemini: `NEMOCLAW_PROVIDER=gemini`, `GEMINI_API_KEY`.
 - Hermes Provider: `NEMOCLAW_PROVIDER=hermes-provider`; Hermes only.
-- Model Router: `NEMOCLAW_PROVIDER=routed`, `NVIDIA_INFERENCE_API_KEY`.
 - OpenAI-compatible: `NEMOCLAW_PROVIDER=custom`, endpoint, model, `COMPATIBLE_API_KEY`.
 - Anthropic-compatible: `NEMOCLAW_PROVIDER=anthropicCompatible`, endpoint, model, `COMPATIBLE_ANTHROPIC_API_KEY`.
 - Ollama: `NEMOCLAW_PROVIDER=ollama`, optional `NEMOCLAW_MODEL`.
-- Existing vLLM: `NEMOCLAW_PROVIDER=vllm`.
-- Managed vLLM: `NEMOCLAW_PROVIDER=install-vllm`; use an approved optional model override only when the selected platform supports it.
+- Existing vLLM: `NEMOCLAW_PROVIDER=vllm`; on native N1x, this value supplies explicit standard-onboarding intent, but the route remains unvalidated.
+- Managed vLLM: `NEMOCLAW_PROVIDER=install-vllm`; on native N1x, this value supplies explicit Deferred preview intent. Qualifying N1x WSL and Station GB300 WSL hosts instead follow the Windows WSL asset's managed llama.cpp path. Use an approved optional model override only when the selected platform supports it.
 
 Do not offer Hermes Provider for OpenClaw or Deep Agents.
 
@@ -388,7 +429,7 @@ Choices:
 ### Messaging During Initial Onboarding
 
 For OpenClaw or Hermes, ask before the first sandbox build: "Do you want to configure a messaging channel during onboarding?"
-Choices: No, Telegram, Discord, Slack, WhatsApp, WeChat (experimental).
+Before offering choices, read the selected agent's current **Enable Channels During Onboarding** page and present every channel in that picker; do not rely on a copied channel list.
 Skip messaging for Deep Agents.
 Configure one channel at a time, then ask whether to add another.
 Collect messaging before policy selection so the first image includes channel configuration and matching network presets.
@@ -398,24 +439,29 @@ Collect messaging before policy selection so the first image includes channel co
 - Slack requires `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN`; optional settings include allowed users and channels.
 - WhatsApp uses documented allowed IDs for non-interactive selection, followed by QR pairing after startup.
 - WeChat requires an interactive QR handshake; explain the limitation before installation and never leave an unsupported UI waiting.
+- Microsoft Teams is experimental and requires `MSTEAMS_APP_ID`, `MSTEAMS_APP_PASSWORD`, and `MSTEAMS_TENANT_ID`, plus a public HTTPS messaging endpoint ending in `/api/messages`; optional settings include an Entra user allowlist, webhook port, and mention mode.
+- Google Chat is experimental and requires service-account JSON. Follow the selected agent's setup page: OpenClaw uses an interactive public `/googlechat` webhook enrollment, while Hermes requires a Google Cloud project ID, complete Pub/Sub subscription name, and email sender allowlist.
 
-Collect messaging secrets through the reviewed helper and exact-URL SSH flow.
-Do not manually set `NEMOCLAW_MESSAGING_CHANNELS_B64`; let NemoClaw generate it.
+Collect messaging secrets through the reviewed helper and URL-specific SSH flow.
+Do not manually set `NEMOCLAW_MESSAGING_PLAN_B64`; NemoClaw compiles the selected messaging configuration into this derived sandbox image build artifact and removes the full plan from the runtime environment.
+The plan contains OpenShell credential placeholders instead of raw messaging credentials.
 Use `channels add` and rebuild only for channels omitted from initial onboarding or changed later.
 
 ### Policy, Approval, and Verification
 
+- Before any installer command, explain that the installer and supported CLI operations attempt anonymous completion telemetry to NVIDIA's fixed Production receiver by default. Offer `NEMOCLAW_DISABLE_TELEMETRY=1` to suppress collection and delivery. If I opt out, pass it to every installer and NemoClaw CLI command during this setup, including verification commands; do not persist it beyond the setup unless I ask.
 - If a loaded platform asset selects its approved install path, follow its policy requirement and skip the policy-tier question.
 - For installation outside an accepted platform-asset path, ask for Balanced, Restricted, or Open policy.
 - Explain that messaging and web-search selections add required endpoints.
-- Before installation outside an accepted platform-asset path, summarize platform, administrator access, agent, provider, exact model, validation warning, downloads, storage, sandbox, web search, messaging, policy, credential names without their values, and system changes.
+- Before installation outside an accepted platform-asset path, summarize platform, administrator access, agent, provider, model, validation warning, downloads, storage, sandbox, web search, messaging, policy, credential names without their values, and system changes.
 - Ask for final permission before installation outside an accepted platform-asset path.
-- For an accepted platform-asset install path, treat the asset's confirmation as final permission and do not ask again.
+- When a platform asset delegates consent to the official installer, let the installer present its notice and final Express confirmation instead of pre-accepting them.
+- For other accepted platform-asset install paths, treat the asset's confirmation as final permission and do not ask again.
 - Set `NEMOCLAW_ACCEPT_THIRD_PARTY_SOFTWARE=1` and `NEMOCLAW_YES=1` only after their approvals.
 - Keep credentials in the approved environment and never display them.
 - Verify the command and version, sandbox status, provider, model, `inference.local`, GPU access when applicable, messaging bridges when configured, and dashboard route when available.
 - If `curl | bash` returns no output, verify installation; if absent, ask permission to download and inspect the official installer before retrying.
-- For remote dashboards, use private loopback SSH forwarding, preserve authenticated URLs exactly, and treat them as secrets.
+- For remote dashboards, use private loopback SSH forwarding, preserve authenticated URLs, and treat them as secrets.
 - Ask permission before sending a live channel test or harmless first agent prompt.
 - Declare success only after the sandbox is ready and the agent responds.
 - Summarize what was installed, how to reconnect, what starts after reboot, and anything skipped.
@@ -430,7 +476,7 @@ Use `channels add` and rebuild only for channels omitted from initial onboarding
 - Suggest to add the docs MCP server `https://docs.nvidia.com/nemoclaw/_mcp/server` if the coding agent supports MCP.
 ````
 
-Prompt source: [NVIDIA NemoClaw starter prompt](https://github.com/NVIDIA/NemoClaw/blob/522ad1ea9c479eb874e7a7eb33079de2be3919bd/docs/resources/starter-prompt.md)
+Prompt source: [NVIDIA NemoClaw starter prompt](https://github.com/NVIDIA/NemoClaw/blob/939b4aaf6088a19a9ff7943c0358e5855e8c6d35/docs/resources/starter-prompt.md)
 
 <!-- END NEMOCLAW STARTER PROMPT -->
 
@@ -442,13 +488,33 @@ If you prefer to perform the setup directly in a terminal, continue with Phase 1
 
 ### Step 1. Install NemoClaw
 
-This single command handles everything: installs Node.js (if needed), installs OpenShell, clones the last known good (LKG) NemoClaw release automatically, builds the CLI, and creates a sandbox. The LKG release can lag the newest release tag; the installer follows this maintained release by default.
-
-> [!TIP]
-> **Optional: set a Hugging Face token first.** Express downloads large model weights (about 352 GB on DGX Station), and anonymous downloads can be rate-limited with HTTP 429. If that happens you must restart the installer. To avoid that, export a read token before running it: `export HF_TOKEN=<read-token>`.
+Before installing, check your shell's file creation mask and any existing user-local executable directories:
 
 ```bash
-curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash
+umask
+for user_dir in "$HOME/.nvm" "$HOME/.local/bin"; do
+  if [ -e "$user_dir" ] || [ -L "$user_dir" ]; then
+    ls -ld -- "$user_dir"
+  fi
+done
+```
+
+On DGX Spark, `umask 0002` can allow newly created directories to be group-writable. The install commands below use `umask g-w,o-w` in a subshell to suppress group and world writes for new files and directories without changing your shell's mask. On Linux, a parent directory's default access control list (ACL) takes precedence over the umask and can still allow group writes. If the installer rejects a newly created directory, run `getfacl -d -- <parent-directory>` with the path of its parent to inspect the default ACL.
+
+The installer also checks existing directories. If a path is group- or world-writable, or the installer reports an unsafe executable directory, follow the [permission recovery steps](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/reference/troubleshooting#permission-errors-during-installation).
+
+The Classic installer requires **Node.js 22.19.0 or later**. It installs Node.js through nvm if it is missing and upgrades older versions when needed.
+
+If Express stops with HTTP 429 while downloading a model, follow **Express model download fails with HTTP 429** in Troubleshooting, then retry the installer for your platform.
+
+#### Step 1.1. Native Linux
+
+The installer prepares Node.js and OpenShell, clones the maintained last known good (LKG) NemoClaw release, builds the CLI, and starts onboarding. The LKG release can lag the newest release tag.
+
+On DGX Station, follow [Prepare DGX Station to Install NemoClaw](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/get-started/additional-setup/dgx-station-preparation) before starting. If the installer requests a reboot or a new login, run the resume command it prints.
+
+```bash
+(umask g-w,o-w && curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash)
 ```
 
 After you accept the third-party software notice, the installer detects your hardware platform. On **DGX Spark**, interactive Express installation asks which inference setup to use unless you set a model override:
@@ -467,10 +533,12 @@ Express Install is supported on **DGX Spark** and **DGX Station**. It offers rec
 > On **DGX Spark**, option 1 (managed vLLM) served `nvidia/Qwen3.6-35B-A3B-NVFP4` in QA testing on a 128 GB DGX Spark. The automatic profile can choose differently on other systems; run `nemoclaw <sandbox-name> status` to see the model your sandbox uses.
 
 > [!NOTE]
-> On **DGX Station**, Express Install recommends **NVIDIA Nemotron 3 Ultra**. DeepSeek-V4-Flash is also supported. To keep the one-confirmation Express flow but use DeepSeek-V4-Flash, run:
+> On **DGX Station running native DGX OS**, a fresh single-Station Express install selects **NVIDIA Nemotron 3.5 Super VL NVFP4**. Classic lists that recipe as Experimental. A qualifying trusted pair selects distributed **NVIDIA Nemotron 3 Ultra**. An existing legacy single-Station Ultra workload retains Ultra. For the managed two-Station workflow, see the **Multi-node** tab.
+>
+> To explicitly select DeepSeek-V4-Flash for native DGX Station Express, use this command.
 >
 > ```bash
-> curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash -s -- --station-deepseek
+> (umask g-w,o-w && curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash -s -- --station-deepseek)
 > ```
 >
 > Or decline Express and choose DeepSeek-V4-Flash during custom onboarding.
@@ -478,7 +546,19 @@ Express Install is supported on **DGX Spark** and **DGX Station**. It offers rec
 > [!NOTE]
 > Express install uses the recommended default settings. If you want to customize your configuration afterward, run `nemoclaw onboard`.
 
-The installer requires **Node.js 22.16+** (installed automatically if missing). Allow capacity for the selected model, the vLLM container, and temporary download space. When Express Install finishes, skip to Step 3.
+Allow capacity for the selected model, the vLLM container, and temporary download space. When Express Install finishes, skip to Step 3.
+
+#### Step 1.2. DGX Station with Windows and WSL 2
+
+Complete the Windows and WSL prerequisites in **Overview**. From the Ubuntu WSL terminal, run the NemoClaw Classic installer and select **OpenClaw** and **Express Install** when prompted.
+
+```bash
+(umask g-w,o-w && curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash)
+```
+
+On qualifying GB300 systems, Windows WSL Express selects managed llama.cpp and downloads the Qwen 3.6 35B-A3B GGUF model (about 20.4 GB). If the host does not qualify before managed setup starts, Express can select Ollama running inside WSL. Leave `NEMOCLAW_PROVIDER` and `NEMOCLAW_MODEL` unset to use the Express selection. The `--station-deepseek` option requires native DGX OS. Use Windows WSL Express or choose an available local model in Step 2.
+
+To use Ollama on the **Windows host**, unset `DOCKER_HOST` and `DOCKER_CONTEXT`, use Docker Desktop's local `default` context, and decline Express. Select the Windows-host Ollama option in the wizard and confirm it offers models for that provider. If it switches to WSL-local Ollama or fails at step 3/8, follow **Windows Ollama model inventory** in Troubleshooting. After onboarding completes, verify a reply from OpenClaw in Step 3.
 
 ### Step 2. NemoClaw Onboarding
 
@@ -489,11 +569,11 @@ During custom setup, the onboard wizard walks you through:
 
 1. **Select your agent** -- Choose which agent to run in the sandbox. Enter `1` for **OpenClaw**.
 2. **Configuring inference** -- Choose a local inference option to run models on your hardware platform.
-3. **Inference models** -- Select a model from the installer prompts. NemoClaw will prepare any required local model artifacts when needed. On DGX Station, Nemotron 3 Ultra is the Express recommendation; DeepSeek-V4-Flash is also supported.
+3. **Inference models** -- Select a model from the installer prompts. NemoClaw will prepare any required local model artifacts when needed. On native DGX Station, the choices include Nemotron 3 Ultra and DeepSeek-V4-Flash. On WSL, select an available model for your chosen runtime.
 4. **Sandbox name** -- Pick a name (e.g. my-assistant). Each sandbox requires a unique name.
 5. **Apply this configuration** -- Enter `Y` to confirm setting up local inference.
 6. **Enable Brave Web Search** -- Optional. If you enable it, paste a [Brave Search API](https://brave.com/search/api/) key when prompted.
-7. **Messaging channels** -- Optional. Prefer **No** for a first local install (Web UI / terminal only). Full Telegram setup is at the bottom of this page under **Optional — Set up Messaging Channel (Telegram)**. If you enable a channel now, choose your desired bot (`telegram`, `discord` or `slack`) and paste your bot token when prompted.
+7. **Messaging channels** -- Optional. Prefer **No** for a first local install (Web UI / terminal only). Full Telegram setup is at the bottom of this page in **Step 9**. If you enable a channel now, choose your desired bot (`telegram`, `discord` or `slack`) and paste your bot token when prompted.
 8. **Resource profiles** -- Choose how much CPU and RAM the sandbox may use (`creator`, `gamer`, `game-developer`, `developer`, `custom`, or `No profile`). Press **Enter** to accept the default (`No profile`).
 9. **Policy presets** -- Choose desired Policy tier (`Balanced` recommended) and accept/edit the suggested presets when prompted (confirm with **Enter**).
 
@@ -504,7 +584,7 @@ When complete you will see output like:
   OpenClaw is ready
 
   Sandbox:  my-assistant
-  Model:    <your-selected-model> (Local vLLM)
+  Model:    <your-selected-model> (Local inference)
 
   Start chatting
 
@@ -528,7 +608,7 @@ When complete you will see output like:
     Status:      nemoclaw my-assistant status
     Logs:        nemoclaw my-assistant logs --follow
     Model:       nemoclaw inference set --model <model> --provider <provider> --sandbox my-assistant
-    Policies:    nemoclaw my-assistant policy-add
+    Policies:    nemoclaw my-assistant policy add
     Credentials: nemoclaw credentials reset <KEY> && nemoclaw onboard
   ──────────────────────────────────────────────────
 ```
@@ -545,13 +625,13 @@ nemoclaw onboard --gpu --name <new-name>
 ```
 
 > [!IMPORTANT]
-> Use `--name <new-name>` to create an additional sandbox without affecting existing ones. The `--fresh` flag is a destructive option reserved for starting a completely new onboard session — if a sandbox with the same name already exists, `--fresh` will **destroy and recreate it**. Only use `--fresh` when you intend to wipe and re-onboard — for example, to recover from a failed or interrupted onboarding session. To add a feature such as Brave Search to an existing sandbox, use `--recreate-sandbox` instead (see Step 4).
+> Use `--name <new-name>` to create an additional sandbox without affecting existing ones. The `--fresh` flag discards the saved onboarding session and starts a new one. Onboarding can recreate an existing sandbox with the same name. Choose an unused sandbox name or back up any data you need before starting fresh with an existing name. To add a feature such as Brave Search to an existing sandbox, follow Step 4 for `--recreate-sandbox`.
 
 ### Step 3. Interact with OpenClaw
 
 There are two ways to interact with your OpenClaw: Web UI or terminal UI.
 
-#### Option 1. Web UI
+#### Step 3.1. Web UI
 
 Get the full dashboard URL (includes the auto-assigned port and token):
 
@@ -561,13 +641,13 @@ nemoclaw my-assistant dashboard-url --quiet
 
 This prints a URL like `http://127.0.0.1:18790/#token=<token>`. The port is auto-assigned (commonly 18789 or 18790) and may differ between installs.
 
-**If accessing the Web UI directly on the hardware platform** (keyboard and monitor attached), open the dashboard URL in a browser.
+**If accessing the Web UI directly on the hardware platform**, open the dashboard URL in a browser. On WSL, run the command in Ubuntu and open the printed loopback URL in your Windows browser.
 
 **If accessing the Web UI from a remote machine**, you need to set up an SSH tunnel.
 
 First, note the port number from the dashboard URL above (e.g. `18790`).
 
-Find your hardware platform's IP address:
+On native Linux, find your hardware platform's IP address:
 
 ```bash
 hostname -I | awk '{print $1}'
@@ -583,6 +663,8 @@ ssh -L <port>:127.0.0.1:<port> <your-user>@<your-host-ip>
 
 Now open the dashboard URL in your remote machine's browser.
 
+For remote access to WSL, use an SSH endpoint that reaches the Ubuntu distro and configure the same loopback forward through that connection. The WSL address printed by `hostname -I` may be private to the Windows host.
+
 > [!IMPORTANT]
 > Use the URL exactly as printed by `dashboard-url`.
 
@@ -596,7 +678,7 @@ Now open the dashboard URL in your remote machine's browser.
 >
 > Open the URL printed by `dashboard-url`.
 
-#### Option 2. Terminal UI
+#### Step 3.2. Terminal UI
 
 Connect to the sandbox:
 
@@ -648,10 +730,10 @@ To confirm web search is enabled, relaunch your OpenClaw Web UI or terminal UI a
 
 A successful check returns a live search result title. The `brave` preset allows requests to `api.search.brave.com`; it does not grant general web access. Under the Balanced policy, requests to other sites still require matching policy rules. If the agent fetches a page instead of using its search tool, it can report a `403` policy denial even when Brave is configured correctly.
 
-If the search tool itself fails, check `policy-list` for the `brave` preset and review the onboarding output for Brave API errors.
+If the search tool fails, run `nemoclaw <sandbox-name> policy list` to check for the `brave` preset. If it is missing, run `nemoclaw <sandbox-name> policy add brave`. If it is present, check the onboarding output for Brave API errors.
 
 > [!NOTE]
-> **Messaging channels (Telegram and others) are optional.** Skip them during onboarding if you only need the Web UI or terminal. Full Telegram setup (and optional cloudflared for remote Web UI) is at the bottom of this page under **Optional — Set up Messaging Channel (Telegram)**.
+> **Messaging channels (Telegram and others) are optional.** Skip them during onboarding if you only need the Web UI or terminal. Full Telegram setup (and optional cloudflared for remote Web UI) is at the bottom of this page in **Step 9**.
 
 ---
 
@@ -699,6 +781,8 @@ For details, see the official NemoClaw [command reference](https://docs.nvidia.c
 
 ### Step 7. Stop services
 
+If setup stopped at preflight before it created a sandbox, go directly to Step 8. On WSL, run cleanup in the Ubuntu distro and account used for installation.
+
 Stop external public access and associated services:
 
 ```bash
@@ -740,14 +824,7 @@ nemoclaw uninstall --yes --delete-models
 | `--delete-models` | Also remove model weights pulled by NemoClaw |
 | `--destroy-user-data` | Also remove preserved user data under `~/.nemoclaw/` (`rebuild-backups/`, `backups/`, `sandboxes.json`) |
 
-> [!NOTE]
-> If the `nemoclaw` CLI is not available (e.g. install failed partway), use the remote uninstaller as a fallback:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/NVIDIA/NemoClaw/refs/heads/main/uninstall.sh | bash -s -- --yes
-> ```
-
-The uninstaller runs six phases. Its progress counter always shows all six:
+The built-in uninstaller runs six phases. Its progress counter always shows all six:
 
 1. Stop NemoClaw helper services and port-forward processes
 2. Delete all OpenShell sandboxes, the NemoClaw gateway, and providers
@@ -758,6 +835,67 @@ The uninstaller runs six phases. Its progress counter always shows all six:
 
 > [!NOTE]
 > `~/.nemoclaw/` user data is preserved by default and only removed with `--destroy-user-data`. If you have a local clone at `~/.nemoclaw/source` you want to keep, move or back it up before running the uninstaller with that flag.
+
+#### Step 8.1. Recover when the CLI is unavailable
+
+Open a new terminal or run `source ~/.bashrc` to pick up the installed CLI. If the launcher is missing and the installer left a built source checkout, run its local uninstall wrapper from the same account with the Node.js version used for installation on `PATH`. Use your original checkout path if it differs from the default below.
+
+```bash
+bash "$HOME/.nemoclaw/source/uninstall.sh" --yes
+```
+
+If the wrapper is missing and the original checkout still has `bin/nemoclaw.js` and its built modules, run the entry point directly. The hosted Classic wrapper also needs a working launcher or built entry point. Running the local entry point uses the same uninstall plan as the wrapper.
+
+```bash
+node "$HOME/.nemoclaw/source/bin/nemoclaw.js" internal uninstall run-plan --yes
+```
+
+If the checkout is missing or the command reports `Unknown gateway 'nemoclaw'` after an initial WSL preflight failure, follow Step 8.2. For an existing sandbox installation, restore the matching built CLI before retrying cleanup.
+
+#### Step 8.2. Clean up an initial WSL preflight failure
+
+Use this recovery only for a first install that stopped before registering a gateway or creating sandboxes. The Classic uninstaller can stop with `Unknown gateway 'nemoclaw'` and leave the CLI and state in place. If Docker Desktop integration was the preflight failure, enable it and verify `docker info` in Ubuntu before retrying uninstall.
+
+Before manual cleanup, check the installation log and run `openshell gateway list` from the same WSL distro and user account. Confirm that the attempt created no gateway or sandbox. Run `docker ps -a` against the Docker engine the failed installer used to confirm that it created no containers. If you switched from Docker Engine inside WSL to Docker Desktop, inspect the original WSL engine as well. An inventory from Docker Desktop only shows containers on that engine.
+
+If you cannot identify or query the original engine, or cannot confirm that the attempt stopped before resource creation, preserve the state and follow the [NemoClaw troubleshooting guide](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html).
+
+For a confirmed empty first install, open a shell with the same Node.js and npm prefix used by the installer. The commands below remove the npm link, disable the NemoClaw-managed gateway user service if the attempt staged it, and move the launchers, state, and unit file into a private recovery directory. Review the default paths first. Omit any path or npm link that predates the attempt or belongs to another installation.
+
+```bash
+(
+  set -e
+  recovery_dir=$(mktemp -d "$HOME/nemoclaw-preflight-cleanup.XXXXXX")
+  printf 'Recovery copy: %s\n' "$recovery_dir"
+
+  unit_name=nemoclaw-openshell-gateway.service
+  unit_path="$HOME/.config/systemd/user/$unit_name"
+  if [ -e "$unit_path" ] || [ -L "$unit_path" ]; then
+    if [ -L "$unit_path" ] || [ ! -f "$unit_path" ] || [ ! -O "$unit_path" ] ||
+       ! grep -Fxq '# NEMOCLAW_MANAGED_OPENSHELL_GATEWAY=1' "$unit_path"; then
+      printf 'Unable to verify ownership of %s.\n' "$unit_path" >&2
+      exit 1
+    fi
+    systemctl --user disable --now "$unit_name"
+    mv -- "$unit_path" "$recovery_dir/$unit_name"
+    systemctl --user daemon-reload
+  fi
+
+  if command -v npm >/dev/null 2>&1; then
+    npm uninstall -g --ignore-scripts nemoclaw
+  fi
+  for path in "$HOME/.local/bin/"{nemoclaw,nemoclaw-acp,nemoclaw-blueprint-runner,nemohermes,nemo-deepagents} \
+              "$HOME/.nemoclaw" "$HOME/.config/nemoclaw" "$HOME/.local/state/nemoclaw"; do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      relative_path=${path#"$HOME"/}
+      mkdir -p "$recovery_dir/$(dirname "$relative_path")"
+      mv -- "$path" "$recovery_dir/$relative_path"
+    fi
+  done
+)
+```
+
+If the attempt used a custom `XDG_CONFIG_HOME`, use the actual unit path under that directory. Open a new terminal to check the active CLI. If `command -v nemoclaw` prints a path, check whether it belongs to another installation. This recovery leaves Docker Desktop, OpenShell, Windows Ollama, and shared model caches available.
 
 ## Useful commands
 
@@ -777,20 +915,20 @@ The uninstaller runs six phases. Its progress counter always shows all six:
 
 ---
 
-## Optional — Set up Messaging Channel (Telegram)
+### Step 9. Set up a Telegram messaging channel (optional)
 
 Skip this entire section if you only need the Web UI or terminal TUI. Telegram is not required for local agent use.
 
 These steps apply when your sandbox exists but **Telegram was never configured** (you skipped **Messaging channels** during onboarding, or the sandbox policy tier never included Telegram-related egress). Replace `<sandbox-name>` with your sandbox (for example `my-assistant`).
 
 > [!IMPORTANT]
-> Telegram does **not** require cloudflared. The bot uses long-polling to pull messages from Telegram servers, so no public URL or tunnel is needed. cloudflared is only for exposing the dashboard/Web UI remotely (see sub-step 5 below) and is unrelated to messaging.
+> Telegram does **not** require cloudflared. The bot uses long-polling to pull messages from Telegram servers, so no public URL or tunnel is needed. cloudflared is only for exposing the dashboard/Web UI remotely (see Step 9.5) and is unrelated to messaging.
 
-#### 1. Create a Telegram bot
+#### Step 9.1. Create a Telegram bot
 
 In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot`, and complete the prompts. Copy the **bot token** BotFather returns and keep it ready for the next step.
 
-#### 2. Register Telegram with NemoClaw and rebuild the sandbox
+#### Step 9.2. Register Telegram with NemoClaw and rebuild the sandbox
 
 ```bash
 nemoclaw <sandbox-name> channels add telegram
@@ -798,13 +936,13 @@ nemoclaw <sandbox-name> channels add telegram
 
 Paste the token when prompted. NemoClaw persists credentials and **rebuilds** the sandbox so OpenClaw can use Telegram as a messaging channel.
 
-#### 3. (If needed) Allow Telegram egress in the sandbox policy
+#### Step 9.3. (If needed) Allow Telegram egress in the sandbox policy
 
 If messages fail with network or policy errors after the channel is registered, inspect presets and add Telegram-related egress if your tier omitted it:
 
 ```bash
-nemoclaw <sandbox-name> policy-list
-nemoclaw <sandbox-name> policy-add telegram
+nemoclaw <sandbox-name> policy list
+nemoclaw <sandbox-name> policy add telegram
 ```
 
 Preset names follow your selected tier; confirm against [Network policies](https://docs.nvidia.com/nemoclaw/latest/reference/network-policies.html).
@@ -812,7 +950,7 @@ Preset names follow your selected tier; confirm against [Network policies](https
 > [!NOTE]
 > To approve blocked network requests for new endpoints at runtime, use the OpenShell TUI. See [Approve or Deny Agent Network Requests](https://docs.nvidia.com/nemoclaw/latest/user-guide/openclaw/network-policy/approve-network-requests).
 
-#### 4. Verify Telegram
+#### Step 9.4. Verify Telegram
 
 Telegram uses long-polling (`getUpdates`) — the sandbox actively pulls messages from Telegram servers. **No public URL or cloudflared tunnel is required for Telegram to work.**
 
@@ -826,7 +964,7 @@ Open Telegram, find your bot, and send a message. The bot should forward traffic
 >
 > - Run `nemoclaw <sandbox-name> status` to confirm the sandbox is running and inference is healthy.
 > - Run `nemoclaw <sandbox-name> logs --follow` and look for Telegram-related errors.
-> - If Telegram egress is missing, run `nemoclaw <sandbox-name> policy-add` and select `telegram`.
+> - If Telegram egress is missing, run `nemoclaw <sandbox-name> policy add telegram`.
 > - If the channel was never registered, run `nemoclaw <sandbox-name> channels add telegram`.
 
 > [!NOTE]
@@ -835,11 +973,11 @@ Open Telegram, find your bot, and send a message. The bot should forward traffic
 > [!NOTE]
 > For details on restricting which Telegram chats can interact with the agent, see the [NemoClaw Telegram bridge documentation](https://docs.nvidia.com/nemoclaw/latest/deployment/set-up-telegram-bridge.html).
 
-#### 5. (Optional) Install cloudflared for remote Web UI access
+#### Step 9.5. (Optional) Install cloudflared for remote Web UI access
 
 The cloudflared tunnel provides a **public URL for the Web UI dashboard** — it is not related to Telegram messaging.
 
-Install cloudflared for your host architecture. On ARM64 hardware platforms:
+Install cloudflared in the same Linux environment where NemoClaw runs. On Windows, run the following in Ubuntu WSL. These commands use the ARM64 package:
 
 ```bash
 curl -L --output cloudflared.deb \
@@ -865,395 +1003,152 @@ You should see `● cloudflared` with a `trycloudflare.com` public URL.
 
 ## Multi-node inference for NemoClaw
 
-> [!NOTE]
-> **Multi-node is not supported on DGX Station running Windows with WSL2.** Two-node Windows/WSL testing is not supported at this time; use two DGX Stations running native DGX OS.
->
-> **The instructions in this tab apply to DGX Station only.** Single-node setup for all supported hardware platforms is covered in the **Instructions** tab. For two DGX Sparks, see [Set Up vLLM on Two DGX Sparks](https://docs.nvidia.com/nemoclaw/latest/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-sparks). That profile is **Experimental** and intended for evaluation while physical two-node validation is pending; the Station commands below do not apply to Spark hardware.
-
-Deploy **NVIDIA Nemotron 3 Ultra** across two DGX Station nodes, then point NemoClaw on the head node at that shared vLLM endpoint.
-
-## Phase 1: Prepare both nodes
-
-### Step 1. Prerequisites
-
-- Complete [Connect Two Nodes for Distributed Workloads](https://build.nvidia.com/playbooks/connect-two-stations) for your DGX Station pair before starting this tab. Both high-speed fabric rails must be configured and validated.
-- Hugging Face [Access Token](https://huggingface.co/docs/hub/en/security-tokens) for downloading the model.
-- The Hugging Face CLI (`hf`) on both nodes. It is not preinstalled on DGX Station. If `command -v hf` prints nothing, install it with [the standalone installer](https://huggingface.co/docs/huggingface_hub/main/en/guides/cli#standalone-installer-recommended) before Phase 1 Step 3.
-- Docker and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed on both nodes.
-- Both nodes must be connected to each other via the validated fabric.
+Use NemoClaw Classic to serve **NVIDIA Nemotron 3 Ultra** across two native-Linux DGX Stations. The managed setup qualifies the peer, starts the distributed vLLM runtime, and connects the OpenClaw sandbox on the head node.
 
 > [!NOTE]
-> The initial model download, weight loading, kernel compilation, autotuning, and CUDA graph capture can take more than an hour. Later starts are faster when the model cache and the existing containers are retained. Recreating the containers can rebuild compilation artifacts.
+> Classic lists two-Station serving as a Deferred evaluation. See [Platform Support](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/reference/platform-support) for the current qualification status. For WSL, use the single-node setup in **Instructions**. For two DGX Sparks, see [Set Up vLLM on Two DGX Sparks](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-sparks).
 
-### Step 2. Verify the fabric
+### Step 1. Prepare both Stations
 
-On both nodes, confirm that the high-speed interfaces are active:
+1. Complete [Connect Two Nodes for Distributed Workloads](https://build.nvidia.com/playbooks/connect-two-stations) and verify both private, direct-attach fabric rails.
+2. Follow [Prepare DGX Station to Install NemoClaw](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/get-started/additional-setup/dgx-station-preparation) on both Stations. Follow its SSH trust and host readiness checks using the account that will run the installer.
+3. Allow several hundred GB of free storage on both nodes for the model cache, runtime image, and temporary files.
 
-```bash
-ibdev2netdev
-ip -br link show
-ip -br address show
-show_gids
-```
+Treat the two Stations and the private rails as one trusted deployment. Before installation, follow [Restrict Network Access](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-stations#restrict-network-access) to restrict serving and coordination traffic to the required interfaces and sources.
 
-The examples in this guide use the following direct-attach network. Use your configured addresses if they differ.
+### Step 2. Install on the head Station
 
-| Rail | `node-1` | `node-2` |
-| --- | --- | --- |
-| 0 | `192.168.240.1/30` | `192.168.240.2/30` |
-| 1 | `192.168.240.5/30` | `192.168.240.6/30` |
+> [!WARNING]
+> If a managed pair already runs on these Stations, review [the existing-pair replacement guidance](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-stations#select-a-trusted-pair) before running the installer. Classic replaces a qualifying older pair, interrupting inference. If the replacement fails, Classic rolls back the new containers and the route stays offline until you correct the failure and retry.
 
-From `node-1`, verify both peers with jumbo packets:
+Review and accept the third-party software terms before running this non-interactive command. Replace `<trusted-peer-address>` with the peer address on a qualified rail that is already trusted over SSH.
 
 ```bash
-ping -c 4 -M do -s 8972 192.168.240.2
-ping -c 4 -M do -s 8972 192.168.240.6
+(
+  set -o pipefail
+  umask g-w,o-w
+  curl -fsSL https://www.nvidia.com/nemoclaw.sh |
+    NEMOCLAW_AGENT=openclaw \
+    NEMOCLAW_NON_INTERACTIVE=1 \
+    NEMOCLAW_ACCEPT_THIRD_PARTY_SOFTWARE=1 \
+    NEMOCLAW_PROVIDER=install-vllm \
+    NEMOCLAW_DGX_STATION_PEER="<trusted-peer-address>" \
+    NEMOCLAW_SANDBOX_NAME=my-assistant \
+    bash
+)
 ```
 
-Do not continue until both pings succeed and the two-node fabric playbook's RDMA and NCCL checks pass.
+Classic checks the requested peer before downloading the model. If the peer fails qualification, correct the reported issue and retry. The managed setup uses the Hugging Face hub cache on both nodes and serves the model through the authenticated endpoint on the selected private rail. Allow time for the initial download, model load, and compilation.
 
-### Step 3. Download and copy the model cache
+If setup asks you to reboot or sign in again, run the resume command printed by the installer. See [Set Up vLLM on Two DGX Stations](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/local-inference/set-up-vllm-on-two-dgx-stations) for peer qualification, resume instructions, and how to handle an existing workload.
 
->[!NOTE]
-> This step takes more than an hour depending on the internet speed and requires substantial storage (on the order of hundreds of GB) on both nodes.
+### Step 3. Verify inference
 
-Authenticate to Hugging Face on `node-1`. The model is gated, so the account must have access before the download starts.
+From the head Station, check the sandbox route:
 
 ```bash
-ssh node-1
-hf auth login
-hf auth whoami
-
-export HF_MODEL=nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4
-
-hf download "${HF_MODEL}" --cache-dir "${HOME}/.cache/huggingface"
+nemoclaw my-assistant inference get
+nemoclaw my-assistant status
 ```
 
-Copy the complete Hugging Face cache layout to `node-2`. Copying only the model shards is not sufficient.
+The route should report provider `vllm-local`, model `nemotron-ultra`, and an `Inference` status of `healthy`. Then follow **Instructions**, Step 3 to open the Web UI or terminal UI and verify that OpenClaw can answer a prompt.
 
-```bash
-ssh node-2 'mkdir -p ~/.cache/huggingface'
+### Troubleshoot and clean up
 
-rsync -aH --info=progress2 "${HOME}/.cache/huggingface/" node-2:.cache/huggingface/
-```
-
-Confirm that the model snapshot exists on both nodes:
-
-```bash
-find "${HOME}/.cache/huggingface" -maxdepth 1 -type d \
-  -name 'models--nvidia--NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4'
-```
-
-## Phase 2: Launch the multi-node inference server
-
-### Step 4. Start the head container on node-1
-
-Connect to `node-1` and set the deployment variables. Discover fabric devices and the first fabric interface from `ibdev2netdev` (use the values from your validated connectivity playbook if discovery differs):
-
-```bash
-ssh node-1
-
-mapfile -t IB_LINES < <(ibdev2netdev)
-export HEAD_HCA0=$(awk '{print $1; exit}' <<< "${IB_LINES[0]}")
-export HEAD_HCA1=$(awk '{print $1; exit}' <<< "${IB_LINES[1]}")
-export HEAD_IFACE=$(awk '{print $5; exit}' <<< "${IB_LINES[0]}")
-export NCCL_IB_HCA="${HEAD_HCA0},${HEAD_HCA1}"
-export UCX_NET_DEVICES="${HEAD_HCA0}:1,${HEAD_HCA1}:1"
-export HEAD_IP=$(ip -4 -o address show dev "${HEAD_IFACE}" \
-  | awk '{split($4, address, "/"); print address[1]; exit}')
-export GPU_UUID_HEAD=$(nvidia-smi \
-  --query-gpu=name,uuid --format=csv,noheader \
-  | awk -F', ' '/GB300|B300/ {print $2; exit}')
-export IMG=vllm/vllm-openai:v0.25.1-aarch64
-export HF_MODEL=nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4
-export SERVED_MODEL=nemotron-ultra
-```
-
-Review the discovered values before starting the container:
-
-```bash
-printf 'HEAD_IFACE=%s\nHEAD_IP=%s\nGPU_UUID_HEAD=%s\nNCCL_IB_HCA=%s\nUCX_NET_DEVICES=%s\n' \
-  "${HEAD_IFACE}" "${HEAD_IP}" "${GPU_UUID_HEAD}" "${NCCL_IB_HCA}" "${UCX_NET_DEVICES}"
-```
-
-Start the head container. It creates the Ray cluster and waits up to one hour for the worker GPU before launching vLLM.
-
-```bash
-sudo docker rm -f nemotron-ultra-head 2>/dev/null || true
-
-sudo docker run -d --name nemotron-ultra-head \
-  --restart unless-stopped --init \
-  --network host --shm-size 16g \
-  --gpus "device=${GPU_UUID_HEAD}" \
-  --device=/dev/infiniband/uverbs0 \
-  --device=/dev/infiniband/uverbs1 \
-  --ulimit memlock=-1 \
-  -e HEAD_IP="${HEAD_IP}" \
-  -e HF_MODEL="${HF_MODEL}" \
-  -e SERVED_MODEL="${SERVED_MODEL}" \
-  -e VLLM_HOST_IP="${HEAD_IP}" \
-  -e VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=7200 \
-  -e VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 \
-  -e NCCL_IB_HCA="${NCCL_IB_HCA}" \
-  -e NCCL_IB_DISABLE=0 \
-  -e NCCL_IB_ADDR_FAMILY=AF_INET \
-  -e NCCL_IB_ROCE_VERSION_NUM=2 \
-  -e NCCL_IB_TC=106 \
-  -e NCCL_NET_GDR_LEVEL=PHB \
-  -e NCCL_SOCKET_IFNAME="${HEAD_IFACE}" \
-  -e GLOO_SOCKET_IFNAME="${HEAD_IFACE}" \
-  -e TP_SOCKET_IFNAME="${HEAD_IFACE}" \
-  -e NCCL_IB_QPS_PER_CONNECTION=4 \
-  -e NCCL_IB_PCI_RELAXED_ORDERING=1 \
-  -e UCX_NET_DEVICES="${UCX_NET_DEVICES}" \
-  -e HF_HOME=/models/huggingface \
-  -v "${HOME}/.cache/huggingface:/models/huggingface" \
-  --entrypoint bash "${IMG}" -lc '
-    set -euo pipefail
-    python3 -m pip install --break-system-packages "ray==2.56.0"
-    python3 -m pip install --break-system-packages --ignore-installed "blinker==1.9.0" "aiperf==0.11.0"
-    ray start --head --node-ip-address="${HEAD_IP}" --port=6379 --num-gpus=1
-
-    python3 - <<"PY"
-import time
-import ray
-
-ray.init(address="auto")
-deadline = time.time() + 3600
-while ray.cluster_resources().get("GPU", 0) < 2:
-    if time.time() >= deadline:
-        raise TimeoutError("node-2 GPU did not join Ray within 3600 seconds")
-    time.sleep(5)
-print(ray.cluster_resources())
-PY
-
-    exec vllm serve "${HF_MODEL}" \
-      --served-model-name "${SERVED_MODEL}" \
-      --host 0.0.0.0 --port 8000 \
-      --trust-remote-code \
-      --tensor-parallel-size 1 \
-      --pipeline-parallel-size 2 \
-      --distributed-executor-backend ray \
-      --kv-cache-dtype fp8 \
-      --max-model-len 262144 \
-      --gpu-memory-utilization 0.9 \
-      --max-num-seqs 256 \
-      --distributed-timeout-seconds 7200 \
-      --enable-prefix-caching \
-      --enable-auto-tool-choice \
-      --tool-call-parser qwen3_coder \
-      --reasoning-parser nemotron_v3
-  '
-```
-
-### Step 5. Start the worker container on node-2
-
-Connect to `node-2` and set the worker variables:
-
->[!NOTE]
-> HEAD_IP value should be fetched from node-1 [Step 4](#step-4-start-the-head-container-on-node-1)
-
-```bash
-ssh node-2
-
-mapfile -t IB_LINES < <(ibdev2netdev)
-export WORKER_HCA0=$(awk '{print $1; exit}' <<< "${IB_LINES[0]}")
-export WORKER_HCA1=$(awk '{print $1; exit}' <<< "${IB_LINES[1]}")
-export WORKER_IFACE=$(awk '{print $5; exit}' <<< "${IB_LINES[0]}")
-export NCCL_IB_HCA="${WORKER_HCA0},${WORKER_HCA1}"
-export UCX_NET_DEVICES="${WORKER_HCA0}:1,${WORKER_HCA1}:1"
-export WORKER_IP=$(ip -4 -o address show dev "${WORKER_IFACE}" \
-  | awk '{split($4, address, "/"); print address[1]; exit}')
-export GPU_UUID_WORKER=$(nvidia-smi \
-  --query-gpu=name,uuid --format=csv,noheader \
-  | awk -F', ' '/GB300|B300/ {print $2; exit}')
-
-export HEAD_IP="<node-1 fabric IP>" # e.g. 192.168.240.1
-export IMG=vllm/vllm-openai:v0.25.1-aarch64
-```
-
-Review the values and then start the worker:
-
-```bash
-printf 'WORKER_IFACE=%s\nWORKER_IP=%s\nGPU_UUID_WORKER=%s\nHEAD_IP=%s\nNCCL_IB_HCA=%s\n' \
-  "${WORKER_IFACE}" "${WORKER_IP}" "${GPU_UUID_WORKER}" "${HEAD_IP}" "${NCCL_IB_HCA}"
-
-sudo docker rm -f nemotron-ultra-worker 2>/dev/null || true
-
-sudo docker run -d --name nemotron-ultra-worker \
-  --restart unless-stopped --init \
-  --network host --shm-size 16g \
-  --gpus "device=${GPU_UUID_WORKER}" \
-  --device=/dev/infiniband/uverbs0 \
-  --device=/dev/infiniband/uverbs1 \
-  --ulimit memlock=-1 \
-  -e HEAD_IP="${HEAD_IP}" \
-  -e WORKER_IP="${WORKER_IP}" \
-  -e VLLM_HOST_IP="${WORKER_IP}" \
-  -e VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3600 \
-  -e VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 \
-  -e NCCL_IB_HCA="${NCCL_IB_HCA}" \
-  -e NCCL_IB_DISABLE=0 \
-  -e NCCL_IB_ADDR_FAMILY=AF_INET \
-  -e NCCL_IB_ROCE_VERSION_NUM=2 \
-  -e NCCL_IB_TC=106 \
-  -e NCCL_NET_GDR_LEVEL=PHB \
-  -e NCCL_SOCKET_IFNAME="${WORKER_IFACE}" \
-  -e GLOO_SOCKET_IFNAME="${WORKER_IFACE}" \
-  -e TP_SOCKET_IFNAME="${WORKER_IFACE}" \
-  -e NCCL_IB_QPS_PER_CONNECTION=4 \
-  -e NCCL_IB_PCI_RELAXED_ORDERING=1 \
-  -e UCX_NET_DEVICES="${UCX_NET_DEVICES}" \
-  -e HF_HOME=/models/huggingface \
-  -v "${HOME}/.cache/huggingface:/models/huggingface" \
-  --entrypoint bash "${IMG}" -lc '
-    set -euo pipefail
-    python3 -m pip install --break-system-packages "ray==2.56.0"
-    exec ray start --address="${HEAD_IP}:6379" --node-ip-address="${WORKER_IP}" --num-gpus=1 --block
-  '
-```
-
-## Phase 3: Verify the multi-node inference server
-
-### Step 6. Monitor startup without interrupting it
-
-Open one terminal for each node to monitor the startup:
-
-```bash
-## node-1
-sudo docker logs -f nemotron-ultra-head
-```
-
-```bash
-## node-2
-sudo docker logs -f nemotron-ultra-worker
-```
-
-During a first start, vLLM loads model shards, compiles kernels, builds the KV cache, autotunes FlashInfer/TRT-LLM kernels, and captures CUDA graphs. The containers can remain `Up` while port 8000 returns HTTP `000`. This is expected while the logs continue to advance.
-
-Do not restart merely because the API is not yet listening. Investigate when a container exits, its restart count increases, an explicit error appears, or the worker logs stop advancing for an extended period.
-
-### Step 7. Validate the API, reasoning, and tool calls
-
-Wait for this message in the head logs:
-
-```text
-Application startup complete.
-```
-
-Then run all API checks on `node-1`.
-
-Confirm the model alias:
-
-```bash
-curl -fsS http://127.0.0.1:8000/v1/models | jq
-```
-
-Send a short chat request:
-
-```bash
-curl -fsS http://127.0.0.1:8000/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "model": "nemotron-ultra",
-    "messages": [
-      {"role": "user", "content": "Reply with exactly: READY"}
-    ],
-    "max_tokens": 16,
-    "temperature": 0
-  }' | jq
-```
-
-### Step 8. Perform routine health checks
-
-Run these checks from `node-1`:
-
-```bash
-sudo docker inspect \
-  --format 'head={{.State.Status}} restarts={{.RestartCount}}' \
-  nemotron-ultra-head
-
-ssh node-2 sudo docker inspect \
-  --format 'worker={{.State.Status}} restarts={{.RestartCount}}' \
-  nemotron-ultra-worker
-
-curl -fsS http://127.0.0.1:8000/v1/models \
-  | jq -e '.data[] | select(.id == "nemotron-ultra")'
-```
-
-All three checks must succeed before treating the agent service as healthy.
-
-When the endpoint is healthy, install NemoClaw on `node-1` (see the **Instructions** tab) and point it at this local vLLM endpoint with **NVIDIA Nemotron 3 Ultra** as the inference backend.
-
-## Phase 4: Troubleshoot or remove the deployment
-
-### Step 9. Troubleshoot common failures
-
-| Symptom | Likely cause | Corrective action |
-| --- | --- | --- |
-| API responds, but tool calls appear as text | Tool parser flags are missing or NemoClaw is using the Responses API | Confirm `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`, `--reasoning-parser nemotron_v3`, and Chat Completions. |
-| Direct `curl` works, but NemoClaw inference is unhealthy | OpenShell cannot reach the host endpoint | Confirm vLLM listens on `0.0.0.0`, inspect the OpenShell subnet, review firewall rules, and rerun onboarding. |
-| NemoClaw reports the wrong model | The provider route or served-model alias is stale | Verify `/v1/models`, then rerun onboarding or use `nemoclaw inference set` with `nemotron-ultra`. |
-
-Useful diagnostics:
-
-```bash
-## node-1
-sudo docker logs --tail 200 nemotron-ultra-head
-sudo docker exec nemotron-ultra-head \
-  ray status --address=${HEAD_IP}:6379
-ss -ltnp | grep ':8000' || true
-```
-
-```bash
-## node-2
-sudo docker logs --tail 200 nemotron-ultra-worker
-nvidia-smi
-```
-
-### Step 10. Stop or remove the deployment
-
-Remove the inference containers in this order:
-
-```bash
-## node-1
-sudo docker rm -f nemotron-ultra-head
-```
-
-```bash
-## node-2
-sudo docker rm -f nemotron-ultra-worker
-```
-
-Keep the Hugging Face caches unless reclaiming disk is intentional. Retaining the model cache makes a controlled relaunch substantially faster. Reusing the existing containers also preserves their compilation artifacts.
-
-### Related resources
-
-- [NemoClaw documentation](https://docs.nvidia.com/nemoclaw/latest/index.html)
-- [Set up vLLM for NemoClaw](https://docs.nvidia.com/nemoclaw/latest/user-guide/openclaw/inference/local-inference/set-up-vllm)
-- [Verify the sandbox inference route](https://docs.nvidia.com/nemoclaw/latest/user-guide/openclaw/inference/validate-inference/verify-inference-route)
-- [NVIDIA Nemotron](https://github.com/NVIDIA-NeMo/Nemotron)
+- If the pair fails qualification, check the peer address, SSH trust, and both fabric rails before retrying the install.
+- If the model is still loading, wait for the installer to finish and repeat the route and status checks. For inference errors after setup, see [Verify the sandbox inference route](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/validate-inference/verify-inference-route).
+- To remove the managed pair, use the [Classic uninstaller](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/manage-sandboxes/operate-sandboxes/uninstall-nemoclaw) from the head Station. Review **Instructions**, Step 8 for the cleanup scope and flags. Classic uses the managed pair's receipt to identify both containers.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `nemoclaw: command not found` after install | Shell PATH not updated | Run `source ~/.bashrc` (or `source ~/.zshrc` for zsh), or open a new terminal window. |
-| Installer fails with Node.js version error | Node.js version below 22.16 | Install Node.js 22.16+: `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt-get install -y nodejs` then re-run the installer. |
+| Installer fails with a Node.js version error | Node.js is missing or below 22.19.0 | The Classic installer installs or upgrades Node.js via nvm. Check the installer output for the cause of the nvm failure and rerun Step 1 after correcting it. |
+| Installer reports `Unsafe user-local executable directory`, `Unsafe npm executable directory`, or `Unsafe executable directory` | The directory or one of its parents has unsafe permissions, ownership, or a symlink | Follow [Permission errors during installation](#permission-errors-during-installation) below. |
 | npm install fails with `EACCES` permission error | npm global directory not writable | `mkdir -p ~/.npm-global && npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$PATH` then re-run the installer. Add the `export` line to `~/.bashrc` to make it permanent. |
-| Docker permission denied | User not in docker group | `sudo usermod -aG docker $USER`, then log out and back in. |
+| Docker permission denied on native Linux | User not in docker group | `sudo usermod -aG docker $USER`, then log out and back in. |
+| On WSL, Docker is unavailable or preflight requires Docker Desktop | Docker Desktop is stopped, WSL integration is disabled for Ubuntu, or the CLI points to a different engine | Start Docker Desktop, enable integration for Ubuntu, and verify the default context and `docker info` from WSL. Follow the WSL prerequisites in **Overview**. |
+| Express model download fails with HTTP 429 | Hugging Face rate-limited an anonymous download | Follow [Express model download fails with HTTP 429](#express-model-download-fails-with-http-429) below. |
+| Onboarding switches to WSL-local Ollama or fails at step 3/8 | NemoClaw did not select or complete model discovery for the Windows-host provider | Follow [Windows Ollama model inventory](#windows-ollama-model-inventory) below. |
+| The `nemoclaw` launcher is unavailable and uninstall cannot start | The launcher is outside `PATH` or was never linked | Follow Step 8.1 in **Instructions** to use the built entry point or recover an initial preflight failure. |
+| Uninstall reports `Unknown gateway 'nemoclaw'` after initial WSL preflight | The install stopped before creating an OpenShell gateway | Follow Step 8.2 in **Instructions** to verify empty state and clean up the partial install. |
 | Gateway fails with cgroup / "Failed to start ContainerManager" errors | Older OpenShell or Docker still using a **private** cgroup namespace for the gateway so kubelet cannot see cgroup v2 controllers | First **upgrade OpenShell** (re-run the Phase 1 `nemoclaw.sh` install so you get a build that sets host cgroupns on the gateway container). If it still fails, force Docker's default to host mode by running the [daemon.json cgroup fix](#daemonjson-cgroup-fix) below, then run `sudo systemctl restart docker`. |
 | Gateway fails with "port 8080 is held by container..." | Another OpenShell gateway or container is using port 8080 | Run `nemoclaw onboard` (or `nemoclaw onboard --resume`) again. NemoClaw probes the existing managed gateway, reuses it if healthy, and recreates stale gateway state when it can do so safely. See the [NemoClaw commands documentation](https://docs.nvidia.com/nemoclaw/latest/reference/commands.html). |
 | Sandbox creation fails | Stale gateway state or DNS not propagated | Run `nemoclaw onboard` (or `nemoclaw onboard --resume`) again. NemoClaw probes the existing managed gateway, reuses it if healthy, and recreates stale gateway state when it can do so safely. See the [NemoClaw commands documentation](https://docs.nvidia.com/nemoclaw/latest/reference/commands.html). |
-| CoreDNS crash loop | Known issue on some hardware platform configurations | Re-run the NemoClaw installer (`curl -fsSL https://www.nvidia.com/nemoclaw.sh \| bash`) which includes the CoreDNS fix. If the issue persists, see [NemoClaw troubleshooting](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |
+| CoreDNS crash loop | Known issue on some hardware platform configurations | Rerun the installer from Step 1 in **Instructions** to pick up the CoreDNS fix. If the issue persists, see [NemoClaw troubleshooting](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |
 | "No GPU detected" during onboard | Some hardware platforms report unified memory differently | Expected on some hardware platforms. The wizard still works and uses vLLM for inference. |
-| Inference timeout or hangs | vLLM not running, the model is still loading, or the server is not reachable | Check the vLLM server: `curl http://127.0.0.1:8000/v1/models` should list the model you selected during onboarding or Express Install. If the request hangs, wait for `Application startup complete`, then check `nemoclaw my-assistant status` for the Inference health line. |
+| Inference timeout or hangs on native Linux | vLLM not running, the model is still loading, or the server is not reachable | Run `nemoclaw my-assistant status` with your sandbox name and check the Inference line. For single-host managed vLLM, check `/health` on the configured host listener (default port `8000`). Managed `/v1/models` requests can require bearer authentication. If vLLM is still loading, wait for startup to complete and run the status check again. See [Verify the sandbox inference route](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/inference/validate-inference/verify-inference-route). |
 | Agent gives no response or is very slow | First response can be slow, especially with larger models | Response time depends on model size (30B: a few seconds; larger models may take longer). Verify inference route: `nemoclaw my-assistant status`. |
 | Port 18789 already in use | Another process is bound to the port | `lsof -i :18789` then `kill <PID>`. If needed, `kill -9 <PID>` to force-terminate. |
 | Web UI port forward dies or dashboard unreachable | Port forward not active | Run `nemoclaw my-assistant recover` to restore the dashboard forward, then open the URL printed by `nemoclaw my-assistant dashboard-url --quiet`. Do not use `openshell forward stop` or `start`: NemoClaw manages this forward, so they do not apply to it. |
 | Web UI shows `origin not allowed` | The browser URL does not match the URL printed by `dashboard-url` | Open the URL exactly as printed by `nemoclaw my-assistant dashboard-url --quiet`. |
 
+#### Permission errors during installation
+
+Inspect the path named in the error and each parent with `ls -ld`. An existing user-local executable path, such as `$HOME/.nvm/versions/node` or `$HOME/.local/bin`, must be a real directory owned by you or root. If you own an affected real directory and the only problem is group or world write access, run `chmod go-w` on that specific directory. Repeat for any affected parent directories you own, then rerun Step 1 as your regular user.
+
+For a path you do not own, ask the directory owner or administrator to correct it. Do not use `sudo` to bypass the check. See [Classic installer permission guidance](https://docs.nvidia.com/nemoclaw/v0/user-guide/openclaw/reference/troubleshooting#permission-errors-during-installation) for the full ownership and permission rules.
+
+#### Express model download fails with HTTP 429
+
+1. Create a [Hugging Face read token](https://huggingface.co/settings/tokens).
+2. In the Bash terminal you will use to retry the installer, enter the token at the hidden prompt:
+
+   ```bash
+   read -r -s -p 'Hugging Face read token: ' HF_TOKEN && export HF_TOKEN
+   printf '\n'
+   ```
+
+3. In the same terminal, repeat the installer command and any model-selection arguments from Step 1.1 (native Linux) or Step 1.2 (Ubuntu WSL). If the installer prints a resume command, run it from that terminal. After a reboot or new login, repeat step 2 in the new terminal before running the resume command.
+4. After setup finishes, run `unset HF_TOKEN`.
+
+#### Windows Ollama model inventory
+
+In Windows, start the Ollama app and keep it bound to loopback on port 11434. From Ubuntu WSL, clear any Docker endpoint or context override and select Docker Desktop's local `default` context. Query the Windows Ollama API **from a Docker Desktop container**, where `host.docker.internal` resolves.
+
+```bash
+unset DOCKER_HOST DOCKER_CONTEXT
+docker context use default
+docker run --rm curlimages/curl:8.10.1 \
+  --fail --silent --show-error --max-time 10 \
+  http://host.docker.internal:11434/api/tags
+```
+
+An inventory of `{"models":[]}` is valid and means that Ollama has no models downloaded yet. If the request fails, verify Windows Ollama is running, Docker Desktop integration is enabled for Ubuntu, and Docker uses the local `default` context. If Docker reports a credential-helper error on the public image pull, retry from an interactive Windows session or run the probe with `DOCKER_CONFIG` set to a temporary empty directory.
+
+NemoClaw also requires the Windows Ollama endpoint to reject an untrusted HTTP Host value. From WSL, verify that the same Docker route returns `403` for this check.
+
+```bash
+docker run --rm curlimages/curl:8.10.1 \
+  --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}\n' \
+  --header 'Host: invalid.example' http://host.docker.internal:11434/api/tags
+```
+
+When both checks pass, confirm Ubuntu can see the Windows Ollama process:
+
+```bash
+powershell.exe -NoProfile -Command 'Get-Process ollama -ErrorAction SilentlyContinue'
+```
+
+If no process appears, start Ollama on Windows and check WSL's PowerShell interoperability. If the wizard offers **Restart Ollama on Windows host with loopback-only binding**, select it to retry discovery. Use `nemoclaw onboard --resume` only to continue an interrupted Windows-host setup. A successful Docker probe verifies reachability. Verify Windows-host onboarding by checking the provider and model selection in the wizard, then getting an OpenClaw reply in Step 3.
+
+If NemoClaw still fails at step 3/8 or switches to WSL-local Ollama, record the installer version and the results of both Docker probes. To finish with another local provider, start a fresh onboarding session from Step 1.2. For WSL-local Ollama, quit Windows Ollama first to free port 11434.
+
+> [!WARNING]
+> Choosing **Start fresh** or using `--fresh` discards the saved onboarding session. Onboarding can recreate an existing sandbox with the same name. Choose an unused sandbox name or back up any data you need before starting fresh with an existing name.
+
+If the installer asks `Resume the failed session, or start fresh? [R/f]`, enter `f`. If it exits with `Previous onboarding session failed`, rerun it from the Ubuntu terminal with `--fresh`:
+
+```bash
+(umask g-w,o-w && curl -fsSL https://www.nvidia.com/nemoclaw.sh | bash -s -- --fresh)
+```
+
+Continue with Windows WSL Express for managed llama.cpp on a qualifying host, or decline Express and select Ollama inside WSL.
+
 #### daemon.json cgroup fix
+
+Apply this daemon configuration on native Linux. On WSL, verify Docker Desktop integration using the prerequisites in **Overview**.
 
 Use this script as the fallback for the cgroup / "Failed to start ContainerManager" row above. It validates any existing `/etc/docker/daemon.json`, writes a `.bak` backup, sets `default-cgroupns-mode` to `host`, and atomically replaces the file. It exits non-zero with an error on stderr if anything fails, leaving the original `daemon.json` untouched.
 
@@ -1303,7 +1198,7 @@ PY
 ```
 
 > [!NOTE]
-> Some hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. With many applications still updating to take advantage of UMA, you may encounter memory issues even when within the memory capacity of the hardware platform. If that happens, manually flush the buffer cache with:
+> Some native Linux hardware platforms use Unified Memory Architecture (UMA), which enables dynamic memory sharing between the GPU and CPU. With many applications still updating to take advantage of UMA, you may encounter memory issues even when within the memory capacity of the hardware platform. If that happens, manually flush the buffer cache with:
 
 ```bash
 sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
@@ -1317,6 +1212,6 @@ Skip this section if you are not using Telegram or another messaging channel.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Telegram bridge does not start | Telegram channel is not configured, the sandbox gateway is unhealthy, or Telegram startup/config failed | Run `nemoclaw <name> status` and `nemoclaw <name> logs` to confirm the failure. If the sandbox gateway is unhealthy, run `nemoclaw <name> recover`. If Telegram is not configured, add it from the optional Telegram section at the bottom of **Instructions**, or rerun `nemoclaw onboard` and enable Telegram. See the [NemoClaw Troubleshooting guide](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |
+| Telegram bridge does not start | Telegram channel is not configured, the sandbox gateway is unhealthy, or Telegram startup/config failed | Run `nemoclaw <name> status` and `nemoclaw <name> logs` to confirm the failure. If the sandbox gateway is unhealthy, run `nemoclaw <name> recover`. If Telegram is not configured, add it from Step 9 in **Instructions**, or rerun `nemoclaw onboard` and enable Telegram. See the [NemoClaw Troubleshooting guide](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |
 | Telegram stops responding after sandbox rebuild | Duplicate bot-token consumer, missing DM allowlist, BotFather group privacy mode, inference failure, policy denial, or rebuilt channel config issue | Run `nemoclaw <name> status` and `nemoclaw <name> logs`. Look for Telegram 409 Conflict, allowlist warnings, privacy-mode issues, inference errors, or policy denials. If configuration needs to change, rerun `nemoclaw onboard`. See the [NemoClaw Troubleshooting guide](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |
 | Telegram bot receives messages but does not reply | Inbound Telegram delivery works, but the agent turn, inference call, policy check, allowlist/mention gate, or outbound reply failed | Run `nemoclaw <name> status` and `nemoclaw <name> logs`. Check for inbound Telegram update, outbound send, inference, and policy-denial messages. Fix the logged cause; run `nemoclaw <name> recover` only if the sandbox gateway is unhealthy. For Telegram configuration changes, rerun `nemoclaw onboard`. See the [NemoClaw Troubleshooting guide](https://docs.nvidia.com/nemoclaw/latest/reference/troubleshooting.html). |

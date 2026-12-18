@@ -59,24 +59,33 @@ RUN cd custom_nodes && \
 
 # Install custom node dependencies.
 #
-# Two pre-processing fixes before the install loop:
-#  1. onnxruntime-gpu has no aarch64 wheel on PyPI; on Grace (arm64)
-#     the install fails and pip skips the package. controlnet_aux
-#     preprocessors then crash at runtime with "No module named
-#     onnxruntime". Swap it for the plain `onnxruntime` (CPU) wheel,
-#     which IS published for aarch64 — preprocessors then run on CPU.
-#  2. Some custom nodes pin packages that conflict with the NGC torch
-#     constraint set; we drop torch/torchvision/torchaudio lines in
-#     each custom-node requirements.txt for the same reason as the
-#     ComfyUI requirements step above.
-RUN for req in custom_nodes/*/requirements.txt; do \
+# Four pre-processing / base-image fixes before the install loop:
+#  1. onnxruntime-gpu has no aarch64 wheel on PyPI (and upstream adds an
+#     x86_64/AMD64 platform marker). Replace the whole line with plain
+#     `onnxruntime` (CPU) so aarch64 installs it and controlnet_aux
+#     preprocessors do not crash with "No module named onnxruntime".
+#  2. On aarch64, `mediapipe` has no Linux ARM64 wheel on PyPI; letting pip
+#     fail on mediapipe aborts the entire controlnet_aux requirements.txt
+#     (dropping scikit-image and breaking DWPose). Strip mediapipe on aarch64.
+#  3. Drop torch/torchvision/torchaudio lines so pip does not overwrite NGC wheels.
+#  4. The NGC base image ships Debian-installed PyYAML 6.0.1 (no pip RECORD);
+#     albumentationsx requires pyyaml>=6.0.3, which fails with
+#     uninstall-no-record-file unless a pip-managed PyYAML is installed first
+#     with --ignore-installed --no-deps (avoiding --ignore-installed on -r).
+RUN pip install --no-cache-dir --ignore-installed --no-deps "pyyaml>=6.0.3" && \
+    ARCH=$(uname -m) && \
+    for req in custom_nodes/*/requirements.txt; do \
       [ -f "$req" ] || continue; \
-      sed -i 's/^onnxruntime-gpu\b/onnxruntime/' "$req"; \
+      sed -i 's/^onnxruntime-gpu.*/onnxruntime/' "$req"; \
+      if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then \
+        sed -i '/^mediapipe\b/d' "$req"; \
+      fi; \
       sed -i '/^torch\b/d; /^torchvision\b/d; /^torchaudio\b/d' "$req"; \
     done && \
     for req in custom_nodes/*/requirements.txt; do \
       [ -f "$req" ] && pip install --no-cache-dir -r "$req" || true; \
-    done
+    done && \
+    python -c "import skimage, onnxruntime"
 
 EXPOSE 8188
 

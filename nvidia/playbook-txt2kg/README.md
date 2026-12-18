@@ -93,7 +93,8 @@ Use the matrix below to confirm your hardware platform, OS, memory, and whether 
   - GPU memory needs depend on the chosen model
   - Document processing time scales with document size and complexity
 - **Rollback:** Stop and remove containers; optionally delete downloaded models (see Instructions)
-- **Last Updated:** 10/22/2026
+- **Last Updated:** 11/20/2026
+  - Removed the named NVIDIA runtime requirement from vLLM; startup selects native CDI GPU access when discovered and otherwise uses a standard NVIDIA GPU device request
   - Added 64 GB DGX Spark to the supported hardware matrix
   - DGX Station now defaults to `./start.sh --neo4j` (Neo4j + Ollama) and notes that `--vector-search` is not supported there because Qdrant aborts on 64 KB pages
   - start.sh now waits for the Web UI on port 3001 before printing the success banner and exits non-zero if it never responds
@@ -130,6 +131,23 @@ Common options:
 ## Optional flags
 ./start.sh --vector-search   # Add Qdrant + Sentence Transformers
 ./start.sh --help            # Full option list
+```
+
+The vLLM stack requests a GPU without requiring a named `nvidia` runtime, changing
+Docker's default runtime, or binding a particular `/dev/nvidia*` node. Startup
+uses the first individual NVIDIA CDI device reported by the selected Docker
+daemon; if none is reported, it uses the standard NVIDIA GPU device request for
+GPU 0. This also supports remote Docker contexts without reading local CDI files.
+The host still needs working NVIDIA container GPU support; the script does not
+install drivers, modify daemon configuration, or fall back to CPU inference.
+See [Docker GPU support](https://docs.docker.com/compose/how-tos/gpu-support/)
+and [CDI configuration](https://docs.docker.com/reference/cli/dockerd/#configure-cdi-devices).
+
+To override GPU access or select another GPU:
+
+```bash
+TXT2KG_GPU_DRIVER=nvidia TXT2KG_GPU_DEVICE=0 ./start.sh --vllm
+TXT2KG_GPU_DRIVER=cdi TXT2KG_GPU_DEVICE=nvidia.com/gpu=0 ./start.sh --vllm
 ```
 
 DGX Spark is not affected by the 64 KB page-size issue. On DGX Station, start with `./start.sh --neo4j` to use Neo4j + Ollama, and do not add `--vector-search`: Qdrant can abort with `<jemalloc>: Unsupported system page size` on the same 64 KB-page kernels.
@@ -276,7 +294,8 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 | ArangoDB connection refused | All hardware platforms (Ollama stack) | Service not fully started | Wait ~30s after `./start.sh`, then verify with `docker ps` |
 | ArangoDB exits with `<jemalloc>: Unsupported system page size` | DGX Station systems with 64 KB page-size kernels | The upstream ArangoDB image may include jemalloc built for smaller pages | Use `./start.sh --neo4j` for Neo4j + Ollama |
 | Qdrant exits or crash-loops with `<jemalloc>: Unsupported system page size` | DGX Station systems with 64 KB page-size kernels using `--vector-search` | The upstream Qdrant image may include jemalloc built for smaller pages | Leave vector search disabled, or retry after the Qdrant image is updated for 64 KB pages |
-| Container fails to start with GPU error | All hardware platforms | NVIDIA Container Toolkit not configured | Run `nvidia-ctk runtime configure --runtime=docker` and restart Docker |
+| Container fails to start with GPU error | All hardware platforms | NVIDIA container GPU access is unavailable or the requested device cannot be resolved | Inspect the daemon's devices with `docker info` and check the selected GPU request against the Docker GPU/CDI documentation linked in Step 2. A missing `nvidia` runtime alias alone does not establish that GPU access is broken. |
+| `unknown or invalid runtime name: nvidia` | All hardware platforms (older vLLM stack) | An older Compose file forces a runtime alias that the daemon does not register | Update the playbook: the current vLLM configuration uses GPU device requests without `runtime: nvidia`. A daemon listing only `runc` is not by itself an error. |
 | Port already in use | All hardware platforms | Previous instance still running | Run `./stop.sh` (with the same stack flags) or `docker compose down` |
 | Need another graph or LLM stack | All hardware platforms | Default stack is not the one you want | Use `./start.sh --neo4j` for Neo4j + Ollama or `./start.sh --vllm` for Neo4j + vLLM |
 | vLLM takes long to become ready | All hardware platforms (vLLM stack) | Model load can take 30+ minutes | The UI may show an initializing banner while the model loads. Check progress: `docker logs vllm-service -f` |

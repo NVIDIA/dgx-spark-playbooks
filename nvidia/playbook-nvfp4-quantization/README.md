@@ -7,10 +7,10 @@
 - [Overview](#overview)
 - [Instructions](#instructions)
   - [DGX Station only — identify the GB300 GPU](#dgx-station-only-identify-the-gb300-gpu)
-  - [DGX Spark](#dgx-spark)
-  - [DGX Station](#dgx-station)
-  - [DGX Spark (TensorRT-LLM)](#dgx-spark-tensorrt-llm)
-  - [DGX Station (vLLM)](#dgx-station-vllm)
+  - [5.1. DGX Spark](#51-dgx-spark)
+  - [5.2. DGX Station](#52-dgx-station)
+  - [8.1. DGX Spark (TensorRT-LLM)](#81-dgx-spark-tensorrt-llm)
+  - [8.2. DGX Station (vLLM)](#82-dgx-station-vllm)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -173,7 +173,7 @@ On a single-GPU DGX Station (GB300 only), use `GPU_ID=0`.
 
 Use the command block for your hardware platform. Both paths quantize `deepseek-ai/DeepSeek-R1-Distill-Llama-8B` to NVFP4 and write artifacts under `./output_models`.
 
-### DGX Spark
+### 5.1. DGX Spark
 
 ```bash
 docker run --rm -it --gpus all --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
@@ -207,7 +207,7 @@ Expected output directory:
 export MODEL_PATH="./output_models/saved_models_DeepSeek-R1-Distill-Llama-8B_nvfp4/"
 ```
 
-### DGX Station
+### 5.2. DGX Station
 
 ```bash
 docker run --rm -it --gpus "device=$GPU_ID" --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
@@ -217,12 +217,13 @@ docker run --rm -it --gpus "device=$GPU_ID" --ipc=host --ulimit memlock=-1 --uli
   nvcr.io/nvidia/vllm:25.12.post1-py3 \
   bash -c "
     git clone -b 0.47.0 --single-branch https://github.com/NVIDIA/Model-Optimizer.git /app/Model-Optimizer && \
-    cd /app/Model-Optimizer && pip install -e '.[dev]' && \
+    cd /app/Model-Optimizer && pip install -e '.[hf]' && \
     export ROOT_SAVE_PATH='/workspace/output_models' && \
     /app/Model-Optimizer/examples/hf_ptq/scripts/huggingface_example.sh \
     --model deepseek-ai/DeepSeek-R1-Distill-Llama-8B \
     --quant nvfp4 \
-    --tasks quant
+    --tasks quant \
+    --calib_dataset cnn_dailymail
   "
 ```
 
@@ -234,6 +235,7 @@ export MODEL_PATH="./output_models/saved_models_DeepSeek-R1-Distill-Llama-8B_nvf
 
 > [!NOTE]
 >
+> - `--calib_dataset cnn_dailymail` avoids needing gated access to `nvidia/Nemotron-Post-Training-Dataset-v2`. Remove this flag if your `HF_TOKEN` has access to use the default calibration mix (move or remove `./output_models` first if re-running after a previous export so quantization is not skipped).
 > - You can safely ignore `No module named 'mpi4py'` during quantization when it appears; it does not block NVFP4 export.
 > - `pynvml.NVMLError_NotSupported: Not Supported` can appear in some environments and does not affect results.
 > - If the model is too large for available GPU memory, try a smaller model.
@@ -268,7 +270,7 @@ You should see weight files, configuration, and tokenizer files under the `MODEL
 
 Post-quantization validation and serving use the stack that matches your hardware platform. Set `MODEL_PATH` from Step 5 if it is not already set.
 
-### DGX Spark (TensorRT-LLM)
+### 8.1. DGX Spark (TensorRT-LLM)
 
 Load-test the checkpoint:
 
@@ -317,7 +319,7 @@ curl -X POST http://localhost:8000/v1/chat/completions \
   }'
 ```
 
-### DGX Station (vLLM)
+### 8.2. DGX Station (vLLM)
 
 Start the OpenAI-compatible server (also used as the load check):
 

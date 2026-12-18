@@ -65,7 +65,7 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 
 - Conda (Miniconda or Anaconda): `conda --version`
 - CUDA 13.0 compatible drivers: `nvidia-smi`
-- Network access to download the Amazon Reviews dataset (~14 GB compressed) and Python packages
+- Network access to download the Amazon Reviews dataset (~6 GB compressed) and Python packages
 - Web browser access to JupyterLab (and optionally Streamlit on port 8501)
 
 ## Ancillary files
@@ -80,7 +80,7 @@ All required assets can be found [in the playbook repository](https://github.com
 
 - **Estimated time:** 45 MIN (includes environment setup, dataset download, and embedding generation)
 - **Risk level:** Low
-  - Large dataset download (~14 GB) may take time depending on network speed
+  - Large dataset download (~6 GB) may take time depending on network speed
   - Embedding generation requires significant GPU memory
 - **Rollback:** Delete the downloaded dataset and any generated embedding files; optionally remove the conda environment
 - **Last Updated:** 10/13/2026
@@ -194,7 +194,7 @@ git clone https://github.com/NVIDIA/dgx-spark-playbooks
 cd dgx-spark-playbooks/nvidia/playbook-topic-modeling/assets
 ```
 
-Download the dataset (~14 GB compressed):
+Download the dataset (~6 GB compressed):
 
 ```bash
 wget https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Electronics.jsonl.gz

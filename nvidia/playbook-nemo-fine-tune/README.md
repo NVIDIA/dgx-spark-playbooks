@@ -6,6 +6,9 @@
 
 - [Overview](#overview)
 - [Instructions](#instructions)
+  - [6.1. Llama 3.1 8B LoRA fine-tuning example](#61-llama-31-8b-lora-fine-tuning-example)
+  - [6.2. Llama 3.3 70B QLoRA fine-tuning example](#62-llama-33-70b-qlora-fine-tuning-example)
+  - [6.3. Qwen3 8B LoRA fine-tuning example](#63-qwen3-8b-lora-fine-tuning-example)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -187,7 +190,9 @@ export HF_TOKEN=<your_huggingface_token>
 > [!IMPORTANT]
 > Keep the batch size, packed sequence size, attention, activation checkpointing, and checkpoint-loading settings from these `_rtx_spark` recipes unless you have validated different settings on your hardware.
 
-**Llama 3.1 8B LoRA fine-tuning example:**
+Each example saves its checkpoints in its own directory under `checkpoints/`, set by `--checkpoint.checkpoint_dir`. NeMo AutoModel does not overwrite a completed checkpoint. If two runs share a checkpoint directory, the later run fails when it saves a step that the earlier run already saved; for these 20-step examples, that happens after training finishes. Give every run its own directory. To repeat an example from the start, remove its directory first.
+
+### 6.1. Llama 3.1 8B LoRA fine-tuning example
 
 Run a basic fine-tuning example to validate the setup. This demonstrates parameter-efficient fine-tuning with a model suitable for testing. The examples below use YAML for configuration; parameter overrides are passed as command-line arguments.
 
@@ -195,12 +200,13 @@ Run a basic fine-tuning example to validate the setup. This demonstrates paramet
 cd /opt/Automodel
 automodel examples/llm_finetune/llama3_1/llama3_1_8b_squad_peft_rtx_spark.yaml \
 --nproc-per-node 1 \
---step_scheduler.max_steps 20
+--step_scheduler.max_steps 20 \
+--checkpoint.checkpoint_dir checkpoints/llama3_1_8b_lora
 ```
 
-The recipe selects `meta-llama/Llama-3.1-8B` and the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps.
+The recipe selects `meta-llama/Llama-3.1-8B` and the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps and save its checkpoints in `checkpoints/llama3_1_8b_lora`.
 
-**Llama 3.3 70B QLoRA fine-tuning example:**
+### 6.2. Llama 3.3 70B QLoRA fine-tuning example
 
 Use QLoRA to fine-tune large models in a memory-efficient manner.
 
@@ -208,12 +214,13 @@ Use QLoRA to fine-tune large models in a memory-efficient manner.
 cd /opt/Automodel
 automodel examples/llm_finetune/llama3_3/llama_3_3_70b_instruct_squad_peft_qlora_rtx_spark.yaml \
 --nproc-per-node 1 \
---step_scheduler.max_steps 20
+--step_scheduler.max_steps 20 \
+--checkpoint.checkpoint_dir checkpoints/llama3_3_70b_qlora
 ```
 
-The recipe selects `meta-llama/Llama-3.3-70B-Instruct`, loads it in 4-bit mode, and uses the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps.
+The recipe selects `meta-llama/Llama-3.3-70B-Instruct`, loads it in 4-bit mode, and uses the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps and save its checkpoints in `checkpoints/llama3_3_70b_qlora`.
 
-**Qwen3 8B LoRA fine-tuning example:**
+### 6.3. Qwen3 8B LoRA fine-tuning example
 
 Run the following command to fine-tune Qwen3-8B with LoRA:
 
@@ -221,22 +228,24 @@ Run the following command to fine-tune Qwen3-8B with LoRA:
 cd /opt/Automodel
 automodel examples/llm_finetune/qwen/qwen3_8b_squad_rtx_spark.yaml \
 --nproc-per-node 1 \
---step_scheduler.max_steps 20
+--step_scheduler.max_steps 20 \
+--checkpoint.checkpoint_dir checkpoints/qwen3_8b_lora
 ```
 
-The recipe selects `Qwen/Qwen3-8B` and the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps.
+The recipe selects `Qwen/Qwen3-8B` and the validated Spark memory settings. The command-line arguments run it on one GPU for 20 training steps and save its checkpoints in `checkpoints/qwen3_8b_lora`.
 
 ## Step 7. Validate successful training completion
 
-Validate the fine-tuned model by inspecting artifacts in the checkpoint directory.
+Validate the fine-tuned model by inspecting artifacts in the example's checkpoint directory.
 
 ```bash
-## Inspect logs and checkpoint output.
-## LATEST is a symlink pointing to the latest checkpoint.
+## Inspect logs and checkpoint output for the Llama 3.1 8B example.
+## For another example, replace llama3_1_8b_lora with its checkpoint directory from Step 6.
+## LATEST is a symlink pointing to the run's latest checkpoint.
 ## Below is an example of expected output (username and domain-users are placeholders).
-ls -lah checkpoints/LATEST/
+ls -lah checkpoints/llama3_1_8b_lora/LATEST/
 
-## $ ls -lah checkpoints/LATEST/
+## $ ls -lah checkpoints/llama3_1_8b_lora/LATEST/
 ## total 32K
 ## drwxr-xr-x 6 username domain-users 4.0K Oct 16 22:33 .
 ## drwxr-xr-x 4 username domain-users 4.0K Oct 16 22:33 ..
@@ -248,20 +257,7 @@ ls -lah checkpoints/LATEST/
 ## -rw-r--r-- 1 username domain-users 1.3K Oct 16 22:33 step_scheduler.pt
 ```
 
-## Step 8. Cleanup (Optional)
-
-The container was launched with the `--rm` flag, so it is automatically removed when you exit. The mounted source and checkpoints remain in `$HOME/Automodel`. To reclaim disk space used by the Docker image, run:
-
-> [!WARNING]
-> This will remove the NeMo AutoModel image. You will need to pull it again if you want to use it later.
-
-```bash
-docker rmi nvcr.io/nvidia/nemo-automodel:26.08
-```
-
-Remove `$HOME/Automodel` only after copying any checkpoints you want to keep.
-
-## Step 9. Optional: Publish your fine-tuned model checkpoint on Hugging Face Hub
+## Step 8. Optional: Publish your fine-tuned model checkpoint on Hugging Face Hub
 
 Publish your fine-tuned model checkpoint on Hugging Face Hub.
 
@@ -277,7 +273,8 @@ Publish your fine-tuned model checkpoint on Hugging Face Hub.
 
 ```bash
 ## Publish under the namespace <your_huggingface_username>/my-cool-model; adjust the name as needed.
-hf upload my-cool-model checkpoints/LATEST/model
+## Replace llama3_1_8b_lora with the checkpoint directory of the example you want to publish.
+hf upload my-cool-model checkpoints/llama3_1_8b_lora/LATEST/model
 ```
 
 > [!TIP]
@@ -285,7 +282,7 @@ hf upload my-cool-model checkpoints/LATEST/model
 > Sample error message:
 >
 > ```bash
-> user@host:/opt/Automodel$ hf upload my-cool-model checkpoints/LATEST/model
+> user@host:/opt/Automodel$ hf upload my-cool-model checkpoints/llama3_1_8b_lora/LATEST/model
 > Traceback (most recent call last):
 >   File "/home/user/.local/lib/python3.10/site-packages/huggingface_hub/utils/_http.py", line 409, in hf_raise_for_status
 >     response.raise_for_status()
@@ -296,7 +293,7 @@ hf upload my-cool-model checkpoints/LATEST/model
 >
 > To fix this, create an access token with *write* permissions. See the Hugging Face guide [here](https://huggingface.co/docs/hub/en/security-tokens).
 
-## Step 10. Next steps
+## Step 9. Next steps
 
 Begin using NeMo AutoModel for your specific fine-tuning tasks. Start with the provided recipes and customize them for your model and dataset.
 
@@ -304,11 +301,24 @@ Begin using NeMo AutoModel for your specific fine-tuning tasks. Start with the p
 ## Copy a Spark recipe for customization
 cp examples/llm_finetune/llama3_1/llama3_1_8b_squad_peft_rtx_spark.yaml my_custom_recipe.yaml
 
-## Edit configuration for your specific model and data, then run:
-automodel my_custom_recipe.yaml --nproc-per-node 1
+## Edit configuration for your specific model and data, then run it with its own checkpoint directory:
+automodel my_custom_recipe.yaml --nproc-per-node 1 --checkpoint.checkpoint_dir checkpoints/my_custom_recipe
 ```
 
 Explore the [NeMo AutoModel GitHub repository](https://github.com/NVIDIA-NeMo/Automodel) for more recipes, documentation, and community examples. Consider setting up custom datasets and experimenting with different model architectures.
+
+## Step 10. Cleanup (Optional)
+
+When you're done working in the container, exit it to return to the host shell. Docker removes the container because it was launched with `--rm`. The mounted source and checkpoints remain in `$HOME/Automodel`. Remove the image from the host shell to reclaim disk space.
+
+> [!WARNING]
+> This will remove the NeMo AutoModel image. You will need to pull it again if you want to use it later.
+
+```bash
+docker rmi nvcr.io/nvidia/nemo-automodel:26.08
+```
+
+Remove `$HOME/Automodel` only after copying any checkpoints you want to keep.
 
 ## Troubleshooting
 
@@ -318,8 +328,10 @@ Explore the [NeMo AutoModel GitHub repository](https://github.com/NVIDIA-NeMo/Au
 | `pip install uv` permission denied | System-level pip restrictions | Use `pip3 install --user uv` and update PATH |
 | GPU not detected in training | CUDA driver/runtime mismatch | Verify driver compatibility with `nvidia-smi` and reinstall CUDA if needed |
 | Out of memory during training | A generic recipe or custom overrides exceed unified memory | Start with the matching `_rtx_spark.yaml` recipe from the pinned source checkout and retain its batch size, packed sequence size, and activation checkpointing settings |
+| `FileExistsError: Checkpoint directory checkpoints/epoch_0_step_19 already holds a published checkpoint` after training finishes | The run saves to a checkpoint directory where an earlier run already saved the same step, for example a Step 6 command run without `--checkpoint.checkpoint_dir` | Give every run its own `--checkpoint.checkpoint_dir`, as in Step 6. To keep the earlier checkpoint, leave it in place and choose a new directory; otherwise remove the earlier directory before you rerun |
 | Package compatibility issues on your architecture | Package not available for the host architecture | Use source installation or build from source with architecture-appropriate flags |
 | Cannot access gated repo for URL | Certain Hugging Face models have restricted access | Regenerate your [Hugging Face token](https://huggingface.co/docs/hub/en/security-tokens); request access to the [gated model](https://huggingface.co/docs/hub/en/models-gated#customize-requested-information) in your browser |
+| `403 Client Error: Forbidden` when publishing to Hugging Face Hub (Step 8) | Hugging Face token lacks write permissions for creating or pushing repositories | Create a [Hugging Face access token](https://huggingface.co/settings/tokens) with **Write** permissions (see Step 8 tip), export it as `HF_TOKEN`, and rerun the upload |
 | Memory pressure within capacity | Unified memory buffer cache not released | See UMA note below |
 
 > [!NOTE]

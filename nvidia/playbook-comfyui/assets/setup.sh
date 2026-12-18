@@ -14,7 +14,7 @@ echo "=== Installing PyTorch with CUDA 13.0 support ==="
 pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu130
 
 echo "=== Cloning ComfyUI repository ==="
-[ -d ComfyUI ] || git clone --branch v0.33.2 https://github.com/comfyanonymous/ComfyUI.git
+[ -d ComfyUI ] || git clone --branch v0.48.1 https://github.com/comfyanonymous/ComfyUI.git
 cd ComfyUI/
 
 echo "=== Installing ComfyUI dependencies ==="

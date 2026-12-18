@@ -58,7 +58,7 @@ Use the matrix below to confirm your hardware platform, recommended default loca
 
 - Docker installed with GPU support: `docker --version`
 - NVIDIA Container Toolkit configured (`nvidia-smi` works inside a GPU container)
-- CUDA toolkit available for verification: `nvcc --version` (expect CUDA 13.0)
+- CUDA toolkit available for verification: `nvcc --version` (CUDA 13.0 or later)
 - Network access to download container images, models, and datasets
 
 ## Ancillary files
@@ -91,7 +91,7 @@ Confirm the CUDA toolkit and GPU resources on your hardware platform.
 nvcc --version
 ```
 
-Expected output should show CUDA 13.0.
+Expected output should show CUDA 13.0 or later (for example, 13.0 or 13.5). The training workflow runs inside the pinned PyTorch container.
 
 ```bash
 nvidia-smi
@@ -186,7 +186,7 @@ The **Hardware platform** column shows where an issue is most relevant. "All har
 
 | Symptom | Hardware platform | Cause | Fix |
 |---------|-------------------|-------|-----|
-| `nvcc` not found or wrong CUDA version | All hardware platforms | CUDA toolkit missing or not on `PATH` | Install or configure CUDA 13.0; confirm with `nvcc --version` |
+| `nvcc` not found or wrong CUDA version | All hardware platforms | CUDA toolkit missing or not on `PATH` | Install or configure CUDA 13.0 or later; confirm with `nvcc --version` |
 | Container fails to start with GPU error | All hardware platforms | NVIDIA Container Toolkit not configured | Run `nvidia-ctk runtime configure --runtime=docker` and restart Docker |
 | "permission denied" when running docker | All hardware platforms | User not in docker group | Run `sudo usermod -aG docker $USER && newgrp docker` |
 | Pip install or import errors for Unsloth / Triton | All hardware platforms | Dependency or compiler mismatch inside the container | Use the playbook container image and install commands; retry in a fresh container |

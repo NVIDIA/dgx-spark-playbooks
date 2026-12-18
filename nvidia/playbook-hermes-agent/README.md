@@ -100,7 +100,7 @@ You cannot eliminate all risk; proceed at your own risk. **Recommended security 
 
 - **Estimated time:** 30 MIN for install and first-time terminal setup; model download time depends on size and network speed. Optional Telegram setup adds time.  
 - **Risk level:** **Medium** — the agent can execute commands and persist skills. Risk increases if you enable an optional messaging gateway without restricting allowed user IDs, or expose the local model endpoint beyond `localhost`. Always follow the security measures above.  
-- **Rollback:** Run `hermes uninstall` (with `sudo` if you installed a gateway as a system service) to remove Hermes, any gateway service, and the shell-profile entry. The data directory `~/.hermes` may still be present afterward; remove it manually if you want a full reset (see Cleanup in Instructions and the Troubleshooting tab). Stop the vLLM container separately (`docker rm` / `docker rmi`) if desired.  
+- **Rollback:** Run `hermes uninstall` as your normal user (without `sudo`) to remove Hermes, its user gateway service, and shell-profile entries. Optionally disable user linger (`loginctl disable-linger "$USER"`, only if no other user services rely on linger—disabling it stops user services after your last logout) and remove `~/.hermes` manually for a full reset (see Cleanup in Instructions and the Troubleshooting tab). Stop the vLLM container separately (`docker rm` / `docker rmi`) if desired.  
 - **Last Updated:** 10/21/2026
   - Removed the Agent-ready Models tab; set up the inference backend from the vLLM playbook (single device) or the vLLM cluster playbook (cluster)
   - Aligned DGX Station guidance with DeepSeek V4 Flash 0731 in the vLLM Advanced tab; QA verified Hermes chat and tool use with `medium` reasoning
@@ -152,7 +152,7 @@ Run the installer from an **interactive terminal** on the hardware platform. If 
 curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
 ```
 
-The installer walks you through an interactive setup wizard. This playbook uses the **Blank Slate** path, which keeps the wizard short — basics, model endpoint, and terminal backend. Messaging gateways (including Telegram) are optional and configured later only if you want them. The subsections below follow the wizard's prompt order.
+The installer walks you through an interactive setup wizard. In a terminal session, it also registers a user-level systemd gateway service (`hermes-gateway.service`) and enables `loginctl` linger for your user so background services survive SSH logout (see Step 8 Cleanup to revert both). This playbook uses the **Blank Slate** path, which keeps the wizard short — basics, model endpoint, and terminal backend. Messaging gateways (including Telegram) are optional and configured later only if you want them. The subsections below follow the wizard's prompt order.
 
 > [!IMPORTANT] **OpenClaw on the same machine (out of scope for this playbook):** If another tool such as **OpenClaw** was installed previously, the Hermes installer may ask whether you want to **import** or **migrate** from it. For the steps in *this* playbook, answer **`n`** (no) so Hermes does not pull in OpenClaw configuration. Mixing migrations can leave gateway or messaging state inconsistent; if you already migrated by mistake, prefer a clean reinstall (see **Start over from scratch** in the Troubleshooting tab) before continuing.
 
@@ -297,23 +297,26 @@ The command pulls the latest Hermes version, applies any required dependency cha
 
 If you started vLLM in Step 2, stop the server. If you launched it as an NVIDIA Sync custom app from the [Serve LLMs with vLLM](https://build.nvidia.com/playbooks/vllm/intermediate) playbook, stop it from NVIDIA Sync.
 
-Run cleanup from an **interactive terminal**. The uninstaller may refuse non-interactive subprocesses and still asks you to choose whether to keep data or perform a full uninstall. For a full wipe, choose **Full uninstall** and type **`yes`** at the confirmation prompt.
-
-If you installed a messaging gateway as a **System service** (optional Telegram section below), run the uninstall with `sudo` so it has permission to remove the system-scope systemd unit. If `sudo hermes uninstall` fails with **command not found**, it is because `sudo` does not inherit your user `PATH`; invoke the binary by its full path instead:
+Run cleanup from an **interactive terminal** as your normal user (**do not use `sudo`** — `sudo hermes uninstall` fails with a UID ownership error on a user install and creates a root-owned `/root/.hermes` directory). The uninstaller may refuse non-interactive subprocesses and asks whether to keep data or perform a full uninstall. For a full wipe, choose **Full uninstall** and type **`yes`** at the confirmation prompt.
 
 ```shell
 export PATH="$HOME/.local/bin:$PATH"
-HERMES_BIN="$(command -v hermes || printf '%s\n' "$HOME/.local/bin/hermes")"
-sudo "$HERMES_BIN" uninstall
+hermes uninstall
 ```
-
-If you never installed a system gateway service, `hermes uninstall` as your normal user is enough.
 
 Follow the on-screen prompts to confirm removal. The uninstaller typically:
 
-- Stops and removes the systemd gateway service (if present).  
-- Removes the `hermes` wrapper script and the PATH entries added to your shell profile.  
+- Stops and removes the user systemd gateway service (`hermes-gateway.service`, if present).
+- Removes the `hermes` wrapper script and the PATH entries added to your shell profile.
 - Deletes the Hermes application directory.
+
+If you separately registered a **system-scope** gateway unit (via `gateway install --system`), stop and disable it before or after uninstalling (`sudo systemctl disable --now <hermes-gateway-unit>`), then remove its unit file under `/etc/systemd/system/` and run `sudo systemctl daemon-reload`.
+
+**User linger:** The installer enables `loginctl` linger for your user so `hermes-gateway.service` survives SSH logout, and `hermes uninstall` leaves linger enabled. Disabling linger stops user services after your last logout — run this only if no other user services rely on linger:
+
+```shell
+loginctl disable-linger "$USER"
+```
 
 **Data directory:** The **`~/.hermes`** directory (configuration, sessions, skills) is **not always removed** by `uninstall`, depending on the options you choose at prompts. After uninstall, check whether it still exists:
 
@@ -404,7 +407,7 @@ sudo journalctl -u <hermes-gateway-unit> -e --no-pager -n 50
 | :---- | :---- | :---- |
 | `hermes: command not found` after install | Shell profile not reloaded in the current session | Run `source ~/.bashrc` (or `source ~/.zshrc`) and retry. Open a new terminal if the issue persists. |
 | `source ~/.bashrc` works in an interactive terminal, but `hermes` is still missing from a scripted SSH command | Many Ubuntu `.bashrc` files return early for non-interactive shells before the installer-added PATH lines run | In automation, run `export PATH="$HOME/.local/bin:$PATH"` before `hermes`, or call `~/.local/bin/hermes` directly. |
-| `sudo: hermes: command not found` during gateway install, uninstall, or printed `sudo hermes …` steps | `sudo` resets `PATH` and does not see the user-level `hermes` shim | Run `which hermes` as your normal user, then invoke that path with sudo, e.g. `sudo "$(which hermes)" uninstall` or `sudo /full/path/from/which/hermes gateway …`. |
+| `sudo: hermes: command not found` during system gateway install or printed `sudo hermes …` steps | `sudo` resets `PATH` and does not see the user-level `hermes` shim | Run `which hermes` as your normal user, then invoke that path with sudo for system-scope gateway commands, e.g. `sudo "$(which hermes)" gateway …`. For uninstall, run plain `hermes uninstall` as your normal user (without `sudo`). |
 | `HTTP 400: DeepSeek V4.1 reasoning_effort must be low, high, xhigh, max, or an integer…` on the first chat (older DGX Station V4.1 Flash path) | The older V4.1 Flash configuration did not accept `medium`; this error was not observed in QA's recommended 0731 test | Follow the vLLM Advanced tab for DeepSeek V4 Flash 0731 and the Instructions section “DGX Station: DeepSeek V4 Flash 0731 settings”; `medium` passed with 0731. For the older V4.1 path only, the documented workaround was `agent.reasoning_effort: "none"` (quoted) in `~/.hermes/config.yaml`. |
 | `duplicate field \`reasoning\`` after a tool call (older DGX Station V4.1 Flash path) | In the older tested configuration, follow-up requests carried both `reasoning` and `reasoning_content`, which vLLM's Rust frontend rejected | The recommended 0731 path passed tool-result continuation and Hermes tool use with `medium`. For the older V4.1 path only, the documented workaround was `hermes --reasoning none` or the quoted config setting above; `hermes config set agent.reasoning_effort none` wrote an empty value. These 0731 results do not establish a V4.1 fix. |
 | Installer prints **"Setup wizard skipped (no terminal available)"** | The installer was launched from a non-interactive shell, CI job, or SSH command without a usable TTY | Either re-run `hermes setup` in an interactive terminal, or configure the endpoint directly: `hermes config set model.provider custom`, `hermes config set model.base_url http://localhost:8000/v1`, and `hermes config set model.default <served-model-id>` (the ID returned by `curl http://localhost:8000/v1/models`). |
@@ -422,16 +425,15 @@ sudo journalctl -u <hermes-gateway-unit> -e --no-pager -n 50
 
 ### Start over from scratch
 
-If gateway or messaging state is inconsistent (for example after an accidental OpenClaw migration), uninstall Hermes, remove leftover data, then re-run Instructions from Step 3:
+If gateway or messaging state is inconsistent (for example after an accidental OpenClaw migration), first stop and disable any optional system-scope gateway unit you registered (as in Instructions — Step 8), then uninstall Hermes as your normal user (without `sudo`), remove leftover data, and re-run Instructions from Step 3:
 
 ```shell
 export PATH="$HOME/.local/bin:$PATH"
-HERMES_BIN="$(command -v hermes || printf '%s\n' "$HOME/.local/bin/hermes")"
-sudo "$HERMES_BIN" uninstall
+hermes uninstall
 rm -rf ~/.hermes
 ```
 
-Then reinstall with the installer command in Instructions — Step 3.
+Then reinstall with the installer command in Instructions — Step 3. (The interactive installer enables user `loginctl` linger; if you prefer linger disabled afterward and no other user services rely on it, run `loginctl disable-linger "$USER"` after reinstalling, noting that the user gateway will stop on logout.)
 
 > [!NOTE] Some hardware platforms use Unified Memory Architecture (UMA), which shares memory dynamically between the GPU and CPU. If you hit memory errors even when within total capacity, flush the buffer cache:
 

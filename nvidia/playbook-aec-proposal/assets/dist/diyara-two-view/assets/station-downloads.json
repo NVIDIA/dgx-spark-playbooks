@@ -1,0 +1,144 @@
+{
+  "desktop": [
+    {
+      "name": "FreeCAD 26.3 portable with BIM and TechDraw",
+      "file": "FreeCAD_26.3-Windows-arm64-experimental.7z",
+      "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-arm64-experimental.7z",
+      "sha256": "af6d5c0ba09f7dd3b6bbf2d5813b4d4f3ef83697d783aa542cece8af021bbbca",
+      "target": "Portable application, extract the entire archive"
+    },
+    {
+      "name": "Blender 5.3.1 portable",
+      "file": "blender-5.3.1-windows-arm64.zip",
+      "url": "https://download.blender.org/release/Blender5.3/blender-5.3.1-windows-arm64.zip",
+      "sha256": "0519b2b280885396e6a509defa1262b43216243bc89a10c0b6c0c6959a61fbc2",
+      "target": "Portable application, extract the entire archive"
+    },
+    {
+      "name": "LibreOffice 26.8.3 with Calc",
+      "file": "LibreOffice_26.8.3_Win_aarch64.msi",
+      "url": "https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/aarch64/LibreOffice_26.8.3_Win_aarch64.msi",
+      "sha256": "8ee2ef81ca4103d3eeb06ca9f4ef0b5cbb83357d21d14a449f767bfb29183158",
+      "target": "Run the MSI, choose Typical installation"
+    },
+    {
+      "name": "Hermes Agent v1.0.2 Windows installer",
+      "file": "hermes-install-v1.0.2.ps1",
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/v1.0.2/scripts/install.ps1",
+      "sha256": "22b86db2382109b13bfd2de63e5c7c36c8e87a94dde6444f623ebd6570556ecc",
+      "target": "Run the installer at release commit 750c82d8c6ea29fe0d431cd71d4baef86692eb64"
+    }
+  ],
+  "bridge_and_services": [
+    {
+      "id": "Qwen3.8-27B-Q8_0.gguf",
+      "group": "models",
+      "file": "Qwen3.8-27B-Q8_0.gguf",
+      "bytes": 29047086048,
+      "sha256": "a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348",
+      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-Q8_0.gguf"
+    },
+    {
+      "id": "mmproj-F16.gguf",
+      "group": "models",
+      "file": "mmproj-F16.gguf",
+      "bytes": 927607488,
+      "sha256": "cbb841a9ee0636b2ec172f5bb8df2ea8dfeb01e90fe7c6126581d662a0b4e43e",
+      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/mmproj-F16.gguf"
+    },
+    {
+      "id": "v1-5-pruned-emaonly-fp16.safetensors",
+      "group": "image",
+      "file": "v1-5-pruned-emaonly-fp16.safetensors",
+      "bytes": 2132696762,
+      "sha256": "e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916",
+      "url": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/9cfd069101959ca3828bf9c04a4419870832b74f/v1-5-pruned-emaonly-fp16.safetensors"
+    },
+    {
+      "id": "freecad-mcp",
+      "group": "bridge",
+      "file": "freecad-mcp.zip",
+      "bytes": 6831493,
+      "sha256": "f4b917fc9f773e48e501a96dc2ea022f1b6ca7be621d5be3abf8ab3f567a46b0",
+      "url": "https://github.com/neka-nat/freecad-mcp/archive/5dbfe2c80b53c3102bff0723951676e16edf2d84.zip"
+    },
+    {
+      "id": "bridge-python",
+      "group": "python",
+      "file": "python-3.13.15-amd64.exe",
+      "bytes": 29452944,
+      "sha256": "edec09c4853aeae9ac36efb8c9f95b6b8e2fee65eee56d9767a8b7c69c574403",
+      "url": "https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe"
+    },
+    {
+      "id": "ComfyUI_windows_portable_nvidia.7z",
+      "group": "comfy",
+      "file": "ComfyUI_windows_portable_nvidia.7z",
+      "bytes": 1910039517,
+      "sha256": "6fb005a8269c6f5972a8fb76d7a4fc251578ccc7906671a801b382591c791dd2",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.35.0/ComfyUI_windows_portable_nvidia.7z"
+    },
+    {
+      "id": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "group": "inference",
+      "file": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "bytes": 426314199,
+      "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13132/cudart-llama-bin-win-cuda-13.5-x64.zip"
+    },
+    {
+      "id": "llama-b13132-bin-win-cuda-13.5-x64.zip",
+      "group": "inference",
+      "file": "llama-b13132-bin-win-cuda-13.5-x64.zip",
+      "bytes": 235704026,
+      "sha256": "3b15a668b8babfc45914ff85b1a5e8ec9fc3927dced4fd530be07074913a7e18",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13132/llama-b13132-bin-win-cuda-13.5-x64.zip"
+    },
+    {
+      "id": "shapely-2.2.0-cp314-cp314-win_arm64.whl",
+      "group": "shapely-arm64",
+      "file": "shapely-2.2.0-cp314-cp314-win_arm64.whl",
+      "bytes": 1936825,
+      "sha256": "c4127c064bc71f8b7f9b3f341d6627ed39977fd0b61a17c68d09179f5e0089ae",
+      "url": "https://files.pythonhosted.org/packages/53/12/3b4977cec6bbaee5d4538d8fbd8ffc75bf764fe3519aafb09d5eefb41daa/shapely-2.2.0-cp314-cp314-win_arm64.whl"
+    },
+    {
+      "id": "diyara-dusk",
+      "group": "tower-environment",
+      "file": "sunset_jhbcentral_4k.hdr",
+      "bytes": 23911312,
+      "sha256": "eb388d9816eaf79db2f3e8bd391117ae24f10437ea9e00d1a9a24e083150cf97",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunset_jhbcentral_4k.hdr"
+    }
+  ],
+  "image_models": [
+    {
+      "file": "qwen_image_depth_diffsynth_controlnet.safetensors",
+      "sha256": "b3c6eb06c135887cc9083bdf3fad9ea190482a1b811b257a935625dc4b88ab31",
+      "bytes": 2266838080,
+      "target": "model_patches",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-DiffSynth-ControlNets/resolve/8071b02aac9b4e16c3c1927afacbaef70574e1b4/split_files/model_patches/qwen_image_depth_diffsynth_controlnet.safetensors"
+    },
+    {
+      "file": "qwen_image_edit_2511_bf16.safetensors",
+      "sha256": "ae42d927b5fac4f278b9a894554c727e619727a63622976f2d95625be4bce08c",
+      "bytes": 40861031560,
+      "target": "diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/7d41107b653d3039be20972fb82398b01b3213eb/split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors"
+    },
+    {
+      "file": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "sha256": "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4",
+      "bytes": 9384670680,
+      "target": "text_encoders",
+      "url": "https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/144e6ea259230936cdc6f140b3fe69c8529b5c47/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"
+    },
+    {
+      "file": "qwen_image_vae.safetensors",
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "bytes": 253806246,
+      "target": "vae",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/7beb7b647f04469fbe64ba8adc2bb0d7e5e9f73f/split_files/vae/qwen_image_vae.safetensors"
+    }
+  ]
+}

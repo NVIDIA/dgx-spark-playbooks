@@ -90,7 +90,7 @@ Use the **Open WebUI Remotely** or **Open WebUI on Desktop** tab for the base wo
   - Large model downloads may take significant time depending on network speed
 - **Rollback:** Stop and remove the container, image, and volumes (see Cleanup in each instructions tab). Cleanup is optional and destructive to chat history and downloaded models.
 - **Last Updated:** 10/14/2026
-  - Model download steps now name the button as it appears in Open WebUI: Download "<model>"
+  - Model download steps now name the button as it appears in Open WebUI: `Download "<model>"`
   - Run Open WebUI with integrated Ollama on your hardware platform, chat from a browser, and pull models locally
 
 ## Open WebUI Remotely
@@ -256,7 +256,7 @@ After the download completes, the model appears in the **Select a model** menu.
 > This can delay server response to your initial query.
 
 - Select the model from the **Select a model** menu in the top-left corner.
-- In the chat box, enter a prompt such as `Write me a haiku about GPUs` and press Enter.
+- In the chat box, enter a prompt such as **Write me a haiku about GPUs** and press Enter.
 
 ## Step 8. Stop Open WebUI with NVIDIA Sync
 
@@ -480,7 +480,7 @@ For agentic use, prefer a context window of **at least 32K tokens**. If your har
 | Browser doesn't open automatically | Auto-open setting disabled | Manually navigate to `http://localhost:12000` |
 | Model download fails | Network connectivity issues | Check internet connection, retry download |
 | GPU not detected in container | Missing `--gpus=all` flag | Recreate the container with the correct start script |
-| Port 12000 already in use | Another application using port | Change port in Custom App settings or stop the conflicting service |
+| Port 12000 already in use | Another application using port | Stop the conflicting service, or switch to a port that is free on both your laptop and hardware platform in all three places: Custom App **Port** (Step 4), the host port in the launch script (`-p <port>:8080`, then recreate the container), and the browser URL (`http://localhost:<port>` in Step 5) |
 
 ## Common issues with manual setup
 

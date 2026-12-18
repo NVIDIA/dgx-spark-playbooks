@@ -6,6 +6,8 @@
 
 - [Overview](#overview)
 - [Instructions](#instructions)
+  - [6.1. CLI](#61-cli)
+  - [6.2. UI](#62-ui)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -20,7 +22,7 @@ This walkthrough helps you connect your hardware platform to Brev so it appears 
 
 ## What you'll accomplish
 
-You'll register your hardware platform with Brev and configure SSH access. It will appear as a healthy node in the Brev web UI and CLI, ready to share access and accept workloads.
+You'll register your hardware platform with Brev and configure SSH access. It will appear as a registered node in the Brev web UI and CLI, ready to share access and accept workloads.
 
 ## What to know before starting
 
@@ -64,7 +66,7 @@ Use the matrix below to confirm your hardware platform. The same registration wo
 - **Risk level:** Low
   - Registration configures the hardware platform for secure remote access without altering existing workloads
 - **Rollback:** Run `brev deregister` on the hardware platform (see Cleanup in the **Instructions** tab)
-- **Last Updated:** 09/21/2026
+- **Last Updated:** 12/11/2026
   - Registration workflow for connecting supported hardware platforms to NVIDIA Brev
 
 ## Instructions
@@ -97,11 +99,15 @@ brev grant-ssh --api-key "<your-api-key>"
 
 Grant your Brev user access using the same Linux user and SSH port (default: `22`) selected during SSH setup.
 
-## Step 4. Confirm registration in the Brev UI
+## Step 4. Confirm registration and SSH access
 
 1. Go to the [Brev UI](https://brev.nvidia.com)
 2. Open [Compute](https://brev.nvidia.com/org/environments)
-3. Confirm that your hardware platform appears as a registered node with a **Connected** status
+3. Confirm that your hardware platform appears under **Compute** with the name you entered during registration
+
+On the computer you want to connect from, [install the Brev CLI](https://docs.nvidia.com/brev/cli/getting-started), run `brev login`, select the same org with `brev org set <org>`, and connect with `brev shell <name>`.
+
+Confirm that the command opens a shell on your registered hardware platform.
 
 ## Step 5. Next steps
 
@@ -113,19 +119,19 @@ You can share access through the Brev UI by:
 2. Opening your instance under [Compute](https://brev.nvidia.com/org/environments)
 3. In the **SSH Access** section for the instance, search for the user, click **Modify Access**, enable access for the Linux user selected in Step 3, and click **Save**
 
-On your local machine, [install the Brev CLI](https://docs.nvidia.com/brev/cli/getting-started), run `brev login`, select the same org with `brev org set <org>`, and connect with `brev shell <name>`.
-
 ## Step 6. Cleanup
 
-To unregister your hardware platform and complete local cleanup, run the following on that platform.
+Choose **6.1** (CLI) or **6.2** (UI) to unregister your hardware platform and complete local cleanup:
 
-**CLI:**
+### 6.1. CLI
+
+Run on your hardware platform:
 
 ```bash
 brev deregister --api-key "<your-api-key>"
 ```
 
-**UI:**
+### 6.2. UI
 
 UI removal revokes access. Run `brev deregister` on the hardware platform to complete local cleanup.
 

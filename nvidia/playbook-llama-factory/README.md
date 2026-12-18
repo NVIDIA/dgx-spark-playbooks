@@ -139,17 +139,19 @@ cd LLaMA-Factory
 
 ## Step 6. Install LLaMA Factory with dependencies
 
-Install LLaMA Factory in editable mode with metrics support.
+Install LLaMA Factory in editable mode and install the metrics dependencies from the repository's requirements file. Verify that the metrics packages import in the active virtual environment.
 
 ```bash
-pip install -e ".[metrics]"
+python -m pip install -e . -r requirements/metrics.txt
+python -c "import nltk, jieba, rouge_chinese"
 ```
 
 ## Step 7. Prepare training configuration
 
-Examine the provided LoRA fine-tuning configuration for Qwen3.
+Update the Qwen3 LoRA example to use `warmup_steps` with the same fractional value. A value of `0.1` warms up the learning rate over the first 10% of training steps.
 
 ```bash
+sed -i 's/^warmup_ratio:/warmup_steps:/' examples/train_lora/qwen3_lora_sft.yaml
 cat examples/train_lora/qwen3_lora_sft.yaml
 ```
 
