@@ -154,14 +154,13 @@ export class TextProcessor {
         break;
       
       case 'nvidia':
-        try {
-          // For NVIDIA, we'll use direct OpenAI client instead of LangChain
-          // This is handled in processText method
-          this.llm = null; // Set to null, will be handled differently
-        } catch (error) {
-          console.error('Failed to initialize NVIDIA model:', error);
-          throw new Error(`Failed to initialize NVIDIA model: ${error instanceof Error ? error.message : String(error)}`);
-        }
+        this.llm = new ChatOpenAI({
+          model: this.nvidiaModel,
+          apiKey: process.env.NVIDIA_API_KEY,
+          configuration: { baseURL: 'https://integrate.api.nvidia.com/v1' },
+          temperature: 0.1,
+          maxTokens: 8192
+        });
         break;
       
       case 'vllm':
