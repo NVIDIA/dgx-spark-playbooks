@@ -95,6 +95,7 @@ Each playbook includes prerequisites, step-by-step instructions, troubleshooting
 - [Fine-Tune Vision Language Models](nvidia/playbook-vlm-finetuning/)
 - [Set Up VS Code for Local and Remote Development](nvidia/playbook-vscode/)
 - [Deploy a Video Search and Summarization Agent](nvidia/playbook-vss/)
+- [Zero-Copy WebRTC NVENC Streaming on Arm64](nvidia/playbook-webrtc-nvenc-streaming/)
 
 ## Resources
 
